@@ -7,6 +7,7 @@ namespace Ventas\Clientes\Infrastructure;
 use PDO;
 use Ventas\Clientes\Application\ActualizarCliente;
 use Ventas\Clientes\Application\BuscarClientePorId;
+use Ventas\Clientes\Application\BuscarClientes;
 use Ventas\Clientes\Application\CrearCliente;
 use Ventas\Clientes\Application\EliminarCliente;
 use Ventas\Clientes\Application\InicializarEsquemaClientesFiscales;
@@ -21,15 +22,15 @@ final class RegistroClientes
 {
     public static function registrar(Container $container): void
     {
-        if (!$container->has(DatabaseConfig::class)) {
-            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig());
+        if (! $container->has(DatabaseConfig::class)) {
+            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig);
         }
 
-        if (!$container->has(PdoConnectionFactory::class)) {
+        if (! $container->has(PdoConnectionFactory::class)) {
             $container->singleton(PdoConnectionFactory::class, fn (Container $container): PdoConnectionFactory => new PdoConnectionFactory($container->get(DatabaseConfig::class)));
         }
 
-        if (!$container->has(PDO::class)) {
+        if (! $container->has(PDO::class)) {
             $container->singleton(PDO::class, fn (Container $container): PDO => $container->get(PdoConnectionFactory::class)->create());
         }
 
@@ -39,13 +40,15 @@ final class RegistroClientes
 
         $container->bind(BuscarClientePorId::class, fn (Container $container): BuscarClientePorId => new BuscarClientePorId($container->get(ClienteRepository::class)));
 
+        $container->bind(BuscarClientes::class, fn (Container $container): BuscarClientes => new BuscarClientes($container->get(ClienteRepository::class)));
+
         $container->bind(CrearCliente::class, fn (Container $container): CrearCliente => new CrearCliente($container->get(ClienteRepository::class)));
 
         $container->bind(ActualizarCliente::class, fn (Container $container): ActualizarCliente => new ActualizarCliente($container->get(ClienteRepository::class)));
 
         $container->bind(EliminarCliente::class, fn (Container $container): EliminarCliente => new EliminarCliente($container->get(ClienteRepository::class)));
 
-        $container->bind(ValidarClienteFacturaA::class, fn (): ValidarClienteFacturaA => new ValidarClienteFacturaA());
+        $container->bind(ValidarClienteFacturaA::class, fn (): ValidarClienteFacturaA => new ValidarClienteFacturaA);
 
         $container->bind(InicializarEsquemaClientesFiscales::class, fn (Container $container): InicializarEsquemaClientesFiscales => new InicializarEsquemaClientesFiscales($container->get(ClienteRepository::class)));
     }

@@ -9,9 +9,7 @@ use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 
 final class MySQLConfiguracionVentaRepository implements ConfiguracionVentaRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
+    public function __construct(private readonly PDO $pdo) {}
 
     public function configuracionFiscal(): array
     {
@@ -51,6 +49,35 @@ final class MySQLConfiguracionVentaRepository implements ConfiguracionVentaRepos
         return $controlar;
     }
 
+    public function configuracionFinanciacion(): array
+    {
+        $valores = [
+            'ventas_interes_predeterminado' => '0',
+            'ventas_tipo_interes_predeterminado' => 'TOTAL',
+            'ventas_cuotas_maximas' => '12',
+            'ventas_aviso_vencimiento_dias' => '3',
+        ];
+        $statement = $this->pdo->prepare('SELECT clave, valor FROM configuraciones WHERE clave IN (?, ?, ?, ?)');
+        $statement->execute(array_keys($valores));
+
+        foreach ($statement->fetchAll() as $fila) {
+            $clave = (string) ($fila['clave'] ?? '');
+
+            if (array_key_exists($clave, $valores)) {
+                $valores[$clave] = (string) ($fila['valor'] ?? $valores[$clave]);
+            }
+        }
+
+        $configuracion = [
+            'interes' => max(0.0, (float) $valores['ventas_interes_predeterminado']),
+            'tipo_interes' => in_array($valores['ventas_tipo_interes_predeterminado'], ['MENSUAL', 'TOTAL'], true) ? $valores['ventas_tipo_interes_predeterminado'] : 'TOTAL',
+            'cuotas_maximas' => max(1, (int) $valores['ventas_cuotas_maximas']),
+            'aviso_vencimiento_dias' => max(0, (int) $valores['ventas_aviso_vencimiento_dias']),
+        ];
+
+        return $configuracion;
+    }
+
     public function configuracionInicio(): array
     {
         $datos = $this->obtenerConfiguracion();
@@ -83,12 +110,12 @@ final class MySQLConfiguracionVentaRepository implements ConfiguracionVentaRepos
         $datos = $this->valoresDefecto();
         $claves = array_keys($datos);
         $statement = $this->pdo->prepare(
-            "SELECT clave, valor
+            'SELECT clave, valor
              FROM configuraciones
              WHERE clave IN (
                  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  ?, ?, ?, ?, ?, ?, ?, ?
-             )"
+             )'
         );
         $statement->execute($claves);
         $filas = $statement->fetchAll();
@@ -194,7 +221,7 @@ final class MySQLConfiguracionVentaRepository implements ConfiguracionVentaRepos
         foreach ($partes as $parte) {
             $prefijo = preg_replace('/\D+/', '', (string) $parte) ?? '';
 
-            if ($prefijo !== '' && strlen($prefijo) <= 4 && !in_array($prefijo, $prefijos, true)) {
+            if ($prefijo !== '' && strlen($prefijo) <= 4 && ! in_array($prefijo, $prefijos, true)) {
                 $prefijos[] = $prefijo;
             }
         }

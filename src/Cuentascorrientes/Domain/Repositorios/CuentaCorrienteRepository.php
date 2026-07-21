@@ -30,5 +30,5 @@ interface CuentaCorrienteRepository
 
     public function registrarAnticipo(int $idCliente, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array;
 
-    public function registrarPago(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array;
+    public function registrarPago(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array;
 }

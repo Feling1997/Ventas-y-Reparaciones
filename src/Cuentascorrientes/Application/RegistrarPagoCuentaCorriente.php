@@ -8,13 +8,11 @@ use Ventas\CuentasCorrientes\Domain\Repositorios\CuentaCorrienteRepository;
 
 final class RegistrarPagoCuentaCorriente
 {
-    public function __construct(private readonly CuentaCorrienteRepository $cuentaCorrienteRepository)
-    {
-    }
+    public function __construct(private readonly CuentaCorrienteRepository $cuentaCorrienteRepository) {}
 
-    public function ejecutar(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array
+    public function ejecutar(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array
     {
-        $resultado = $this->cuentaCorrienteRepository->registrarPago($idCuenta, $cuotas, $importe, $observacion, $idUsuario, $formaPago);
+        $resultado = $this->cuentaCorrienteRepository->registrarPago($idCuenta, $cuotas, $importe, $observacion, $idUsuario, $formaPago, $tipoTarjeta, $cuotasTarjeta);
 
         return $resultado;
     }

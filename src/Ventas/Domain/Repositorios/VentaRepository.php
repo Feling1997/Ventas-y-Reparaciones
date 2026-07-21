@@ -25,13 +25,19 @@ interface VentaRepository
 
     public function listarPeriodo(string $fechaDesde, string $fechaHasta, string $ordenCampo, string $ordenDireccion): array;
 
+    /**
+     * @param  array<string, mixed>  $filtros
+     * @return array{items: array<int, array<string, mixed>>, total: int}
+     */
+    public function consultar(array $filtros, int $limite, int $offset): array;
+
     public function obtenerGananciasPorIds(array $ids): array;
 
     public function obtenerEstadosFiscales(array $ids): array;
 
     public function obtenerDetallesVentas(array $ids): array;
 
-    public function confirmarVenta(int $idCliente, int $idUsuario, array $carrito, bool $controlarStock): array;
+    public function confirmarVenta(int $idCliente, int $idUsuario, array $carrito, bool $controlarStock, array $condiciones): array;
 
     public function buscarClienteFactura(int $idCliente): ?array;
 

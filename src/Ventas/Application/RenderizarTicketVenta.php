@@ -12,8 +12,7 @@ final class RenderizarTicketVenta
     public function __construct(
         private readonly VentaRepository $ventaRepository,
         private readonly ComprobanteVentaRepository $comprobanteVentaRepository
-    ) {
-    }
+    ) {}
 
     public function ejecutar(int $idVenta, bool $autoPrint): array
     {
@@ -23,7 +22,6 @@ final class RenderizarTicketVenta
         if ($datos !== null) {
             $venta = (array) ($datos['venta'] ?? []);
             $items = (array) ($datos['items'] ?? []);
-            $this->comprobanteVentaRepository->generarPdf($venta, $items, (int) ($venta['tipo_comprobante'] ?? 98));
             $resultado = [
                 'ok' => true,
                 'html' => $this->comprobanteVentaRepository->renderizarTicket($venta, $items, false, $autoPrint),

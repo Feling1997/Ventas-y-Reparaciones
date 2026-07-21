@@ -3,7 +3,7 @@
 @section('titulo', 'Configuracion')
 
 @section('contenido')
-<div class="compact-screen">
+<div class="compact-screen configuracion-screen">
     <div class="module-header">
         <div>
             <h1>Configuracion</h1>
@@ -31,6 +31,40 @@
                 <span id="estado-configuracion-monedas" class="text-muted"></span>
             </div>
         </form>
+    </section>
+
+    <section class="content-panel erp-card mt-3">
+        <div class="module-header mb-2">
+            <div>
+                <h2 class="h5 mb-1">Financiacion de ventas</h2>
+                <p class="text-muted mb-0">Valores predeterminados para nuevas cuentas corrientes.</p>
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label" for="ventas-interes">Interes predeterminado (%)</label>
+                <input class="form-control" form="form-configuracion-monedas" name="ventas_interes_predeterminado" id="ventas-interes" type="number" min="0" step="0.01" value="{{ $configuracion['ventas_interes_predeterminado'] ?? 0 }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ventas-tipo-interes">Tipo de interes</label>
+                <select class="form-select" form="form-configuracion-monedas" name="ventas_tipo_interes_predeterminado" id="ventas-tipo-interes">
+                    <option value="TOTAL" @selected(($configuracion['ventas_tipo_interes_predeterminado'] ?? 'TOTAL') === 'TOTAL')>Total</option>
+                    <option value="MENSUAL" @selected(($configuracion['ventas_tipo_interes_predeterminado'] ?? 'TOTAL') === 'MENSUAL')>Mensual</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ventas-cuotas-maximas">Cantidad maxima de cuotas</label>
+                <input class="form-control" form="form-configuracion-monedas" name="ventas_cuotas_maximas" id="ventas-cuotas-maximas" type="number" min="1" step="1" value="{{ $configuracion['ventas_cuotas_maximas'] ?? 12 }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ventas-aviso-dias">Avisar antes del vencimiento</label>
+                <select class="form-select" form="form-configuracion-monedas" name="ventas_aviso_vencimiento_dias" id="ventas-aviso-dias">
+                    @foreach ([0, 1, 3, 7, 15, 30] as $diasAviso)
+                        <option value="{{ $diasAviso }}" @selected((int) ($configuracion['ventas_aviso_vencimiento_dias'] ?? 3) === $diasAviso)>{{ $diasAviso === 0 ? 'El mismo dia' : $diasAviso.' dias antes' }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
     </section>
 </div>
 @endsection

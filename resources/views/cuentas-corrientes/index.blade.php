@@ -3,52 +3,37 @@
 @section('titulo', 'Cuentas Corrientes')
 
 @section('contenido')
-<h1>Cuentas Corrientes</h1>
+<div class="compact-screen cuentas-corrientes-screen">
+    <div class="module-header">
+        <div>
+            <h1>Cuentas Corrientes</h1>
+            <p class="text-muted mb-0">Saldos, vencimientos y pagos de clientes.</p>
+        </div>
+        <div class="module-toolbar">
+            <button type="button" data-bs-toggle="modal" data-bs-target="#panelPagoCuenta">Registrar Pago</button>
+            <button type="submit" form="form-cuentas-corrientes">Buscar</button>
+        </div>
+    </div>
 
-        <section>
-            <h2>Resumen</h2>
-            <p>Cuentas: <span id="resumen-cuentas">{{ $resumen['cuentas'] ?? 0 }}</span></p>
-            <p>Saldo: <span id="resumen-saldo">{{ $resumen['saldo'] ?? 0 }}</span></p>
-            <p>Vencidas: <span id="resumen-vencidas">{{ $resumen['vencidas'] ?? 0 }}</span></p>
-            <p>Proximas: <span id="resumen-proximas">{{ $resumen['proximas'] ?? 0 }}</span></p>
-        </section>
+    <section class="resumen">
+        <div class="dato">Cuentas <strong id="resumen-cuentas">{{ $resumen['cuentas'] ?? 0 }}</strong></div>
+        <div class="dato">Saldo <strong id="resumen-saldo">{{ $resumen['saldo'] ?? 0 }}</strong></div>
+        <div class="dato">Vencidas <strong id="resumen-vencidas">{{ $resumen['vencidas'] ?? 0 }}</strong></div>
+        <div class="dato">Próximas <strong id="resumen-proximas">{{ $resumen['proximas'] ?? 0 }}</strong></div>
+    </section>
 
-        <form method="get" action="{{ url('/cuentas-corrientes') }}">
-            <label for="buscar-cuenta">Buscar cliente o concepto</label>
-            <input id="buscar-cuenta" name="q" type="search" value="{{ $q }}" autocomplete="off">
-            <button type="submit">Buscar</button>
-        </form>
-
-        <section>
-            <h2>Cliente</h2>
-            <input id="buscar-cliente-cuenta" type="search" autocomplete="off">
+    <form class="filter-strip erp-card" id="form-cuentas-corrientes" method="get" action="{{ url('/cuentas-corrientes') }}">
+        <label for="buscar-cuenta">Buscar
+            <input id="buscar-cuenta" name="q" type="search" value="{{ $q }}" autocomplete="off" placeholder="Cliente o concepto">
+        </label>
+        <label for="buscar-cliente-cuenta">Cliente
+            <input id="buscar-cliente-cuenta" type="search" autocomplete="off" placeholder="Buscar cliente">
             <ul id="sugerencias-clientes-cuenta"></ul>
-        </section>
+        </label>
+        <a class="btn btn-light-action btn-sm" href="{{ url('/cuentas-corrientes') }}">Limpiar</a>
+    </form>
 
-        <section>
-            <h2>Registrar pago</h2>
-            <form id="form-pago-cuenta">
-                <label>ID cuenta
-                    <input id="pago-id-cuenta" name="id_cuenta" type="number" min="1" required>
-                </label>
-                <label>Importe
-                    <input id="pago-importe" name="importe" type="number" min="0.01" step="0.01" required>
-                </label>
-                <label>Forma de pago
-                    <select name="forma_pago">
-                        <option value="contado">Contado</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="tarjeta">Tarjeta</option>
-                    </select>
-                </label>
-                <label>Observacion
-                    <input name="observacion" type="text">
-                </label>
-                <button type="submit">Registrar pago</button>
-                <span id="estado-pago-cuenta"></span>
-            </form>
-        </section>
-
+    <div class="fill-panel table-responsive">
         <table>
             <thead>
                 <tr>
@@ -77,8 +62,58 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
 
-        {{ $cuotas->links() }}
+    {{ $cuotas->links() }}
+</div>
+
+<div class="modal fade erp-abm-modal" tabindex="-1" id="panelPagoCuenta" aria-labelledby="panelPagoCuentaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="panelPagoCuentaLabel">Registrar Pago</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+            <form id="form-pago-cuenta" class="erp-abm-form">
+                <div class="erp-abm-form-grid">
+                <label>ID cuenta
+                    <input id="pago-id-cuenta" name="id_cuenta" type="number" min="1" required>
+                </label>
+                <label>Importe
+                    <input id="pago-importe" name="importe" type="number" min="0.01" step="0.01" required>
+                </label>
+                <label>Forma de pago
+                    <select name="forma_pago" id="pago-forma-pago">
+                        <option value="EFECTIVO">Efectivo</option>
+                        <option value="TARJETA">Tarjeta</option>
+                        <option value="TRANSFERENCIA">Transferencia</option>
+                        <option value="QR">QR</option>
+                    </select>
+                </label>
+                <label id="pago-tipo-tarjeta-campo" hidden>Tipo de tarjeta
+                    <select name="tipo_tarjeta" id="pago-tipo-tarjeta">
+                        <option value="DEBITO">Debito</option>
+                        <option value="CREDITO">Credito</option>
+                    </select>
+                </label>
+                <label id="pago-cuotas-tarjeta-campo" hidden>Cuotas de tarjeta
+                    <input name="cuotas_tarjeta" id="pago-cuotas-tarjeta" type="number" min="1" step="1" value="1">
+                </label>
+                <label>Observación
+                    <input name="observacion" type="text">
+                </label>
+                </div>
+                <div class="acciones">
+                    <button type="submit">Guardar</button>
+                    <button type="button" class="btn-light-action" data-bs-dismiss="modal">Cancelar</button>
+                    <span id="estado-pago-cuenta"></span>
+                </div>
+            </form>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -88,7 +123,17 @@ const buscarClienteCuenta = document.getElementById('buscar-cliente-cuenta');
         const sugerenciasClientesCuenta = document.getElementById('sugerencias-clientes-cuenta');
         const formPagoCuenta = document.getElementById('form-pago-cuenta');
         const estadoPagoCuenta = document.getElementById('estado-pago-cuenta');
+        const formaPagoCuenta = document.getElementById('pago-forma-pago');
+        const tipoTarjetaCuenta = document.getElementById('pago-tipo-tarjeta');
+        const campoTipoTarjetaCuenta = document.getElementById('pago-tipo-tarjeta-campo');
+        const campoCuotasTarjetaCuenta = document.getElementById('pago-cuotas-tarjeta-campo');
         let esperaClienteCuenta = null;
+
+        const actualizarTarjetaCuenta = () => {
+            const esTarjeta = formaPagoCuenta.value === 'TARJETA';
+            campoTipoTarjetaCuenta.hidden = !esTarjeta;
+            campoCuotasTarjetaCuenta.hidden = !esTarjeta || tipoTarjetaCuenta.value !== 'CREDITO';
+        };
 
         const renderizarClientesCuenta = (clientes) => {
             sugerenciasClientesCuenta.innerHTML = '';
@@ -117,6 +162,9 @@ const buscarClienteCuenta = document.getElementById('buscar-cliente-cuenta');
                 renderizarClientesCuenta(datos);
             }, 300);
         });
+        formaPagoCuenta.addEventListener('change', actualizarTarjetaCuenta);
+        tipoTarjetaCuenta.addEventListener('change', actualizarTarjetaCuenta);
+        actualizarTarjetaCuenta();
         formPagoCuenta.addEventListener('submit', async (event) => {
             event.preventDefault();
             const respuesta = await fetch('{{ url('/cuentas-corrientes/pago') }}', {
@@ -128,7 +176,13 @@ const buscarClienteCuenta = document.getElementById('buscar-cliente-cuenta');
                 body: new FormData(formPagoCuenta),
             });
             const payload = await respuesta.json();
-            estadoPagoCuenta.textContent = payload.mensaje || payload.error || (respuesta.ok ? 'Pago registrado.' : 'No se pudo registrar.');
+            const mensaje = payload.mensaje || payload.error || (respuesta.ok ? 'Pago registrado.' : 'No se pudo registrar.');
+            estadoPagoCuenta.textContent = mensaje;
+            window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
+
+            if (respuesta.ok) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('panelPagoCuenta')).hide();
+            }
         });
 </script>
 @endpush

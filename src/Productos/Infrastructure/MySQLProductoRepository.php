@@ -10,9 +10,7 @@ use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 
 final class MySQLProductoRepository implements ProductoRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
+    public function __construct(private readonly PDO $pdo) {}
 
     public function listar(): array
     {
@@ -221,6 +219,7 @@ final class MySQLProductoRepository implements ProductoRepository
                 'precio_texto' => $precio > 0 ? $this->precioParaMostrar($precio) : 'SIN PRECIO',
                 'precios_lista' => (string) ($fila['precios_lista'] ?? ''),
                 'stock_unidad' => (string) ($fila['stock_unidad'] ?? 'u'),
+                'stock_cantidad' => (float) ($fila['stock_cantidad'] ?? 0),
                 'unidad_decimales' => (int) ($fila['unidad_decimales'] ?? 3),
             ];
         }
@@ -479,44 +478,44 @@ final class MySQLProductoRepository implements ProductoRepository
         if ($texto === '') {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, COALESCE(um.decimales, 3) AS unidad_decimales,
-                        GROUP_CONCAT(CONCAT(pp.id_lista, ' . "':'" . ', pp.precio) SEPARATOR ' . "'|'" . ') AS precios_lista
+                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
                  WHERE p.activo = 1
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, um.decimales
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
                  ORDER BY p.nombre ASC
-                 LIMIT ' . $limite
+                 LIMIT '.$limite
             );
         } elseif ($soloCodigo) {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, COALESCE(um.decimales, 3) AS unidad_decimales,
-                        GROUP_CONCAT(CONCAT(pp.id_lista, ' . "':'" . ', pp.precio) SEPARATOR ' . "'|'" . ') AS precios_lista
+                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
-                 WHERE p.activo = 1 AND p.cod_barras LIKE ?
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, um.decimales
+                 WHERE p.activo = 1 AND (CAST(p.id AS CHAR) LIKE ? OR p.cod_barras LIKE ?)
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
                  ORDER BY CHAR_LENGTH(p.cod_barras) ASC, p.nombre ASC
-                 LIMIT ' . $limite
+                 LIMIT '.$limite
             );
         } else {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, COALESCE(um.decimales, 3) AS unidad_decimales,
-                        GROUP_CONCAT(CONCAT(pp.id_lista, ' . "':'" . ', pp.precio) SEPARATOR ' . "'|'" . ') AS precios_lista
+                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
                  WHERE p.activo = 1 AND (p.nombre LIKE ? OR p.cod_barras LIKE ?)
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, um.decimales
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
                  ORDER BY p.nombre ASC
-                 LIMIT ' . $limite
+                 LIMIT '.$limite
             );
         }
 
@@ -528,11 +527,12 @@ final class MySQLProductoRepository implements ProductoRepository
         $parametros = [];
 
         if ($texto !== '' && $soloCodigo) {
-            $parametros[] = $texto . '%';
+            $parametros[] = $texto.'%';
+            $parametros[] = $texto.'%';
         }
 
-        if ($texto !== '' && !$soloCodigo) {
-            $like = '%' . $texto . '%';
+        if ($texto !== '' && ! $soloCodigo) {
+            $like = '%'.$texto.'%';
             $parametros[] = $like;
             $parametros[] = $like;
         }
@@ -609,7 +609,7 @@ final class MySQLProductoRepository implements ProductoRepository
 
     private function precioParaMostrar(float $precio): string
     {
-        return '$' . number_format($precio, 2, ',', '.');
+        return '$'.number_format($precio, 2, ',', '.');
     }
 
     private function columnaOrdenVista(string $ordenCampo): string

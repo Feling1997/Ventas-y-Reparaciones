@@ -693,6 +693,47 @@
             margin: 0 0 .45rem;
         }
 
+        .erp-abm-modal .modal-dialog {
+            max-width: 700px;
+        }
+
+        .erp-abm-modal .modal-content {
+            border: 0;
+            border-radius: 12px;
+            box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+        }
+
+        .erp-abm-modal .modal-header,
+        .erp-abm-modal .modal-body {
+            padding: .75rem .9rem;
+        }
+
+        .erp-abm-form {
+            display: grid;
+            gap: .65rem;
+        }
+
+        .erp-abm-form-grid {
+            display: grid;
+            gap: .6rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .erp-abm-form-full {
+            grid-column: 1 / -1;
+        }
+
+        .clientes-screen,
+        .presupuestos-screen,
+        .cuentas-corrientes-screen {
+            grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+        }
+
+        .configuracion-screen,
+        .io-screen {
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
         .offcanvas-end {
             width: min(460px, 96vw);
         }
@@ -723,6 +764,12 @@
             }
 
             .app-sidebar {
+                height: 100vh;
+                position: fixed;
+                width: min(85vw, 320px);
+            }
+
+            .app-content {
                 width: 100%;
             }
 
@@ -746,6 +793,16 @@
             .venta-middle,
             .venta-confirmacion .compact-row {
                 grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .erp-abm-form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .erp-abm-form-full {
+                grid-column: auto;
             }
         }
 
@@ -847,9 +904,9 @@
             'id' => 'ventas',
             'label' => 'Ventas',
             'icon' => 'bi-cart4',
-            'direct' => true,
             'actions' => [
-                ['label' => 'Ventas', 'url' => url('/ventas/nueva'), 'match' => 'ventas/nueva', 'real' => true, 'permiso' => 'ventas.ver'],
+                ['label' => 'Nueva venta', 'url' => url('/ventas/nueva'), 'match' => 'ventas/nueva*', 'real' => true, 'permiso' => 'ventas.crear'],
+                ['label' => 'Consultar ventas', 'url' => route('ventas.consultar'), 'match' => 'ventas', 'real' => true, 'permiso' => 'ventas.ver'],
             ],
         ],
         [
@@ -1079,6 +1136,7 @@
                 </div>
             </div>
         </nav>
+        @include('components.alerta-global')
         <main class="app-main container-fluid py-3">
             <div class="content-panel">
                 @yield('contenido')
@@ -1199,7 +1257,7 @@
 
         const selectoresPorRuta = [
             { ruta: '/productos', selector: '[data-bs-target="#panelProducto"]' },
-            { ruta: '/clientes', selector: '[data-bs-target="#panelContacto"]' },
+            { ruta: '/clientes', selector: '[data-bs-target="#panelCliente"]' },
             { ruta: '/contactos', selector: '[data-bs-target="#panelContacto"]' },
             { ruta: '/stock', selector: '[data-bs-target="#panelStock"]' },
             { ruta: '/reparaciones', selector: '[data-bs-target="#panelNuevaReparacion"]' },

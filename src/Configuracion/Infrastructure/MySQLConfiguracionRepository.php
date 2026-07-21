@@ -14,8 +14,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         private readonly PDO $pdo,
         private readonly string $archivoConfiguracion,
         private readonly string $archivoArca
-    ) {
-    }
+    ) {}
 
     public function obtenerGeneral(): array
     {
@@ -65,6 +64,16 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $datos = $this->obtenerGeneral();
         $configuracion = [
             'controlar_stock_ventas' => (string) $datos['controlar_stock_ventas'] === '1',
+            'cliente_predeterminado_id' => (int) ($datos['cliente_predeterminado_id'] ?? 1),
+            'cliente_predeterminado_nombre' => (string) ($datos['cliente_predeterminado_nombre'] ?? 'Consumidor Final'),
+            'lista_precio_predeterminada_id' => (int) ($datos['lista_precio_predeterminada_id'] ?? 0),
+            'forma_pago_predeterminada' => (string) ($datos['forma_pago_predeterminada'] ?? 'CONTADO'),
+            'tipo_comprobante_predeterminado' => (int) ($datos['tipo_comprobante_predeterminado'] ?? 97),
+            'ventas_interes_predeterminado' => (float) ($datos['ventas_interes_predeterminado'] ?? 0),
+            'ventas_tipo_interes_predeterminado' => (string) ($datos['ventas_tipo_interes_predeterminado'] ?? 'TOTAL'),
+            'ventas_cuotas_maximas' => max(1, (int) ($datos['ventas_cuotas_maximas'] ?? 12)),
+            'ventas_aviso_vencimiento_dias' => max(0, (int) ($datos['ventas_aviso_vencimiento_dias'] ?? 3)),
+            'ventas_opciones_alerta_dias' => (string) ($datos['ventas_opciones_alerta_dias'] ?? '0,1,3,7,15,30'),
             'formato_impresion_ticket' => (string) $datos['formato_impresion_ticket'],
             'texto_pie_ticket' => (string) $datos['texto_pie_ticket'],
             'ticket_fuente' => (string) $datos['ticket_fuente'],
@@ -108,7 +117,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
     }
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      */
     public function guardar(array $datos): bool
     {
@@ -342,13 +351,13 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $statement->execute([$columna]);
             $existe = (bool) $statement->fetch();
 
-            if (!$existe) {
+            if (! $existe) {
                 $this->pdo->exec($sql);
             }
 
             $ok = true;
         } catch (Throwable $e) {
-            $this->registrarLog('Migracion::columna', $tabla . '.' . $columna . ' ' . $e->getMessage());
+            $this->registrarLog('Migracion::columna', $tabla.'.'.$columna.' '.$e->getMessage());
         }
 
         return $ok;
@@ -363,13 +372,13 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $statement->execute([$indice]);
             $existe = (bool) $statement->fetch();
 
-            if (!$existe) {
+            if (! $existe) {
                 $this->pdo->exec($sql);
             }
 
             $ok = true;
         } catch (Throwable $e) {
-            $this->registrarLog('Migracion::indice', $tabla . '.' . $indice . ' ' . $e->getMessage());
+            $this->registrarLog('Migracion::indice', $tabla.'.'.$indice.' '.$e->getMessage());
         }
 
         return $ok;
@@ -422,6 +431,16 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'ticket_fuente' => 'Arial',
             'ticket_tamano_fuente' => '12',
             'controlar_stock_ventas' => '1',
+            'cliente_predeterminado_id' => '1',
+            'cliente_predeterminado_nombre' => 'Consumidor Final',
+            'lista_precio_predeterminada_id' => '0',
+            'forma_pago_predeterminada' => 'CONTADO',
+            'tipo_comprobante_predeterminado' => '97',
+            'ventas_interes_predeterminado' => '0',
+            'ventas_tipo_interes_predeterminado' => 'TOTAL',
+            'ventas_cuotas_maximas' => '12',
+            'ventas_aviso_vencimiento_dias' => '3',
+            'ventas_opciones_alerta_dias' => '0,1,3,7,15,30',
             'moneda_principal' => 'ARS',
             'dolar_compra' => '1220',
             'dolar_venta' => '1220',
@@ -464,6 +483,15 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'tema_modo' => 'claro',
         ];
 
+        $datos = array_merge([
+            'tipo_comprobante_predeterminado' => '97',
+            'ventas_interes_predeterminado' => '0',
+            'ventas_tipo_interes_predeterminado' => 'TOTAL',
+            'ventas_cuotas_maximas' => '12',
+            'ventas_aviso_vencimiento_dias' => '3',
+            'ventas_opciones_alerta_dias' => '0,1,3,7,15,30',
+        ], $datos);
+
         return $datos;
     }
 
@@ -475,7 +503,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $tipo = 'color';
         } elseif (in_array($clave, ['ticket_imagen_completa', 'ticket_logo_termico'], true) || str_starts_with($clave, 'mostrar_') || str_contains($clave, '_habilitado') || str_contains($clave, '_auto') || str_contains($clave, '_sonido') || str_contains($clave, '_toasts') || str_contains($clave, '_alertas') || str_contains($clave, '_logs') || str_contains($clave, '_animaciones') || str_contains($clave, '_sombras') || str_contains($clave, '_escaner') || str_contains($clave, '_etiquetas')) {
             $tipo = 'booleano';
-        } elseif (str_contains($clave, 'decimales') || str_contains($clave, 'tiempo') || str_contains($clave, 'tamano') || $clave === 'punto_venta' || $clave === 'navbar_boton_opacidad' || $clave === 'productos_cotizacion_dolar' || str_starts_with($clave, 'dolar_')) {
+        } elseif (str_contains($clave, 'decimales') || str_contains($clave, 'tiempo') || str_contains($clave, 'tamano') || in_array($clave, ['punto_venta', 'navbar_boton_opacidad', 'productos_cotizacion_dolar', 'ventas_interes_predeterminado', 'ventas_cuotas_maximas', 'ventas_aviso_vencimiento_dias'], true) || str_starts_with($clave, 'dolar_')) {
             $tipo = 'numero';
         } elseif (str_contains($clave, 'logo') || str_contains($clave, 'favicon') || str_contains($clave, 'imagen')) {
             $tipo = 'archivo';
@@ -518,7 +546,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
     }
 
     /**
-     * @param array<string, string> $metadatos
+     * @param  array<string, string>  $metadatos
      */
     private function normalizarValor(string $clave, mixed $valor, array $metadatos): string
     {
@@ -569,7 +597,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
     }
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      */
     private function registrarOperacion(string $evento, array $datos): void
     {
@@ -677,7 +705,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         foreach ($partes as $parte) {
             $prefijo = preg_replace('/\D+/', '', (string) $parte) ?? '';
 
-            if ($prefijo !== '' && strlen($prefijo) <= 4 && !in_array($prefijo, $prefijos, true)) {
+            if ($prefijo !== '' && strlen($prefijo) <= 4 && ! in_array($prefijo, $prefijos, true)) {
                 $prefijos[] = $prefijo;
             }
         }

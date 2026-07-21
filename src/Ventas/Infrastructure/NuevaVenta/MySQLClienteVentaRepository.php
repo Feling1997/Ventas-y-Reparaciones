@@ -16,8 +16,11 @@ final class MySQLClienteVentaRepository implements ClienteVentaRepository
     public function listarParaVenta(): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT id, nombre, dni, tipo_documento, condicion_iva, email, id_lista_precio
+            'SELECT id, TRIM(CONCAT(nombre, \' \', apellido)) AS nombre,
+                    numero_documento, tipo_documento, condicion_iva, email,
+                    id_lista_precio, telefono
              FROM clientes
+             WHERE activo = 1
              ORDER BY (id=1) DESC, nombre ASC'
         );
 

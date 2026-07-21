@@ -11,12 +11,12 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Ventas\Clientes\Application\ListarClientes;
 use Ventas\Clientes\Domain\Entidades\Cliente;
+use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\CuentasCorrientes\Application\BuscarCuentaCorrientePorId;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientes;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientesDetalle;
 use Ventas\CuentasCorrientes\Application\ObtenerResumenGeneralCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\RegistrarPagoCuentaCorriente;
-use Ventas\Core\Infrastructure\Container\Container;
 
 final class CuentasCorrientesController extends Controller
 {
@@ -86,7 +86,9 @@ final class CuentasCorrientesController extends Controller
             (float) $request->input('importe', 0),
             trim((string) $request->input('observacion', '')),
             (int) $request->input('id_usuario', 0),
-            (string) $request->input('forma_pago', 'contado')
+            (string) $request->input('forma_pago', 'EFECTIVO'),
+            $request->filled('tipo_tarjeta') ? (string) $request->input('tipo_tarjeta') : null,
+            $request->filled('cuotas_tarjeta') ? (int) $request->input('cuotas_tarjeta') : null
         );
         $respuesta = response()->json($resultado, ($resultado['ok'] ?? false) === true ? 200 : 422);
 
@@ -165,7 +167,7 @@ final class CuentasCorrientesController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $cuotas
+     * @param  array<int, array<string, mixed>>  $cuotas
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
     private function paginar(array $cuotas, Request $request, string $buscar): LengthAwarePaginator

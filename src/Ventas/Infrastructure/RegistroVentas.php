@@ -5,15 +5,25 @@ declare(strict_types=1);
 namespace Ventas\Ventas\Infrastructure;
 
 use PDO;
-use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
+use Ventas\ListasPrecios\Domain\Repositorios\ListaPrecioRepository;
+use Ventas\ListasPrecios\Infrastructure\MySQLListaPrecioRepository;
+use Ventas\Productos\Application\BuscarProductoPorCodigoOPLU;
+use Ventas\Productos\Application\ObtenerProductoParaVenta;
+use Ventas\Productos\Domain\Repositorios\ProductoRepository;
+use Ventas\Productos\Infrastructure\MySQLProductoRepository;
+use Ventas\Stock\Application\BuscarStockPorId;
+use Ventas\Stock\Domain\Repositorios\StockRepository;
+use Ventas\Stock\Infrastructure\MySQLStockRepository;
 use Ventas\Ventas\Application\BuscarVentaPorId;
 use Ventas\Ventas\Application\ConfirmarVenta;
+use Ventas\Ventas\Application\ConsultarVentas;
 use Ventas\Ventas\Application\GenerarPdfComprobanteVenta;
 use Ventas\Ventas\Application\InicializarEsquemaVentas;
 use Ventas\Ventas\Application\ListarVentas;
+use Ventas\Ventas\Application\ListarVentasPeriodo;
 use Ventas\Ventas\Application\NuevaVenta\ActualizarItemCarritoVenta;
 use Ventas\Ventas\Application\NuevaVenta\AgregarItemCarritoVenta;
 use Ventas\Ventas\Application\NuevaVenta\AplicarListaPrecioCarritoVenta;
@@ -31,7 +41,6 @@ use Ventas\Ventas\Application\NuevaVenta\ObtenerUsuarioActual;
 use Ventas\Ventas\Application\NuevaVenta\QuitarItemCarritoVenta;
 use Ventas\Ventas\Application\NuevaVenta\RenderizarCarritoVenta;
 use Ventas\Ventas\Application\NuevaVenta\VaciarCarritoVenta;
-use Ventas\Ventas\Application\ListarVentasPeriodo;
 use Ventas\Ventas\Application\ObtenerArchivoPdfVenta;
 use Ventas\Ventas\Application\ObtenerComprobanteVenta;
 use Ventas\Ventas\Application\ObtenerDetallesVentas;
@@ -40,15 +49,17 @@ use Ventas\Ventas\Application\ObtenerEstadosFiscalesVentas;
 use Ventas\Ventas\Application\ObtenerResumenVentasPeriodo;
 use Ventas\Ventas\Application\ObtenerTiposComprobanteVenta;
 use Ventas\Ventas\Application\RenderizarTicketVenta;
-use Ventas\Ventas\Domain\Repositorios\ComprobanteVentaRepository;
-use Ventas\Ventas\Domain\Repositorios\TipoComprobanteVentaRepository;
-use Ventas\Ventas\Domain\Repositorios\VentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ClienteVentaRepository;
+use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\FormularioVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\MenuVentasRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\SaldoFavorClienteRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\UsuarioActualRepository;
+use Ventas\Ventas\Domain\Repositorios\ComprobanteVentaRepository;
+use Ventas\Ventas\Domain\Repositorios\TipoComprobanteVentaRepository;
+use Ventas\Ventas\Domain\Repositorios\VentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraFinanciacionVenta;
 use Ventas\Ventas\Infrastructure\NuevaVenta\ArchivoMenuVentasRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLClienteVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLConfiguracionVentaRepository;
@@ -56,69 +67,60 @@ use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLSaldoFavorClienteRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\SesionCarritoVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\SesionFormularioVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\SesionUsuarioActualRepository;
-use Ventas\ListasPrecios\Domain\Repositorios\ListaPrecioRepository;
-use Ventas\ListasPrecios\Infrastructure\MySQLListaPrecioRepository;
-use Ventas\Productos\Application\BuscarProductoPorCodigoOPLU;
-use Ventas\Productos\Application\ObtenerProductoParaVenta;
-use Ventas\Productos\Domain\Repositorios\ProductoRepository;
-use Ventas\Productos\Infrastructure\MySQLProductoRepository;
-use Ventas\Stock\Application\BuscarStockPorId;
-use Ventas\Stock\Domain\Repositorios\StockRepository;
-use Ventas\Stock\Infrastructure\MySQLStockRepository;
 
 final class RegistroVentas
 {
     public static function registrar(Container $container): void
     {
-        if (!$container->has(DatabaseConfig::class)) {
-            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig());
+        if (! $container->has(DatabaseConfig::class)) {
+            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig);
         }
 
-        if (!$container->has(PdoConnectionFactory::class)) {
+        if (! $container->has(PdoConnectionFactory::class)) {
             $container->singleton(PdoConnectionFactory::class, fn (Container $container): PdoConnectionFactory => new PdoConnectionFactory($container->get(DatabaseConfig::class)));
         }
 
-        if (!$container->has(PDO::class)) {
+        if (! $container->has(PDO::class)) {
             $container->singleton(PDO::class, fn (Container $container): PDO => $container->get(PdoConnectionFactory::class)->create());
         }
 
         $container->singleton(VentaRepository::class, fn (Container $container): VentaRepository => new MySQLVentaRepository($container->get(PDO::class)));
 
-        if (!$container->has(ListaPrecioRepository::class)) {
+        if (! $container->has(ListaPrecioRepository::class)) {
             $container->singleton(ListaPrecioRepository::class, fn (Container $container): ListaPrecioRepository => new MySQLListaPrecioRepository($container->get(PDO::class)));
         }
 
-        if (!$container->has(ProductoRepository::class)) {
+        if (! $container->has(ProductoRepository::class)) {
             $container->singleton(ProductoRepository::class, fn (Container $container): ProductoRepository => new MySQLProductoRepository($container->get(PDO::class)));
         }
 
-        if (!$container->has(StockRepository::class)) {
+        if (! $container->has(StockRepository::class)) {
             $container->singleton(StockRepository::class, fn (Container $container): StockRepository => new MySQLStockRepository($container->get(PDO::class)));
         }
 
-        if (!$container->has(ObtenerProductoParaVenta::class)) {
+        if (! $container->has(ObtenerProductoParaVenta::class)) {
             $container->bind(ObtenerProductoParaVenta::class, fn (Container $container): ObtenerProductoParaVenta => new ObtenerProductoParaVenta($container->get(ProductoRepository::class)));
         }
 
-        if (!$container->has(BuscarProductoPorCodigoOPLU::class)) {
+        if (! $container->has(BuscarProductoPorCodigoOPLU::class)) {
             $container->bind(BuscarProductoPorCodigoOPLU::class, fn (Container $container): BuscarProductoPorCodigoOPLU => new BuscarProductoPorCodigoOPLU($container->get(ProductoRepository::class)));
         }
 
-        if (!$container->has(BuscarStockPorId::class)) {
+        if (! $container->has(BuscarStockPorId::class)) {
             $container->bind(BuscarStockPorId::class, fn (Container $container): BuscarStockPorId => new BuscarStockPorId($container->get(StockRepository::class)));
         }
 
-        if (!$container->has(ConfiguracionVentaRepository::class)) {
+        if (! $container->has(ConfiguracionVentaRepository::class)) {
             $container->singleton(ConfiguracionVentaRepository::class, fn (Container $container): ConfiguracionVentaRepository => new MySQLConfiguracionVentaRepository($container->get(PDO::class)));
         }
 
-        $container->singleton(CarritoVentaRepository::class, fn (): CarritoVentaRepository => new SesionCarritoVentaRepository());
+        $container->singleton(CarritoVentaRepository::class, fn (): CarritoVentaRepository => new SesionCarritoVentaRepository);
 
-        $container->singleton(FormularioVentaRepository::class, fn (): FormularioVentaRepository => new SesionFormularioVentaRepository());
+        $container->singleton(FormularioVentaRepository::class, fn (): FormularioVentaRepository => new SesionFormularioVentaRepository);
 
-        $container->singleton(UsuarioActualRepository::class, fn (): UsuarioActualRepository => new SesionUsuarioActualRepository());
+        $container->singleton(UsuarioActualRepository::class, fn (): UsuarioActualRepository => new SesionUsuarioActualRepository);
 
-        $container->singleton(MenuVentasRepository::class, fn (): MenuVentasRepository => new ArchivoMenuVentasRepository());
+        $container->singleton(MenuVentasRepository::class, fn (): MenuVentasRepository => new ArchivoMenuVentasRepository);
 
         $container->singleton(ClienteVentaRepository::class, fn (Container $container): ClienteVentaRepository => new MySQLClienteVentaRepository($container->get(PDO::class)));
 
@@ -126,11 +128,13 @@ final class RegistroVentas
 
         $container->singleton(ComprobanteVentaRepository::class, fn (Container $container): ComprobanteVentaRepository => new HtmlPdfComprobanteVentaRepository($container->get(ConfiguracionVentaRepository::class)));
 
-        $container->singleton(TipoComprobanteVentaRepository::class, fn (): TipoComprobanteVentaRepository => new MemoriaTipoComprobanteVentaRepository());
+        $container->singleton(TipoComprobanteVentaRepository::class, fn (): TipoComprobanteVentaRepository => new MemoriaTipoComprobanteVentaRepository);
 
         $container->bind(ListarVentas::class, fn (Container $container): ListarVentas => new ListarVentas($container->get(VentaRepository::class)));
 
         $container->bind(ListarVentasPeriodo::class, fn (Container $container): ListarVentasPeriodo => new ListarVentasPeriodo($container->get(VentaRepository::class)));
+
+        $container->bind(ConsultarVentas::class, fn (Container $container): ConsultarVentas => new ConsultarVentas($container->get(VentaRepository::class)));
 
         $container->bind(BuscarVentaPorId::class, fn (Container $container): BuscarVentaPorId => new BuscarVentaPorId($container->get(VentaRepository::class)));
 
@@ -164,11 +168,11 @@ final class RegistroVentas
 
         $container->bind(GuardarMenuVentas::class, fn (Container $container): GuardarMenuVentas => new GuardarMenuVentas($container->get(UsuarioActualRepository::class), $container->get(MenuVentasRepository::class)));
 
-        $container->bind(RenderizarCarritoVenta::class, fn (): RenderizarCarritoVenta => new RenderizarCarritoVenta());
+        $container->bind(RenderizarCarritoVenta::class, fn (): RenderizarCarritoVenta => new RenderizarCarritoVenta);
 
         $container->bind(InterpretarCodigoBalanzaVenta::class, fn (Container $container): InterpretarCodigoBalanzaVenta => new InterpretarCodigoBalanzaVenta($container->get(ProductoRepository::class), $container->get(ConfiguracionVentaRepository::class)));
 
-        $container->bind(CalcularTotalCarritoVenta::class, fn (): CalcularTotalCarritoVenta => new CalcularTotalCarritoVenta());
+        $container->bind(CalcularTotalCarritoVenta::class, fn (): CalcularTotalCarritoVenta => new CalcularTotalCarritoVenta);
 
         $container->bind(ObtenerFormularioVenta::class, fn (Container $container): ObtenerFormularioVenta => new ObtenerFormularioVenta($container->get(FormularioVentaRepository::class), $container->get(ListaPrecioRepository::class)));
 
@@ -188,6 +192,8 @@ final class RegistroVentas
 
         $container->bind(VaciarCarritoVenta::class, fn (Container $container): VaciarCarritoVenta => new VaciarCarritoVenta($container->get(CarritoVentaRepository::class)));
 
-        $container->bind(ConfirmarVenta::class, fn (Container $container): ConfirmarVenta => new ConfirmarVenta($container->get(VentaRepository::class), $container->get(CarritoVentaRepository::class), $container->get(FormularioVentaRepository::class), $container->get(ConfiguracionVentaRepository::class)));
+        $container->bind(CalculadoraFinanciacionVenta::class, fn (): CalculadoraFinanciacionVenta => new CalculadoraFinanciacionVenta);
+
+        $container->bind(ConfirmarVenta::class, fn (Container $container): ConfirmarVenta => new ConfirmarVenta($container->get(VentaRepository::class), $container->get(CarritoVentaRepository::class), $container->get(FormularioVentaRepository::class), $container->get(ConfiguracionVentaRepository::class), $container->get(CalculadoraFinanciacionVenta::class)));
     }
 }

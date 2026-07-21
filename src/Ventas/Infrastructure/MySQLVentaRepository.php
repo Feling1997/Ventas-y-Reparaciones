@@ -131,13 +131,25 @@ final class MySQLVentaRepository implements VentaRepository
                     v.fecha,
                     v.total,
                     v.id_cliente,
+                    v.tipo_comprobante,
+                    v.plan_pago,
+                    v.id_lista_precio,
+                    lp.nombre AS lista_precio_nombre,
                     c.nombre AS cliente_nombre,
-                    c.dni AS cliente_documento,
+                    c.numero_documento AS cliente_documento,
                     c.tipo_documento,
                     c.condicion_iva,
                     c.direccion AS cliente_direccion,
                     u.usuario AS usuario_nombre,
-                    COALESCE(f.tipo_comprobante, ?) AS tipo_comprobante,
+                    fp.nombre AS forma_pago_nombre,
+                    vp.tipo_tarjeta,
+                    vp.cuotas_tarjeta,
+                    cc.importe_financiado,
+                    cc.saldo_inicial,
+                    cc.fecha_inicio,
+                    cc.observaciones AS financiacion_observaciones,
+                    cc.tipo_interes,
+                    cc.porcentaje_interes,
                     f.punto_venta,
                     f.numero_comprobante,
                     f.cae,
@@ -147,12 +159,18 @@ final class MySQLVentaRepository implements VentaRepository
              FROM ventas v
              INNER JOIN clientes c ON c.id = v.id_cliente
              INNER JOIN usuarios u ON u.id = v.id_usuario
+             LEFT JOIN listas_precios lp ON lp.id = v.id_lista_precio
+             LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago
+             LEFT JOIN ventas_pagos vp ON vp.id = (
+                 SELECT MIN(vp2.id) FROM ventas_pagos vp2 WHERE vp2.id_venta = v.id
+             )
+             LEFT JOIN cuentas_corrientes cc ON cc.id_venta = v.id
              LEFT JOIN fiscal_comprobantes f ON f.id_venta = v.id
              WHERE v.id = ?
              LIMIT 1'
         );
 
-        $statement->execute([98, $idVenta]);
+        $statement->execute([$idVenta]);
         $venta = $statement->fetch();
 
         if (is_array($venta)) {
@@ -186,7 +204,7 @@ final class MySQLVentaRepository implements VentaRepository
                 $parametros[] = $fechaHasta;
             }
         }
-        $where = count($condiciones) > 0 ? ' WHERE ' . implode(' AND ', $condiciones) : '';
+        $where = count($condiciones) > 0 ? ' WHERE '.implode(' AND ', $condiciones) : '';
         $sql = 'SELECT v.id,
                        v.fecha,
                        v.total,
@@ -195,8 +213,8 @@ final class MySQLVentaRepository implements VentaRepository
                 FROM ventas v
                 INNER JOIN clientes c ON c.id = v.id_cliente
                 INNER JOIN usuarios u ON u.id = v.id_usuario'
-            . $where
-            . ' ORDER BY ' . $this->ordenVentasSql($ordenCampo, $ordenDireccion) . ', v.id DESC';
+            .$where
+            .' ORDER BY '.$this->ordenVentasSql($ordenCampo, $ordenDireccion).', v.id DESC';
         $statement = $this->pdo->prepare($sql);
 
         $statement->execute($parametros);
@@ -207,6 +225,47 @@ final class MySQLVentaRepository implements VentaRepository
         }
 
         return $ventas;
+    }
+
+    public function consultar(array $filtros, int $limite, int $offset): array
+    {
+        [$where, $parametros] = $this->condicionesConsulta($filtros);
+        $statementTotal = $this->pdo->prepare(
+            'SELECT COUNT(*) AS total
+             FROM ventas v
+             INNER JOIN clientes c ON c.id = v.id_cliente
+             LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago'
+            .$where
+        );
+        $statementTotal->execute($parametros);
+        $filaTotal = $statementTotal->fetch();
+        $total = is_array($filaTotal) ? (int) ($filaTotal['total'] ?? 0) : 0;
+        $limite = max(1, min(100, $limite));
+        $offset = max(0, $offset);
+        $statement = $this->pdo->prepare(
+            'SELECT v.id,
+                    v.fecha,
+                    v.tipo_comprobante,
+                    v.plan_pago,
+                    v.total,
+                    c.nombre AS cliente_nombre,
+                    c.numero_documento AS cliente_documento,
+                    COALESCE(fp.nombre, \'\') AS forma_pago_nombre,
+                    \'REGISTRADA\' AS estado
+             FROM ventas v
+             INNER JOIN clientes c ON c.id = v.id_cliente
+             LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago'
+            .$where
+            .' ORDER BY v.fecha DESC, v.id DESC LIMIT '.$limite.' OFFSET '.$offset
+        );
+        $statement->execute($parametros);
+        $filas = $statement->fetchAll();
+        $resultado = [
+            'items' => is_array($filas) ? $filas : [],
+            'total' => $total,
+        ];
+
+        return $resultado;
     }
 
     public function obtenerGananciasPorIds(array $ids): array
@@ -223,7 +282,7 @@ final class MySQLVentaRepository implements VentaRepository
                  FROM detalle_venta d
                  INNER JOIN productos p ON p.id = d.id_producto
                  LEFT JOIN stock s ON s.id = p.id_stock
-                 WHERE d.id_venta IN (' . $placeholders . ')'
+                 WHERE d.id_venta IN ('.$placeholders.')'
             );
             $statement->execute($idsNormalizados);
             $fila = $statement->fetch();
@@ -243,7 +302,7 @@ final class MySQLVentaRepository implements VentaRepository
             $statement = $this->pdo->prepare(
                 'SELECT id_venta, estado, cae, numero_comprobante, ultimo_error
                  FROM fiscal_comprobantes
-                 WHERE id_venta IN (' . $placeholders . ')'
+                 WHERE id_venta IN ('.$placeholders.')'
             );
             $statement->execute($idsNormalizados);
             $filas = $statement->fetchAll();
@@ -275,7 +334,7 @@ final class MySQLVentaRepository implements VentaRepository
                         d.subtotal
                  FROM detalle_venta d
                  INNER JOIN productos p ON p.id = d.id_producto
-                 WHERE d.id_venta IN (' . $placeholders . ')
+                 WHERE d.id_venta IN ('.$placeholders.')
                  ORDER BY d.id_venta ASC, d.id ASC'
             );
             $statement->execute($idsNormalizados);
@@ -284,7 +343,7 @@ final class MySQLVentaRepository implements VentaRepository
             foreach ($filas as $fila) {
                 $idVenta = (int) ($fila['id_venta'] ?? 0);
 
-                if (!isset($detalles[$idVenta])) {
+                if (! isset($detalles[$idVenta])) {
                     $detalles[$idVenta] = [];
                 }
 
@@ -295,7 +354,7 @@ final class MySQLVentaRepository implements VentaRepository
         return $detalles;
     }
 
-    public function confirmarVenta(int $idCliente, int $idUsuario, array $carrito, bool $controlarStock): array
+    public function confirmarVenta(int $idCliente, int $idUsuario, array $carrito, bool $controlarStock, array $condiciones): array
     {
         $resultado = ['ok' => false, 'id_venta' => 0, 'error' => ''];
 
@@ -308,14 +367,27 @@ final class MySQLVentaRepository implements VentaRepository
                 $idCliente = $idCliente > 0 ? $idCliente : 1;
                 $idUsuario = $this->asegurarUsuarioSistema($idUsuario);
                 $total = $this->calcularTotalCarrito($carrito);
-                $statementVenta = $this->pdo->prepare('INSERT INTO ventas (id_cliente, id_usuario, total) VALUES (?, ?, ?)');
-                $ventaCreada = $statementVenta->execute([$idCliente, $idUsuario, $total]);
+                $idFormaPago = $this->obtenerIdFormaPago((string) ($condiciones['medio_pago'] ?? ''));
+                $statementVenta = $this->pdo->prepare('INSERT INTO ventas (id_cliente, id_usuario, tipo_comprobante, plan_pago, id_forma_pago, id_lista_precio, total) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $ventaCreada = $statementVenta->execute([
+                    $idCliente,
+                    $idUsuario,
+                    (int) ($condiciones['tipo_comprobante'] ?? 97),
+                    (string) ($condiciones['plan_pago'] ?? 'CONTADO'),
+                    $idFormaPago > 0 ? $idFormaPago : null,
+                    (int) ($condiciones['id_lista_precio'] ?? 0) > 0 ? (int) $condiciones['id_lista_precio'] : null,
+                    $total,
+                ]);
 
-                if (!$ventaCreada) {
+                if (! $ventaCreada) {
                     $resultado['error'] = 'No se pudo crear la venta.';
                 } else {
                     $idVenta = (int) $this->pdo->lastInsertId();
                     $resultado = $this->insertarDetalleVenta($idVenta, $carrito, $controlarStock);
+
+                    if (($resultado['ok'] ?? false) === true) {
+                        $this->registrarCondicionesVenta($idVenta, $idCliente, $idUsuario, $total, $idFormaPago, $condiciones);
+                    }
                 }
             }
 
@@ -332,7 +404,7 @@ final class MySQLVentaRepository implements VentaRepository
             $resultado = [
                 'ok' => false,
                 'id_venta' => 0,
-                'error' => 'Error al confirmar venta: ' . $throwable->getMessage(),
+                'error' => 'Error al confirmar venta: '.$throwable->getMessage(),
             ];
         }
 
@@ -345,7 +417,7 @@ final class MySQLVentaRepository implements VentaRepository
 
         if ($idCliente > 0) {
             $statement = $this->pdo->prepare(
-                'SELECT id, nombre, dni, tipo_documento, condicion_iva, email, direccion
+                'SELECT id, nombre, numero_documento, tipo_documento, condicion_iva, email, direccion
                  FROM clientes
                  WHERE id = ?
                  LIMIT 1'
@@ -359,6 +431,68 @@ final class MySQLVentaRepository implements VentaRepository
         }
 
         return $cliente;
+    }
+
+    /**
+     * @param  array<string, mixed>  $condiciones
+     */
+    private function registrarCondicionesVenta(
+        int $idVenta,
+        int $idCliente,
+        int $idUsuario,
+        float $total,
+        int $idFormaPago,
+        array $condiciones
+    ): void {
+        $planPago = (string) ($condiciones['plan_pago'] ?? 'CONTADO');
+
+        if ($planPago === 'CUENTA_CORRIENTE') {
+            $financiacion = (array) ($condiciones['financiacion'] ?? []);
+            $this->crearCuentaCorrienteVentaRepository->crearCuentaDesdeVenta(
+                $idVenta,
+                $idCliente,
+                'Venta #'.$idVenta,
+                (float) ($financiacion['total'] ?? $total),
+                (int) count((array) ($financiacion['cuotas'] ?? [])),
+                (string) ($condiciones['fecha_inicio'] ?? date('Y-m-d')),
+                (array) ($financiacion['cuotas'] ?? []),
+                (float) ($financiacion['capital'] ?? $total),
+                (string) ($condiciones['observaciones'] ?? ''),
+                (string) ($condiciones['tipo_interes'] ?? 'TOTAL'),
+                (float) ($condiciones['porcentaje_interes'] ?? 0),
+                $idUsuario
+            );
+        } else {
+            $statement = $this->pdo->prepare(
+                'INSERT INTO ventas_pagos
+                    (id_venta, id_forma_pago, importe, saldo_anterior, saldo_nuevo, id_usuario, tipo_tarjeta, cuotas_tarjeta, observacion)
+                 VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)'
+            );
+            $statement->execute([
+                $idVenta,
+                $idFormaPago,
+                $total,
+                $total,
+                $idUsuario,
+                $condiciones['tipo_tarjeta'] ?? null,
+                $condiciones['cuotas_tarjeta'] ?? null,
+                null,
+            ]);
+        }
+    }
+
+    private function obtenerIdFormaPago(string $codigo): int
+    {
+        $id = 0;
+
+        if ($codigo !== '') {
+            $statement = $this->pdo->prepare('SELECT id FROM formas_pago WHERE codigo = ? AND activo = 1 LIMIT 1');
+            $statement->execute([$codigo]);
+            $fila = $statement->fetch();
+            $id = is_array($fila) ? (int) ($fila['id'] ?? 0) : 0;
+        }
+
+        return $id;
     }
 
     public function saldoFavorCliente(int $idCliente): float
@@ -424,7 +558,30 @@ final class MySQLVentaRepository implements VentaRepository
 
         if ($idCliente > 0 && $total > 0 && $cuotas > 0) {
             try {
-                $this->crearCuentaCorrienteVentaRepository->crearCuentaDesdeVenta((int) ($idVenta ?? 0), $idCliente, $concepto, $total, $cuotas, $primerVencimiento, $vencimientos);
+                $cuotasNormalizadas = [];
+
+                for ($numero = 1; $numero <= $cuotas; $numero++) {
+                    $cuotasNormalizadas[] = [
+                        'numero' => $numero,
+                        'monto' => round($total / $cuotas, 2),
+                        'vencimiento' => (string) ($vencimientos[$numero - 1] ?? $primerVencimiento),
+                    ];
+                }
+
+                $this->crearCuentaCorrienteVentaRepository->crearCuentaDesdeVenta(
+                    (int) ($idVenta ?? 0),
+                    $idCliente,
+                    $concepto,
+                    $total,
+                    $cuotas,
+                    $primerVencimiento,
+                    $cuotasNormalizadas,
+                    $total,
+                    '',
+                    'TOTAL',
+                    0,
+                    0
+                );
                 $ok = true;
             } catch (\Throwable) {
                 $ok = false;
@@ -459,7 +616,7 @@ final class MySQLVentaRepository implements VentaRepository
             $statement->execute(['costo_unit']);
             $existe = (bool) $statement->fetch();
 
-            if (!$existe) {
+            if (! $existe) {
                 $this->pdo->exec('ALTER TABLE detalle_venta ADD COLUMN costo_unit DECIMAL(14,2) NOT NULL DEFAULT 0 AFTER precio_unit');
             }
 
@@ -529,7 +686,7 @@ final class MySQLVentaRepository implements VentaRepository
                     $statementProducto->execute([$idProducto]);
                     $producto = $statementProducto->fetch();
 
-                    if (!is_array($producto) || (int) ($producto['activo'] ?? 0) !== 1) {
+                    if (! is_array($producto) || (int) ($producto['activo'] ?? 0) !== 1) {
                         $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Producto no disponible.'];
                     } else {
                         $factor = $this->normalizarMinimoCero((float) ($producto['factor_conversion'] ?? 0));
@@ -544,7 +701,7 @@ final class MySQLVentaRepository implements VentaRepository
                             $costoUnitario = $this->normalizarMinimoCero((float) ($producto['precio_costo_stock'] ?? 0)) * $factor;
                             $okDetalle = $statementDetalle->execute([$idVenta, $idProducto, $cantidad, $precioUnitario, $costoUnitario, $descuento, $subtotal]);
 
-                            if (!$okDetalle) {
+                            if (! $okDetalle) {
                                 $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'No se pudo insertar detalle.'];
                             }
                         }
@@ -569,18 +726,18 @@ final class MySQLVentaRepository implements VentaRepository
         $statementStock->execute([$idStockConsumo]);
         $stock = $statementStock->fetch();
 
-        if (!is_array($stock)) {
+        if (! is_array($stock)) {
             $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Stock no encontrado para el producto.'];
         } else {
             $cantidadStockActual = (float) ($stock['cantidad'] ?? 0);
             $consumo = $this->calcularConsumoStock($cantidad, $factor);
 
             if ($controlarStock && $consumo > $cantidadStockActual + 0.0000001) {
-                $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Stock insuficiente para el producto ID ' . $idProducto . '.'];
+                $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Stock insuficiente para el producto ID '.$idProducto.'.'];
             } else {
                 $okDescuento = $statementDescuento->execute([$consumo, $idStockConsumo]);
 
-                if (!$okDescuento) {
+                if (! $okDescuento) {
                     $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'No se pudo descontar stock.'];
                 }
             }
@@ -666,7 +823,7 @@ final class MySQLVentaRepository implements VentaRepository
     {
         $payload = [];
         $statement = $this->pdo->prepare(
-            'SELECT v.id, v.fecha, v.total, c.nombre AS cliente_nombre, c.dni AS cliente_documento,
+            'SELECT v.id, v.fecha, v.total, c.nombre AS cliente_nombre, c.numero_documento AS cliente_documento,
                     c.tipo_documento, c.condicion_iva, c.email
              FROM ventas v
              INNER JOIN clientes c ON c.id = v.id_cliente
@@ -734,15 +891,55 @@ final class MySQLVentaRepository implements VentaRepository
         return $id;
     }
 
+    /**
+     * @param  array<string, mixed>  $filtros
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function condicionesConsulta(array $filtros): array
+    {
+        $condiciones = [];
+        $parametros = [];
+        $busqueda = trim((string) ($filtros['q'] ?? ''));
+        $fechaDesde = trim((string) ($filtros['fecha_desde'] ?? ''));
+        $fechaHasta = trim((string) ($filtros['fecha_hasta'] ?? ''));
+        $tipoComprobante = (int) ($filtros['tipo_comprobante'] ?? 0);
+
+        if ($busqueda !== '') {
+            $valor = '%'.$busqueda.'%';
+            $condiciones[] = "(CAST(v.id AS CHAR) LIKE ? OR c.nombre LIKE ? OR c.numero_documento LIKE ? OR REPLACE(v.plan_pago, '_', ' ') LIKE ? OR COALESCE(fp.nombre, '') LIKE ?)";
+            array_push($parametros, $valor, $valor, $valor, $valor, $valor);
+        }
+
+        if ($fechaDesde !== '') {
+            $condiciones[] = 'DATE(v.fecha) >= ?';
+            $parametros[] = $fechaDesde;
+        }
+
+        if ($fechaHasta !== '') {
+            $condiciones[] = 'DATE(v.fecha) <= ?';
+            $parametros[] = $fechaHasta;
+        }
+
+        if ($tipoComprobante > 0) {
+            $condiciones[] = 'v.tipo_comprobante = ?';
+            $parametros[] = $tipoComprobante;
+        }
+
+        $where = count($condiciones) > 0 ? ' WHERE '.implode(' AND ', $condiciones) : '';
+        $resultado = [$where, $parametros];
+
+        return $resultado;
+    }
+
     private function ordenVentasSql(string $campo, string $direccion): string
     {
         $direccionNormalizada = strtoupper($direccion) === 'ASC' ? 'ASC' : 'DESC';
-        $orden = 'v.fecha ' . $direccionNormalizada;
+        $orden = 'v.fecha '.$direccionNormalizada;
 
         if ($campo === 'cliente' || $campo === 'nombre') {
-            $orden = 'c.nombre ' . $direccionNormalizada;
+            $orden = 'c.nombre '.$direccionNormalizada;
         } elseif ($campo === 'precio' || $campo === 'total') {
-            $orden = 'v.total ' . $direccionNormalizada;
+            $orden = 'v.total '.$direccionNormalizada;
         }
 
         return $orden;
@@ -755,7 +952,7 @@ final class MySQLVentaRepository implements VentaRepository
         foreach ($ids as $id) {
             $idNormalizado = (int) $id;
 
-            if ($idNormalizado > 0 && !in_array($idNormalizado, $normalizados, true)) {
+            if ($idNormalizado > 0 && ! in_array($idNormalizado, $normalizados, true)) {
                 $normalizados[] = $idNormalizado;
             }
         }

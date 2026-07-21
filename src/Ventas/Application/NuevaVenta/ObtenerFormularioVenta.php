@@ -25,7 +25,7 @@ final class ObtenerFormularioVenta
             'cantidad' => 1,
             'descuento' => 0,
             'precio_unit' => '',
-            'tipo_comprobante' => 98,
+            'tipo_comprobante' => 97,
             'buscar_producto' => '',
             'id_lista_precio' => $this->idListaPredeterminada(),
         ];

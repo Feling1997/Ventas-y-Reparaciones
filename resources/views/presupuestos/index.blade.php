@@ -3,24 +3,37 @@
 @section('titulo', 'Presupuestos')
 
 @section('contenido')
-<h1>Presupuestos</h1>
+<div class="compact-screen presupuestos-screen">
+    <div class="module-header">
+        <div>
+            <h1>Presupuestos</h1>
+            <p class="text-muted mb-0">Consulta y seguimiento de presupuestos comerciales.</p>
+        </div>
+        <div class="module-toolbar">
+            <button type="submit" form="form-presupuestos">Buscar</button>
+        </div>
+    </div>
 
-        <form method="get" action="{{ url('/presupuestos') }}">
-            <label for="buscar-presupuesto">Buscar presupuesto por ID</label>
-            <input id="buscar-presupuesto" name="q" type="search" value="{{ $q }}" autocomplete="off">
-            <button type="submit">Buscar</button>
-        </form>
+    <section class="resumen">
+        <div class="dato">Presupuestos <strong>{{ method_exists($presupuestos, 'total') ? $presupuestos->total() : $presupuestos->count() }}</strong></div>
+    </section>
 
-        <section>
-            <h2>Busquedas rapidas</h2>
-            <label for="buscar-cliente-presupuesto">Cliente</label>
-            <input id="buscar-cliente-presupuesto" type="search" autocomplete="off">
+    <form class="filter-strip erp-card" id="form-presupuestos" method="get" action="{{ url('/presupuestos') }}">
+        <label for="buscar-presupuesto">ID
+            <input id="buscar-presupuesto" name="q" type="search" value="{{ $q }}" autocomplete="off" placeholder="Buscar presupuesto">
+        </label>
+        <label for="buscar-cliente-presupuesto">Cliente
+            <input id="buscar-cliente-presupuesto" type="search" autocomplete="off" placeholder="Buscar cliente">
             <ul id="sugerencias-clientes-presupuesto"></ul>
-            <label for="buscar-producto-presupuesto">Producto</label>
-            <input id="buscar-producto-presupuesto" type="search" autocomplete="off">
+        </label>
+        <label for="buscar-producto-presupuesto">Producto
+            <input id="buscar-producto-presupuesto" type="search" autocomplete="off" placeholder="Buscar producto">
             <ul id="sugerencias-productos-presupuesto"></ul>
-        </section>
+        </label>
+        <a class="btn btn-light-action btn-sm" href="{{ url('/presupuestos') }}">Limpiar</a>
+    </form>
 
+    <div class="fill-panel table-responsive">
         <table>
             <thead>
                 <tr>
@@ -42,10 +55,10 @@
                         <td>{{ $presupuesto['subtotal'] ?? 0 }}</td>
                         <td>{{ $presupuesto['descuento'] ?? 0 }}</td>
                         <td>{{ $presupuesto['total'] ?? 0 }}</td>
-                        <td>
-                            <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0)) }}">Ver</a>
-                            <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/ticket') }}">Ticket</a>
-                            <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/pdf') }}">PDF</a>
+                        <td class="acciones">
+                            <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('presupuestos.ticket', ['id' => $presupuesto['id'] ?? 0]) }}" data-comprobante-titulo="Presupuesto #{{ $presupuesto['id'] ?? 0 }}">Ver detalle</button>
+                            <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('presupuestos.ticket', ['id' => $presupuesto['id'] ?? 0]) }}" data-comprobante-titulo="Presupuesto #{{ $presupuesto['id'] ?? 0 }}">Imprimir</button>
+                            <a class="btn btn-light-action btn-sm" href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/pdf') }}">PDF</a>
                         </td>
                     </tr>
                 @empty
@@ -55,8 +68,12 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
 
-        {{ $presupuestos->links() }}
+    {{ $presupuestos->links() }}
+</div>
+
+<x-comprobante-flotante />
 @endsection
 
 @push('scripts')

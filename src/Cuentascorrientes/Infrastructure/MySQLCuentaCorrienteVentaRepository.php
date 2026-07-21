@@ -9,9 +9,7 @@ use Ventas\CuentasCorrientes\Domain\Repositorios\CrearCuentaCorrienteVentaReposi
 
 final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteVentaRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
+    public function __construct(private readonly PDO $pdo) {}
 
     public function crearCuentaDesdeVenta(
         int $idVenta,
@@ -20,28 +18,64 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
         float $saldo,
         int $cantidadCuotas,
         string $primerVencimiento,
-        array $vencimientos
+        array $cuotas,
+        float $importeFinanciado,
+        string $observaciones,
+        string $tipoInteres,
+        float $porcentajeInteres,
+        int $idUsuario
     ): void {
         if ($idVenta > 0 && $idCliente > 0 && $saldo > 0 && $cantidadCuotas > 0) {
+            $gestionaTransaccion = ! $this->pdo->inTransaction();
+
             try {
-                $this->pdo->beginTransaction();
-                $statementCuenta = $this->pdo->prepare('INSERT INTO cuentas_corrientes (id_cliente, id_venta, concepto, total, saldo) VALUES (?, ?, ?, ?, ?)');
-                $statementCuenta->execute([$idCliente, $idVenta, $concepto, $saldo, $saldo]);
+                if ($gestionaTransaccion) {
+                    $this->pdo->beginTransaction();
+                }
+
+                $statementCuenta = $this->pdo->prepare(
+                    'INSERT INTO cuentas_corrientes
+                        (id_cliente, id_venta, concepto, importe_financiado, saldo_inicial, total, saldo, fecha_inicio, observaciones, tipo_interes, porcentaje_interes, id_usuario)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $statementCuenta->execute([
+                    $idCliente,
+                    $idVenta,
+                    $concepto,
+                    $importeFinanciado,
+                    $saldo,
+                    $saldo,
+                    $saldo,
+                    $primerVencimiento,
+                    $observaciones,
+                    $tipoInteres,
+                    $porcentajeInteres,
+                    $idUsuario,
+                ]);
                 $idCuenta = (int) $this->pdo->lastInsertId();
                 $monto = round($saldo / $cantidadCuotas, 2);
                 $fecha = new \DateTime($primerVencimiento);
-                $statementCuota = $this->pdo->prepare('INSERT INTO cuentas_corrientes_cuotas (id_cuenta, numero, vencimiento, monto) VALUES (?, ?, ?, ?)');
+                $statementCuota = $this->pdo->prepare('INSERT INTO cuentas_corrientes_cuotas (id_cuenta, numero, vencimiento, monto, saldo_pendiente, estado) VALUES (?, ?, ?, ?, ?, ?)');
 
                 for ($i = 1; $i <= $cantidadCuotas; $i++) {
-                    $montoCuota = $i === $cantidadCuotas ? round($saldo - ($monto * ($cantidadCuotas - 1)), 2) : $monto;
-                    $vencimiento = trim((string) ($vencimientos[$i - 1] ?? ''));
-                    $statementCuota->execute([$idCuenta, $i, $vencimiento !== '' ? $vencimiento : $fecha->format('Y-m-d'), $montoCuota]);
+                    $datosCuota = (array) ($cuotas[$i - 1] ?? []);
+                    $montoCuota = (float) ($datosCuota['monto'] ?? ($i === $cantidadCuotas ? round($saldo - ($monto * ($cantidadCuotas - 1)), 2) : $monto));
+                    $vencimiento = trim((string) ($datosCuota['vencimiento'] ?? ''));
+                    $statementCuota->execute([$idCuenta, $i, $vencimiento !== '' ? $vencimiento : $fecha->format('Y-m-d'), $montoCuota, $montoCuota, 'PENDIENTE']);
                     $fecha->modify('+1 month');
                 }
 
-                $this->pdo->commit();
+                $this->pdo->prepare(
+                    "INSERT INTO cuentas_corrientes_historial
+                        (id_cuenta, evento, importe, saldo_anterior, saldo_nuevo, id_usuario, observacion)
+                     VALUES (?, 'APERTURA', ?, 0, ?, ?, ?)"
+                )->execute([$idCuenta, $saldo, $saldo, $idUsuario, $observaciones]);
+
+                if ($gestionaTransaccion) {
+                    $this->pdo->commit();
+                }
             } catch (\Throwable $throwable) {
-                if ($this->pdo->inTransaction()) {
+                if ($gestionaTransaccion && $this->pdo->inTransaction()) {
                     $this->pdo->rollBack();
                 }
 

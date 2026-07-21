@@ -15,7 +15,12 @@ interface ClienteRepository
 
     public function buscarPorId(int $id): ?Cliente;
 
-    public function existeDocumento(string $documento, ?int $exceptoId = null): bool;
+    public function existeDocumento(string $documentoNormalizado, ?int $exceptoId = null): bool;
+
+    /**
+     * @return Cliente[]
+     */
+    public function buscar(string $texto, int $limite = 20): array;
 
     public function guardar(Cliente $cliente): Cliente;
 

@@ -23,7 +23,7 @@ final class GenerarPdfComprobanteVenta
         if ($datos !== null) {
             $venta = (array) ($datos['venta'] ?? []);
             $items = (array) ($datos['items'] ?? []);
-            $ok = $this->comprobanteVentaRepository->generarPdf($venta, $items, (int) ($venta['tipo_comprobante'] ?? 98));
+            $ok = $this->comprobanteVentaRepository->generarPdf($venta, $items, (int) ($venta['tipo_comprobante'] ?? 97));
             $resultado = [
                 'ok' => $ok,
                 'error' => $ok ? '' : 'No se pudo generar el PDF.',

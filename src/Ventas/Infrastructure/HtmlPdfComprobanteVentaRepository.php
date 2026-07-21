@@ -11,18 +11,22 @@ use Ventas\Ventas\Domain\Repositorios\ComprobanteVentaRepository;
 
 final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaRepository
 {
-    public function __construct(private readonly ConfiguracionVentaRepository $configuracionVentaRepository)
-    {
-    }
+    public function __construct(private readonly ConfiguracionVentaRepository $configuracionVentaRepository) {}
 
     public function renderizarTicket(array $venta, array $items, bool $paraPdf, bool $autoPrint): string
     {
         $id = (int) $venta['id'];
         $fecha = htmlspecialchars((string) $venta['fecha']);
         $cliente = htmlspecialchars((string) $venta['cliente_nombre']);
-        $clienteDoc = htmlspecialchars(trim((string) ($venta['tipo_documento'] ?? '') . ' ' . (string) ($venta['cliente_documento'] ?? '')));
+        $clienteDoc = htmlspecialchars(trim((string) ($venta['tipo_documento'] ?? '').' '.(string) ($venta['cliente_documento'] ?? '')));
         $usuario = htmlspecialchars((string) $venta['usuario_nombre']);
-        $total = htmlspecialchars(moneda_para_mostrar($venta['total'] ?? 0));
+        $total = htmlspecialchars($this->formatearImporte($venta['total'] ?? 0));
+        $listaPrecio = htmlspecialchars((string) ($venta['lista_precio_nombre'] ?? 'No registrada'));
+        $planPagoRaw = (string) ($venta['plan_pago'] ?? 'CONTADO');
+        $planPago = htmlspecialchars($planPagoRaw === 'CUENTA_CORRIENTE' ? 'Cuenta corriente' : 'Contado');
+        $formaPago = htmlspecialchars((string) ($venta['forma_pago_nombre'] ?? ''));
+        $tipoTarjeta = htmlspecialchars((string) ($venta['tipo_tarjeta'] ?? ''));
+        $cuotasTarjeta = (int) ($venta['cuotas_tarjeta'] ?? 0);
         $tipoComprobante = (int) ($venta['tipo_comprobante'] ?? 98);
         $tipoInfo = $this->tipoComprobante($tipoComprobante);
         $letra = htmlspecialchars((string) $tipoInfo['letra']);
@@ -48,25 +52,25 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
         $cae = htmlspecialchars((string) ($venta['cae'] ?? ''));
         $numeroTxt = '';
 
-        if (!$esFacturaX && !$esFiscal) {
-            $numeroTxt = 'INTERNO-' . str_pad((string) $id, 8, '0', STR_PAD_LEFT);
+        if (! $esFacturaX && ! $esFiscal) {
+            $numeroTxt = 'INTERNO-'.str_pad((string) $id, 8, '0', STR_PAD_LEFT);
         }
 
-        if (!$esFacturaX && $esFiscal) {
-            $numeroTxt = $numero > 0 ? str_pad((string) $pv, 5, '0', STR_PAD_LEFT) . '-' . str_pad((string) $numero, 8, '0', STR_PAD_LEFT) : 'PENDIENTE';
+        if (! $esFacturaX && $esFiscal) {
+            $numeroTxt = $numero > 0 ? str_pad((string) $pv, 5, '0', STR_PAD_LEFT).'-'.str_pad((string) $numero, 8, '0', STR_PAD_LEFT) : 'PENDIENTE';
         }
 
         $filasHtml = '';
         foreach ($items as $item) {
             $producto = htmlspecialchars((string) $item['producto_nombre']);
             $cantidad = htmlspecialchars((string) $item['cantidad']);
-            $precioUnitario = htmlspecialchars(numero_precio_para_exportar($item['precio_unit'] ?? 0));
+            $precioUnitario = htmlspecialchars($this->formatearImporte($item['precio_unit'] ?? 0));
             $descuentoRaw = (float) ($item['descuento'] ?? 0);
             $descuentoTexto = (abs($descuentoRaw - round($descuentoRaw)) < 0.00001)
                 ? (string) ((int) round($descuentoRaw))
                 : rtrim(rtrim(number_format($descuentoRaw, 2, '.', ''), '0'), '.');
             $descuento = htmlspecialchars($descuentoTexto);
-            $subtotal = htmlspecialchars(numero_para_mostrar($item['subtotal'] ?? 0));
+            $subtotal = htmlspecialchars($this->formatearImporte($item['subtotal'] ?? 0));
             $filasHtml .= "<div class='item-row'><div class='item-desc'><strong>$producto</strong><br><span class='item-detail'>$cantidad x $precioUnitario</span></div><div class='item-price'>$subtotal</div></div>";
 
             if ($descuentoRaw > 0) {
@@ -76,24 +80,41 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
 
         $medidas = $this->medidasImpresionTicket();
         $accionesHtml = $paraPdf ? '' : "<div class='actions'><button type='button' onclick='window.print()'>Imprimir</button><button type='button' onclick='window.close()'>Cerrar</button></div>";
-        $autoPrintHtml = (!$paraPdf && $autoPrint) ? "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" : '';
+        $autoPrintHtml = (! $paraPdf && $autoPrint) ? "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" : '';
         $empresaExtraHtml = '';
+        $formaPagoHtml = $planPagoRaw === 'CUENTA_CORRIENTE' || $formaPago === ''
+            ? ''
+            : "<div class='row'><span>Forma de pago</span><strong>$formaPago</strong></div>";
+        $tarjetaHtml = $tipoTarjeta === ''
+            ? ''
+            : "<div class='row'><span>Tarjeta</span><strong>$tipoTarjeta".($cuotasTarjeta > 0 ? " - $cuotasTarjeta cuota(s)" : '').'</strong></div>';
+        $financiacionHtml = '';
 
-        if (!$ticketImagenCompleta) {
+        if ($planPagoRaw === 'CUENTA_CORRIENTE') {
+            $importeFinanciado = htmlspecialchars($this->formatearImporte($venta['importe_financiado'] ?? $venta['total'] ?? 0));
+            $fechaInicio = htmlspecialchars((string) ($venta['fecha_inicio'] ?? ''));
+            $tipoInteres = htmlspecialchars((string) ($venta['tipo_interes'] ?? 'TOTAL'));
+            $porcentajeInteres = htmlspecialchars((string) ($venta['porcentaje_interes'] ?? 0));
+            $financiacionHtml = "<div class='row'><span>Financiado</span><strong>$importeFinanciado</strong></div>"
+                ."<div class='row'><span>Primer vencimiento</span><strong>$fechaInicio</strong></div>"
+                ."<div class='row'><span>Interés</span><strong>$tipoInteres $porcentajeInteres%</strong></div>";
+        }
+
+        if (! $ticketImagenCompleta) {
             $empresaExtraHtml .= $razon !== '' && $razon !== $nombreComercio ? "<div class='center small'>$razon</div>" : '';
-            $empresaExtraHtml .= $cuit !== '' && !$esFacturaX ? "<div class='center small'>CUIT: $cuit</div>" : '';
+            $empresaExtraHtml .= $cuit !== '' && ! $esFacturaX ? "<div class='center small'>CUIT: $cuit</div>" : '';
             $empresaExtraHtml .= $domicilio !== '' ? "<div class='center small'>$domicilio</div>" : '';
             $empresaExtraHtml .= $telefonos !== '' ? "<div class='center small'>Tel: $telefonos</div>" : '';
             $empresaExtraHtml .= $email !== '' ? "<div class='center small'>$email</div>" : '';
         }
 
-        $marcaHtml = $ticketImagenCompleta ? $logoHtml : $logoHtml . "<div class='center brand'>" . strtoupper($nombreComercio) . '</div>' . $empresaExtraHtml;
+        $marcaHtml = $ticketImagenCompleta ? $logoHtml : $logoHtml."<div class='center brand'>".strtoupper($nombreComercio).'</div>'.$empresaExtraHtml;
         $ticketStatus = $esFiscal && $cae === '' ? "<div class='center warning'>CAE PENDIENTE</div>" : '';
-        $ticketStatus = !$esFiscal ? "<div class='center warning'>DOCUMENTO INTERNO</div>" : $ticketStatus;
+        $ticketStatus = ! $esFiscal ? "<div class='center warning'>DOCUMENTO INTERNO</div>" : $ticketStatus;
         $ticketStatus = $esFacturaX ? '' : $ticketStatus;
-        $numeroHtml = $esFacturaX || $ticketImagenCompleta ? '' : "<div class='row'><span>Nro.</span><strong>$numeroTxt</strong></div>";
-        $clienteDocHtml = ($esFacturaX || $clienteDoc === '' || $ticketImagenCompleta) ? '' : "<div class='row'><span>Doc.</span><strong>$clienteDoc</strong></div>";
-        $cabeceraDocumentoHtml = $ticketImagenCompleta ? '' : "
+        $numeroHtml = $esFacturaX ? '' : "<div class='row'><span>Nro.</span><strong>$numeroTxt</strong></div>";
+        $clienteDocHtml = ($esFacturaX || $clienteDoc === '') ? '' : "<div class='row'><span>Doc.</span><strong>$clienteDoc</strong></div>";
+        $cabeceraDocumentoHtml = "
     <div class='line'></div>
     <div class='center title'>$titulo</div>
     <div class='line'></div>
@@ -101,17 +122,22 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     <div class='row'><span>Fecha</span><strong>$fecha</strong></div>
     <div class='row'><span>Cliente</span><strong>$cliente</strong></div>
     $clienteDocHtml
-    <div class='row'><span>Vendedor</span><strong>$usuario</strong></div>";
+    <div class='row'><span>Vendedor</span><strong>$usuario</strong></div>
+    <div class='row'><span>Lista de precios</span><strong>$listaPrecio</strong></div>
+    <div class='row'><span>Plan de pago</span><strong>$planPago</strong></div>
+    $formaPagoHtml
+    $tarjetaHtml
+    $financiacionHtml";
         $html = "<!doctype html>
 <html lang='es'>
 <head>
   <meta charset='utf-8'>
-  <title>$titulo" . ($numeroTxt !== '' ? " - $numeroTxt" : '') . "</title>
+  <title>$titulo".($numeroTxt !== '' ? " - $numeroTxt" : '').'</title>
   <style>
-    @page { size: " . $medidas['page_size'] . '; margin: ' . $medidas['page_margin'] . "; }
+    @page { size: '.$medidas['page_size'].'; margin: '.$medidas['page_margin']."; }
     * { box-sizing: border-box; }
     body { margin: 0; background: #fff; font-family: $ticketFuente, Arial, sans-serif; font-size: {$ticketTamano}px; color: #000; }
-    .ticket { width: " . $medidas['ticket_width'] . '; max-width: 100%; padding: ' . $medidas['ticket_padding'] . "; margin: 0 auto; }
+    .ticket { width: ".$medidas['ticket_width'].'; max-width: 100%; padding: '.$medidas['ticket_padding'].'; margin: 0 auto; }
     .center { text-align: center; }
     .logo-wrap { margin: 0 0 4px; padding: 0; background: #fff; line-height: 0; }
     .logo { display: block; width: auto; max-width: 100%; max-height: 90px; object-fit: contain; margin: 0 auto; background: #fff; }
@@ -131,23 +157,23 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     .total-row { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 800; margin: 4px 0; }
     .total-row strong { text-align: right; }
     .warning { border: 1px solid #000; padding: 2px; font-weight: 600; font-size: 9px; }
-    .actions { width: " . $medidas['actions_width'] . "; max-width: 100%; padding: 6px; display: flex; gap: 6px; margin: 0 auto 6px; }
+    .actions { width: '.$medidas['actions_width'].'; max-width: 100%; padding: 6px; display: flex; gap: 6px; margin: 0 auto 6px; }
     button, .actions a { border: 0; border-radius: 6px; padding: 6px 8px; background: #0e7490; color: white; font-weight: 600; cursor: pointer; font-size: 9px; text-decoration: none; display: inline-flex; align-items: center; }
-    @media print { .actions { display: none; } body { width: " . $medidas['body_width'] . '; } .ticket { margin: 0 auto; } }
+    @media print { .actions { display: none; } body { width: '.$medidas['body_width'].'; } .ticket { margin: 0 auto; } }
   </style>
 </head>
 <body>
-  ' . $accionesHtml . "
+  '.$accionesHtml."
   <div class='ticket'>
     $marcaHtml
     $cabeceraDocumentoHtml
     <div class='line'></div>
-    " . ($ticketImagenCompleta ? '' : "<div class='block-title'>Detalle</div>") . "
+    <div class='block-title'>Detalle</div>
     $filasHtml
     <div class='line'></div>
     <div class='total-row'><span>Total</span><strong>$total</strong></div>
     $ticketStatus
-    " . ($pieTicket !== '' ? "<div class='line'></div><div class='center small'>$pieTicket</div>" : '') . "
+    ".($pieTicket !== '' ? "<div class='line'></div><div class='center small'>$pieTicket</div>" : '')."
   </div>
   $autoPrintHtml
 </body>
@@ -162,7 +188,7 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
 
         try {
             $html = $this->renderizarTicket($venta, $items, true, false);
-            $dompdf = new Dompdf();
+            $dompdf = new Dompdf;
             $dompdf->loadHtml($html, 'UTF-8');
             $formatoImpresion = $this->formatoImpresionTicket();
 
@@ -179,13 +205,13 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             }
 
             $dompdf->render();
-            $carpeta = $this->raizProyecto() . DIRECTORY_SEPARATOR . 'almacenamiento' . DIRECTORY_SEPARATOR . 'pdf';
+            $carpeta = $this->raizProyecto().DIRECTORY_SEPARATOR.'almacenamiento'.DIRECTORY_SEPARATOR.'pdf';
 
-            if (!is_dir($carpeta)) {
+            if (! is_dir($carpeta)) {
                 @mkdir($carpeta, 0777, true);
             }
 
-            $archivo = $carpeta . DIRECTORY_SEPARATOR . 'venta_' . (int) ($venta['id'] ?? 0) . '.pdf';
+            $archivo = $carpeta.DIRECTORY_SEPARATOR.'venta_'.(int) ($venta['id'] ?? 0).'.pdf';
             $ok = (bool) @file_put_contents($archivo, $dompdf->output());
         } catch (Throwable) {
             $ok = false;
@@ -198,12 +224,12 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     {
         $resultado = [
             'ok' => false,
-            'nombre' => 'venta_' . $idVenta . '.pdf',
+            'nombre' => 'venta_'.$idVenta.'.pdf',
             'contenido' => '',
             'tamano' => 0,
             'archivo' => '',
         ];
-        $archivo = $this->raizProyecto() . DIRECTORY_SEPARATOR . 'almacenamiento' . DIRECTORY_SEPARATOR . 'pdf' . DIRECTORY_SEPARATOR . 'venta_' . $idVenta . '.pdf';
+        $archivo = $this->raizProyecto().DIRECTORY_SEPARATOR.'almacenamiento'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR.'venta_'.$idVenta.'.pdf';
 
         if ($idVenta > 0 && is_file($archivo)) {
             $contenido = @file_get_contents($archivo);
@@ -211,7 +237,7 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             if (is_string($contenido)) {
                 $resultado = [
                     'ok' => true,
-                    'nombre' => 'venta_' . $idVenta . '.pdf',
+                    'nombre' => 'venta_'.$idVenta.'.pdf',
                     'contenido' => $contenido,
                     'tamano' => strlen($contenido),
                     'archivo' => $archivo,
@@ -225,6 +251,7 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     private function tipoComprobante(int $codigo): array
     {
         $tipos = [
+            97 => ['letra' => 'X', 'texto' => 'Ticket', 'fiscal' => false],
             98 => ['letra' => 'X', 'texto' => 'Factura X', 'fiscal' => false],
             1 => ['letra' => 'A', 'texto' => 'Factura A', 'fiscal' => true],
             6 => ['letra' => 'B', 'texto' => 'Factura B', 'fiscal' => true],
@@ -298,7 +325,7 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
         $html = '';
         $logoRelativo = trim((string) ($empresa['logo_ticket'] ?? ''));
         $base = $this->raizProyecto();
-        $logoPath = realpath($base . DIRECTORY_SEPARATOR . $logoRelativo);
+        $logoPath = realpath($base.DIRECTORY_SEPARATOR.$logoRelativo);
         $basePath = realpath($base);
 
         if ($logoRelativo !== '' && is_string($logoPath) && is_string($basePath) && str_starts_with($logoPath, $basePath) && is_file($logoPath)) {
@@ -308,11 +335,18 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             $bytesLogo = @file_get_contents($logoPath);
 
             if (is_string($bytesLogo) && $bytesLogo !== '') {
-                $html = "<div class='center logo-wrap'><img class='logo' src='data:$mime;base64," . base64_encode($bytesLogo) . "'></div>";
+                $html = "<div class='center logo-wrap'><img class='logo' src='data:$mime;base64,".base64_encode($bytesLogo)."'></div>";
             }
         }
 
         return $html;
+    }
+
+    private function formatearImporte(mixed $valor): string
+    {
+        $importe = number_format((float) $valor, 2, ',', '.');
+
+        return '$ '.$importe;
     }
 
     private function raizProyecto(): string

@@ -7,13 +7,13 @@ namespace Ventas\Clientes\Application;
 final class ValidarClienteFacturaA
 {
     /**
-     * @param array<string, mixed> $cliente
+     * @param  array<string, mixed>  $cliente
      */
     public function ejecutar(array $cliente): string
     {
         $resultado = '';
         $tipoDocumento = strtoupper(trim((string) ($cliente['tipo_documento'] ?? '')));
-        $documento = preg_replace('/\D+/', '', (string) ($cliente['dni'] ?? ''));
+        $documento = preg_replace('/\D+/', '', (string) ($cliente['numero_documento'] ?? ''));
         $condicionIva = trim((string) ($cliente['condicion_iva'] ?? ''));
 
         if ($tipoDocumento !== 'CUIT') {

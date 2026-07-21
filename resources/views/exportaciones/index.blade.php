@@ -4,57 +4,28 @@
 
 @section('contenido')
 <style>
-    .io-screen {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-    .io-header {
-        align-items: center;
-        display: flex;
-        justify-content: space-between;
-        gap: 1rem;
-    }
-    .io-title {
-        margin: 0;
-        font-size: 1.35rem;
-        font-weight: 700;
-    }
-    .io-subtitle {
-        color: #6b7280;
-        font-size: .86rem;
-        margin: .15rem 0 0;
-    }
     .io-grid {
         display: grid;
-        gap: 1rem;
+        gap: .5rem;
         grid-template-columns: minmax(0, 1fr);
-    }
-    .io-card {
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, .06);
-        padding: 1rem;
     }
     .io-card-title {
         align-items: center;
         display: flex;
-        gap: .55rem;
-        margin: 0 0 .9rem;
-        font-size: 1rem;
+        gap: .45rem;
+        margin: 0 0 .45rem;
+        font-size: .92rem;
         font-weight: 700;
-        text-transform: uppercase;
     }
     .io-section-grid {
         display: grid;
-        gap: .85rem;
+        gap: .5rem;
         grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     }
     .io-group {
-        border: 1px solid #edf0f4;
-        border-radius: 9px;
-        padding: .8rem;
+        border: 1px solid var(--erp-border);
+        border-radius: var(--erp-radius);
+        padding: .55rem;
     }
     .io-group-title {
         align-items: center;
@@ -72,23 +43,11 @@
     }
     .io-action {
         align-items: center;
-        background: #f9fafb;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        color: #111827;
         display: flex;
         gap: .5rem;
         justify-content: space-between;
-        min-height: 38px;
-        padding: .48rem .62rem;
         text-align: left;
-        transition: background .15s ease, border-color .15s ease, color .15s ease;
         width: 100%;
-    }
-    .io-action[data-job]:hover {
-        background: #eff6ff;
-        border-color: #93c5fd;
-        color: #0d6efd;
     }
     .io-action:disabled {
         color: #9ca3af;
@@ -122,15 +81,6 @@
         padding: .28rem .58rem;
         font-size: .8rem;
     }
-    .io-history {
-        margin: 0;
-    }
-    .io-history th,
-    .io-history td {
-        font-size: .82rem;
-        padding: .48rem .55rem;
-        vertical-align: middle;
-    }
     @media (min-width: 1200px) {
         .io-grid {
             grid-template-columns: minmax(0, 1.45fr) minmax(340px, .7fr);
@@ -145,16 +95,16 @@
     $listasExportacion = $listasPrecios ?? [];
 @endphp
 
-<div class="io-screen">
-    <div class="io-header">
+<div class="compact-screen io-screen">
+    <div class="module-header">
         <div>
-            <h1 class="io-title">Importación y Exportación</h1>
-            <p class="io-subtitle">Centro único para mover información del ERP sin duplicar procesos por módulo.</p>
+            <h1>Importación y Exportación</h1>
+            <p class="text-muted mb-0">Centro único para mover información del ERP sin duplicar procesos por módulo.</p>
         </div>
     </div>
 
     <div class="io-grid">
-        <section class="io-card">
+        <section class="erp-card io-card">
             <h2 class="io-card-title"><i class="bi bi-box-arrow-up-right"></i> Exportar información</h2>
 
             <div class="io-group mb-3">
@@ -247,7 +197,7 @@
             </div>
         </section>
 
-        <section class="io-card">
+        <section class="erp-card io-card">
             <h2 class="io-card-title"><i class="bi bi-box-arrow-in-down"></i> Importar información</h2>
             <div class="io-section-grid">
                 <div class="io-group">
@@ -291,7 +241,7 @@
             </div>
         </section>
 
-        <section class="io-card io-history-card">
+        <section class="erp-card io-card io-history-card">
             <h2 class="io-card-title"><i class="bi bi-clock-history"></i> Historial</h2>
             <div class="table-responsive">
                 <table class="table table-hover align-middle io-history">

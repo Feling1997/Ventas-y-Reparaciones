@@ -11,36 +11,40 @@ use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
+use Ventas\Presupuestos\Application\CrearPresupuestoDesdeCarrito;
 use Ventas\Presupuestos\Application\GenerarPdfPresupuesto;
 use Ventas\Presupuestos\Application\ObtenerArchivoPdfPresupuesto;
 use Ventas\Presupuestos\Application\ObtenerDetallePresupuesto;
 use Ventas\Presupuestos\Application\RenderizarTicketPresupuesto;
 use Ventas\Presupuestos\Domain\Repositorios\ComprobantePresupuestoRepository;
 use Ventas\Presupuestos\Domain\Repositorios\PresupuestoRepository;
+use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
 
 final class RegistroPresupuestos
 {
     public static function registrar(Container $container): void
     {
-        if (!$container->has(DatabaseConfig::class)) {
-            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig());
+        if (! $container->has(DatabaseConfig::class)) {
+            $container->singleton(DatabaseConfig::class, fn (): DatabaseConfig => new DatabaseConfig);
         }
 
-        if (!$container->has(PdoConnectionFactory::class)) {
+        if (! $container->has(PdoConnectionFactory::class)) {
             $container->singleton(PdoConnectionFactory::class, fn (Container $container): PdoConnectionFactory => new PdoConnectionFactory($container->get(DatabaseConfig::class)));
         }
 
-        if (!$container->has(PDO::class)) {
+        if (! $container->has(PDO::class)) {
             $container->singleton(PDO::class, fn (Container $container): PDO => $container->get(PdoConnectionFactory::class)->create());
         }
 
         $container->singleton(PresupuestoRepository::class, fn (Container $container): PresupuestoRepository => new MySQLPresupuestoRepository($container->get(PDO::class)));
 
-        if (!$container->has(ConfiguracionRepository::class)) {
+        if (! $container->has(ConfiguracionRepository::class)) {
             RegistroConfiguracion::registrar($container);
         }
 
         $container->singleton(ComprobantePresupuestoRepository::class, fn (Container $container): ComprobantePresupuestoRepository => new HtmlPdfPresupuestoRepository($container->get(ConfiguracionRepository::class)));
+
+        $container->bind(CrearPresupuestoDesdeCarrito::class, fn (Container $container): CrearPresupuestoDesdeCarrito => new CrearPresupuestoDesdeCarrito($container->get(PresupuestoRepository::class), $container->get(CarritoVentaRepository::class)));
 
         $container->bind(BuscarPresupuestoPorId::class, fn (Container $container): BuscarPresupuestoPorId => new BuscarPresupuestoPorId($container->get(PresupuestoRepository::class)));
 

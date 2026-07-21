@@ -1,28 +1,29 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Backups\BackupsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Backups\BackupsController;
+use App\Http\Controllers\Clientes\ClientesController;
+use App\Http\Controllers\Configuracion\ConfiguracionController;
 use App\Http\Controllers\Contactos\ContactosController;
 use App\Http\Controllers\CuentasCorrientes\CuentasCorrientesController;
-use App\Http\Controllers\Configuracion\ConfiguracionController;
 use App\Http\Controllers\Exportaciones\ExportacionesController;
 use App\Http\Controllers\Instalacion\InstalacionController;
 use App\Http\Controllers\Presupuestos\PresupuestosController;
+use App\Http\Controllers\Productos\ProductosController;
 use App\Http\Controllers\Reparaciones\ReparacionesController;
 use App\Http\Controllers\Sistema\SistemaController;
-use App\Http\Controllers\Productos\ProductosController;
 use App\Http\Controllers\Stock\StockController;
 use App\Http\Controllers\Usuarios\UsuariosController;
 use App\Http\Controllers\Ventas\NuevaVentaController;
 use App\Http\Middleware\VerificarAutenticacionSistema;
 use App\Http\Middleware\VerificarPermisoSistema as VerificarPermisoSistemaMiddleware;
+use Illuminate\Support\Facades\Route;
 use Ventas\Backups\Infrastructure\RegistroBackups;
 use Ventas\Clientes\Infrastructure\RegistroClientes;
 use Ventas\Configuracion\Infrastructure\RegistroConfiguracion;
-use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
 use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
 use Ventas\Productos\Infrastructure\RegistroProductos;
 use Ventas\Stock\Infrastructure\RegistroStock;
@@ -64,42 +65,62 @@ Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::post('/logout', LogoutController::class)->name('logout');
 Route::get('/usuarios', [UsuariosController::class, 'index'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.ver'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.ver'])
     ->name('usuarios.index');
 Route::post('/usuarios', [UsuariosController::class, 'store'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.crear'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.crear'])
     ->name('usuarios.store');
 Route::put('/usuarios/{id}', [UsuariosController::class, 'update'])
     ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.editar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.update');
 Route::delete('/usuarios/{id}', [UsuariosController::class, 'destroy'])
     ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.eliminar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.eliminar'])
     ->name('usuarios.destroy');
 Route::post('/usuarios/roles', [UsuariosController::class, 'storeRol'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.editar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.roles.store');
 Route::put('/usuarios/roles/{id}', [UsuariosController::class, 'updateRol'])
     ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.editar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.roles.update');
 Route::delete('/usuarios/roles/{id}', [UsuariosController::class, 'destroyRol'])
     ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.eliminar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.eliminar'])
     ->name('usuarios.roles.destroy');
 Route::post('/usuarios/roles/{rol}/permisos/{permiso}/activar', [UsuariosController::class, 'activarPermiso'])
     ->whereNumber('rol')
     ->whereNumber('permiso')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.editar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.roles.permisos.activar');
 Route::delete('/usuarios/roles/{rol}/permisos/{permiso}', [UsuariosController::class, 'quitarPermiso'])
     ->whereNumber('rol')
     ->whereNumber('permiso')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class . ':usuarios.editar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.roles.permisos.quitar');
 Route::get('/contactos', [ContactosController::class, 'index'])->name('contactos.index');
-Route::get('/clientes', [ContactosController::class, 'index'])->name('clientes.index');
+Route::get('/clientes', [ClientesController::class, 'index'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
+    ->name('clientes.index');
+Route::get('/clientes/buscar', [ClientesController::class, 'buscar'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
+    ->name('clientes.buscar');
+Route::get('/clientes/{id}', [ClientesController::class, 'mostrar'])
+    ->whereNumber('id')
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
+    ->name('clientes.mostrar');
+Route::post('/clientes', [ClientesController::class, 'store'])
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.crear'])
+    ->name('clientes.store');
+Route::put('/clientes/{id}', [ClientesController::class, 'update'])
+    ->whereNumber('id')
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.editar'])
+    ->name('clientes.update');
+Route::delete('/clientes/{id}', [ClientesController::class, 'destroy'])
+    ->whereNumber('id')
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.eliminar'])
+    ->name('clientes.destroy');
 Route::get('/contactos/buscar', [ContactosController::class, 'buscar'])->name('contactos.buscar');
 Route::get('/contactos/autocompletar', [ContactosController::class, 'autocompletar'])->name('contactos.autocompletar');
 Route::post('/contactos', [ContactosController::class, 'store'])->name('contactos.store');
@@ -133,6 +154,7 @@ Route::patch('/stock/{id}/sumar', [StockController::class, 'sumar'])
 Route::delete('/stock/{id}', [StockController::class, 'destroy'])
     ->whereNumber('id')
     ->name('stock.destroy');
+Route::get('/ventas', [NuevaVentaController::class, 'consultar'])->name('ventas.consultar');
 Route::get('/ventas/nueva', [NuevaVentaController::class, 'index'])->name('ventas.nueva');
 Route::get('/ventas/productos', [NuevaVentaController::class, 'buscarProductos'])->name('ventas.productos');
 Route::get('/ventas/clientes', [NuevaVentaController::class, 'buscarClientes'])->name('ventas.clientes');
@@ -144,6 +166,12 @@ Route::delete('/ventas/carrito/{id}', [NuevaVentaController::class, 'quitarItem'
     ->name('ventas.carrito.quitar');
 Route::delete('/ventas/carrito', [NuevaVentaController::class, 'vaciar'])->name('ventas.carrito.vaciar');
 Route::post('/ventas/confirmar', [NuevaVentaController::class, 'confirmar'])->name('ventas.confirmar');
+Route::get('/ventas/{id}/imprimir', [NuevaVentaController::class, 'imprimir'])
+    ->whereNumber('id')
+    ->name('ventas.imprimir');
+Route::get('/ventas/{id}', [NuevaVentaController::class, 'show'])
+    ->whereNumber('id')
+    ->name('ventas.show');
 Route::get('/cuentas-corrientes', [CuentasCorrientesController::class, 'index'])->name('cuentas-corrientes.index');
 Route::get('/cuentas-corrientes/cliente', [CuentasCorrientesController::class, 'buscarCliente'])->name('cuentas-corrientes.cliente');
 Route::get('/cuentas-corrientes/cuenta', [CuentasCorrientesController::class, 'buscarCuenta'])->name('cuentas-corrientes.cuenta');
@@ -195,10 +223,10 @@ Route::get('/reparaciones/configuracion', [ReparacionesController::class, 'confi
 Route::get('/reparaciones/configuracion/imagen', [ReparacionesController::class, 'imagenConfiguracion'])->name('reparaciones.configuracion.imagen');
 Route::post('/reparaciones/configuracion', [ReparacionesController::class, 'guardarConfiguracion'])->name('reparaciones.configuracion.guardar');
 Route::get('/configuracion', [ConfiguracionController::class, 'index'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class . ':configuracion.ver')
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.ver')
     ->name('configuracion.index');
 Route::post('/configuracion', [ConfiguracionController::class, 'guardar'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class . ':configuracion.editar')
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.editar')
     ->name('configuracion.guardar');
 Route::get('/reparaciones/contactos', [ReparacionesController::class, 'contactos'])->name('reparaciones.contactos');
 Route::delete('/reparaciones/contactos/{id}/sugerencia', [ReparacionesController::class, 'ocultarContacto'])

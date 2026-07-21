@@ -13,6 +13,11 @@ interface CrearCuentaCorrienteVentaRepository
         float $saldo,
         int $cantidadCuotas,
         string $primerVencimiento,
-        array $vencimientos
+        array $cuotas,
+        float $importeFinanciado,
+        string $observaciones,
+        string $tipoInteres,
+        float $porcentajeInteres,
+        int $idUsuario
     ): void;
 }
