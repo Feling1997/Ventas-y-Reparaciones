@@ -16,9 +16,9 @@ final class GuardarUsuarioCore
      * @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
-    public function ejecutar(array $datos): array
+    public function ejecutar(array $datos, int $actorId): array
     {
-        $usuario = $this->usuarioRepository->guardar($datos);
+        $usuario = $this->usuarioRepository->guardar($datos, $actorId);
         $respuesta = ['ok' => true, 'usuario' => $usuario->comoArray()];
 
         return $respuesta;

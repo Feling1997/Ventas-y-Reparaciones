@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Productos\Infrastructure;
 
 use PDO;
+use Ventas\Core\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Productos\Domain\Entidades\Producto;
 use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 
@@ -403,13 +404,177 @@ final class MySQLProductoRepository implements ProductoRepository
         float $precioFinal,
         int $activo
     ): bool {
-        $statement = $this->pdo->prepare(
-            'UPDATE productos
-             SET nombre = ?, cod_barras = ?, id_stock = ?, id_asociado = NULL, factor_conversion = ?, ganancia = ?, precio_final = ?, activo = ?
-             WHERE id = ?'
-        );
+        $ok = false;
 
-        return $statement->execute([$nombre, $codBarras, $idStock, $factorConversion, $ganancia, $precioFinal, $activo, $id]);
+        try {
+            $this->pdo->beginTransaction();
+            $statementAnterior = $this->pdo->prepare(
+                'SELECT p.nombre,
+                        p.id_stock,
+                        s.nombre AS stock_nombre,
+                        s.tipo_stock AS stock_tipo
+                 FROM productos p
+                 LEFT JOIN stock s ON s.id = p.id_stock
+                 WHERE p.id = ?
+                 LIMIT 1
+                 FOR UPDATE'
+            );
+            $statementAnterior->execute([$id]);
+            $productoAnterior = $statementAnterior->fetch(PDO::FETCH_ASSOC);
+            $esPrincipal = is_array($productoAnterior)
+                && (int) ($productoAnterior['id_stock'] ?? 0) > 0
+                && (int) ($productoAnterior['id_stock'] ?? 0) === (int) $idStock
+                && (string) ($productoAnterior['stock_tipo'] ?? '') === 'general'
+                && NombreBaseProductoStock::sonIguales(
+                    (string) ($productoAnterior['nombre'] ?? ''),
+                    (string) ($productoAnterior['stock_nombre'] ?? '')
+                );
+
+            if ($esPrincipal && ! NombreBaseProductoStock::sonIguales(
+                (string) $productoAnterior['stock_nombre'],
+                $nombre
+            )) {
+                $this->sincronizarNombreStockGeneral(
+                    (int) $productoAnterior['id_stock'],
+                    (string) $productoAnterior['stock_nombre'],
+                    $nombre
+                );
+            }
+
+            $statement = $this->pdo->prepare(
+                'UPDATE productos
+                 SET nombre = ?, cod_barras = ?, id_stock = ?, id_asociado = NULL, factor_conversion = ?, ganancia = ?, precio_final = ?, activo = ?
+                 WHERE id = ?'
+            );
+            $ok = $statement->execute([
+                $nombre,
+                $codBarras,
+                $idStock,
+                $factorConversion,
+                $ganancia,
+                $precioFinal,
+                $activo,
+                $id,
+            ]);
+
+            if ($ok) {
+                $this->pdo->commit();
+            } else {
+                $this->pdo->rollBack();
+            }
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
+            registrar_log('Producto::actualizar', $e->getMessage());
+            $ok = false;
+        }
+
+        return $ok;
+    }
+
+    private function sincronizarNombreStockGeneral(
+        int $idStock,
+        string $nombreAnterior,
+        string $nombreNuevo
+    ): void {
+        $actualizarStock = $this->pdo->prepare('UPDATE stock SET nombre = ? WHERE id = ?');
+        $actualizarStock->execute([$nombreNuevo, $idStock]);
+        $statementProductos = $this->pdo->prepare(
+            'SELECT id, nombre FROM productos WHERE id_stock = ? FOR UPDATE'
+        );
+        $statementProductos->execute([$idStock]);
+        $productos = $statementProductos->fetchAll(PDO::FETCH_ASSOC);
+        $actualizarProducto = $this->pdo->prepare('UPDATE productos SET nombre = ? WHERE id = ?');
+
+        foreach ($productos as $producto) {
+            $nombreActual = (string) ($producto['nombre'] ?? '');
+            $nombreSincronizado = NombreBaseProductoStock::reemplazar(
+                $nombreActual,
+                $nombreAnterior,
+                $nombreNuevo
+            );
+
+            if ($nombreSincronizado !== $nombreActual) {
+                $actualizarProducto->execute([$nombreSincronizado, (int) $producto['id']]);
+            }
+        }
+    }
+
+    public function tieneHistorialAsociado(int $id): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id
+             FROM (
+                 SELECT id FROM detalle_venta WHERE id_producto = :venta_producto
+                 UNION ALL
+                 SELECT id FROM detalle_presupuesto WHERE id_producto = :presupuesto_producto
+                 UNION ALL
+                 SELECT id FROM historial_precios WHERE id_producto = :historial_producto
+             ) relaciones
+             LIMIT 1'
+        );
+        $statement->execute([
+            'venta_producto' => $id,
+            'presupuesto_producto' => $id,
+            'historial_producto' => $id,
+        ]);
+        $tieneHistorial = is_array($statement->fetch(PDO::FETCH_ASSOC));
+
+        return $tieneHistorial;
+    }
+
+    public function eliminar(int $id): bool
+    {
+        $eliminado = false;
+
+        if (! $this->tieneHistorialAsociado($id)) {
+            try {
+                $this->pdo->beginTransaction();
+                $statementProducto = $this->pdo->prepare(
+                    'SELECT p.id_stock, s.tipo_stock
+                     FROM productos p
+                     LEFT JOIN stock s ON s.id = p.id_stock
+                     WHERE p.id = ?
+                     LIMIT 1
+                     FOR UPDATE'
+                );
+                $statementProducto->execute([$id]);
+                $producto = $statementProducto->fetch(PDO::FETCH_ASSOC);
+
+                if (is_array($producto)) {
+                    $this->pdo->prepare('DELETE FROM stock_alertas_leidas WHERE id_producto = ?')->execute([$id]);
+                    $this->pdo->prepare('DELETE FROM producto_precios WHERE id_producto = ?')->execute([$id]);
+                    $deleteProducto = $this->pdo->prepare('DELETE FROM productos WHERE id = ?');
+                    $deleteProducto->execute([$id]);
+                    $eliminado = $deleteProducto->rowCount() === 1;
+                    $idStock = (int) ($producto['id_stock'] ?? 0);
+
+                    if ($eliminado && $idStock > 0 && (string) ($producto['tipo_stock'] ?? '') === 'propio') {
+                        $productosStock = $this->pdo->prepare(
+                            'SELECT id FROM productos WHERE id_stock = ? OR id_asociado = ? LIMIT 1'
+                        );
+                        $productosStock->execute([$idStock, $idStock]);
+
+                        if (! is_array($productosStock->fetch(PDO::FETCH_ASSOC))) {
+                            $this->pdo->prepare('DELETE FROM stock WHERE id = ?')->execute([$idStock]);
+                        }
+                    }
+                }
+
+                $this->pdo->commit();
+            } catch (\Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+
+                registrar_log('Producto::eliminar', $e->getMessage());
+                $eliminado = false;
+            }
+        }
+
+        return $eliminado;
     }
 
     public function eliminarNoVendido(): int
@@ -426,13 +591,19 @@ final class MySQLProductoRepository implements ProductoRepository
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.id_stock
                  FROM productos p
-                 WHERE NOT EXISTS (SELECT 1 FROM detalle_venta d WHERE d.id_producto = p.id)'
+                 WHERE NOT EXISTS (SELECT 1 FROM detalle_venta d WHERE d.id_producto = p.id)
+                   AND NOT EXISTS (SELECT 1 FROM detalle_presupuesto dp WHERE dp.id_producto = p.id)
+                   AND NOT EXISTS (SELECT 1 FROM historial_precios hp WHERE hp.id_producto = p.id)'
             );
             $statement->execute();
             $productos = $statement->fetchAll();
             $deletePrecios = $this->pdo->prepare('DELETE FROM producto_precios WHERE id_producto = ?');
             $deleteProducto = $this->pdo->prepare('DELETE FROM productos WHERE id = ?');
-            $conteoStock = $this->pdo->prepare('SELECT COUNT(*) AS cantidad FROM productos WHERE id_stock = ?');
+            $conteoStock = $this->pdo->prepare(
+                'SELECT COUNT(*) AS cantidad
+                 FROM productos
+                 WHERE id_stock = ? OR id_asociado = ?'
+            );
             $deleteStock = $this->pdo->prepare('DELETE FROM stock WHERE id = ?');
             $idsStock = [];
 
@@ -449,7 +620,7 @@ final class MySQLProductoRepository implements ProductoRepository
             }
 
             foreach ($idsStock as $idStock) {
-                $conteoStock->execute([$idStock]);
+                $conteoStock->execute([$idStock, $idStock]);
                 $fila = $conteoStock->fetch();
                 $cantidad = is_array($fila) ? (int) ($fila['cantidad'] ?? 0) : 0;
 
@@ -614,19 +785,22 @@ final class MySQLProductoRepository implements ProductoRepository
 
     private function columnaOrdenVista(string $ordenCampo): string
     {
-        $columna = 'p.nombre';
-
-        if ($ordenCampo === 'codigo' || $ordenCampo === 'codigo_barras') {
-            $columna = 'p.cod_barras';
-        } elseif ($ordenCampo === 'precio') {
-            $columna = 'p.precio_final';
-        } elseif ($ordenCampo === 'stock') {
-            $columna = 's.cantidad';
-        } elseif ($ordenCampo === 'estado') {
-            $columna = 'p.activo';
-        } elseif ($ordenCampo === 'fecha') {
-            $columna = 'p.creado_en';
-        }
+        $columnas = [
+            'id' => 'p.id',
+            'codigo' => 'p.cod_barras',
+            'codigo_barras' => 'p.cod_barras',
+            'nombre' => 'p.nombre',
+            'costo' => 'COALESCE(s.costo_origen, s.precio_costo, 0)',
+            'moneda' => "COALESCE(s.moneda_costo, 'ARS')",
+            'costo_ars' => 'COALESCE(s.precio_costo, 0)',
+            'precio' => 'p.precio_final',
+            'precios' => 'p.precio_final',
+            'stock' => 'COALESCE(s.cantidad, 0)',
+            'estado' => 'p.activo',
+            'activo' => 'p.activo',
+            'fecha' => 'p.creado_en',
+        ];
+        $columna = $columnas[$ordenCampo] ?? $columnas['nombre'];
 
         return $columna;
     }

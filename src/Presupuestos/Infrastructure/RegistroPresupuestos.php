@@ -7,12 +7,14 @@ namespace Ventas\Presupuestos\Infrastructure;
 use PDO;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Configuracion\Infrastructure\RegistroConfiguracion;
+use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
 use Ventas\Presupuestos\Application\CrearPresupuestoDesdeCarrito;
 use Ventas\Presupuestos\Application\GenerarPdfPresupuesto;
+use Ventas\Presupuestos\Application\ListarPresupuestosVista;
 use Ventas\Presupuestos\Application\ObtenerArchivoPdfPresupuesto;
 use Ventas\Presupuestos\Application\ObtenerDetallePresupuesto;
 use Ventas\Presupuestos\Application\RenderizarTicketPresupuesto;
@@ -42,11 +44,16 @@ final class RegistroPresupuestos
             RegistroConfiguracion::registrar($container);
         }
 
-        $container->singleton(ComprobantePresupuestoRepository::class, fn (Container $container): ComprobantePresupuestoRepository => new HtmlPdfPresupuestoRepository($container->get(ConfiguracionRepository::class)));
+        $container->singleton(ComprobantePresupuestoRepository::class, fn (Container $container): ComprobantePresupuestoRepository => new HtmlPdfPresupuestoRepository(
+            $container->get(ConfiguracionRepository::class),
+            new FormatoImpresionComprobante
+        ));
 
         $container->bind(CrearPresupuestoDesdeCarrito::class, fn (Container $container): CrearPresupuestoDesdeCarrito => new CrearPresupuestoDesdeCarrito($container->get(PresupuestoRepository::class), $container->get(CarritoVentaRepository::class)));
 
         $container->bind(BuscarPresupuestoPorId::class, fn (Container $container): BuscarPresupuestoPorId => new BuscarPresupuestoPorId($container->get(PresupuestoRepository::class)));
+
+        $container->bind(ListarPresupuestosVista::class, fn (Container $container): ListarPresupuestosVista => new ListarPresupuestosVista($container->get(PresupuestoRepository::class)));
 
         $container->bind(ObtenerDetallePresupuesto::class, fn (Container $container): ObtenerDetallePresupuesto => new ObtenerDetallePresupuesto($container->get(PresupuestoRepository::class)));
 

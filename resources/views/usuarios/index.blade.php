@@ -3,225 +3,258 @@
 @section('titulo', 'Usuarios')
 
 @php
-    $rolesPorId = collect($roles)->keyBy('id');
     $permisosPorModulo = collect($permisos)->groupBy('modulo');
-    $rolesPermisos = collect($roles)->mapWithKeys(fn ($rol) => [(string) $rol['id'] => $rol['permisos'] ?? []]);
+    $rolesVisibles = collect($roles)
+        ->reject(static function (array $rol): bool {
+            $nombre = (string) ($rol['nombre'] ?? '');
+
+            return preg_match('/(^|[\s_-])(test|codex)([\s_-]|$)/iu', $nombre) === 1;
+        })
+        ->map(static function (array $rol): array {
+            $rol['nombre_visible'] = ($rol['nombre'] ?? '') === 'Dueno'
+                ? 'Dueño'
+                : (string) ($rol['nombre'] ?? '');
+
+            return $rol;
+        })
+        ->values();
+    $actor = collect($usuarios)->firstWhere('id', $actorId);
+    $rolesActor = collect($actor['roles'] ?? [])->pluck('nombre');
+    $actorEsTecnico = $rolesActor->contains('Tecnico del sistema');
+    $actorEsAdministrador = $actorEsTecnico
+        || $rolesActor->contains('Administrador')
+        || $rolesActor->contains('Dueno')
+        || ($actor['roles'] ?? []) === [];
 @endphp
 
 @section('contenido')
+<style>
+    .usuarios-screen .usuarios-toolbar {
+        align-items: end;
+        display: flex;
+        gap: .75rem;
+        justify-content: space-between;
+    }
+
+    .usuarios-screen .selector-usuario {
+        flex: 1 1 24rem;
+        max-width: 34rem;
+    }
+
+    .usuarios-screen .usuarios-toolbar-actions {
+        align-items: center;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .usuarios-screen .rol-buscador {
+        position: relative;
+    }
+
+    .usuarios-screen .rol-buscador > label,
+    .usuarios-screen .rol-buscador input {
+        width: 100%;
+    }
+
+    .usuarios-screen .aviso-rol {
+        color: var(--bs-secondary-color);
+        display: block;
+        font-size: .78rem;
+        margin-top: .25rem;
+    }
+
+    #form-usuario-ui {
+        display: grid;
+        gap: .65rem;
+    }
+
+    .usuarios-screen .usuario-form-panel {
+        padding: .75rem .9rem;
+    }
+
+    #form-usuario-ui .usuario-form-grid,
+    #form-usuario-ui .permisos-grid {
+        display: grid;
+        gap: .6rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #form-usuario-ui .usuario-form-full {
+        grid-column: 1 / -1;
+    }
+
+    #form-usuario-ui .rol-buscador,
+    #form-usuario-ui .usuario-form-switches,
+    #form-usuario-ui .permisos-seccion {
+        margin: 0;
+    }
+
+    #form-usuario-ui .usuario-form-switches {
+        border: 1px solid var(--erp-border);
+        border-radius: 10px;
+        padding: 0 .65rem;
+    }
+
+    #form-usuario-ui .permisos-seccion {
+        display: grid;
+        gap: .45rem;
+    }
+
+    #form-usuario-ui .permisos-seccion h6 {
+        margin: 0;
+    }
+
+    #form-usuario-ui .permiso-bloque {
+        display: grid;
+        padding: .65rem;
+    }
+
+    #form-usuario-ui .permiso-bloque > strong {
+        margin-bottom: .25rem;
+    }
+
+    #form-usuario-ui .acciones {
+        margin-top: 0;
+    }
+
+    @media (max-width: 768px) {
+        .usuarios-screen .usuarios-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .usuarios-screen .selector-usuario {
+            max-width: none;
+            width: 100%;
+        }
+
+        .usuarios-screen .usuarios-toolbar-actions {
+            justify-content: flex-end;
+        }
+
+        #form-usuario-ui .usuario-form-grid,
+        #form-usuario-ui .permisos-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
 <div class="compact-screen usuarios-screen">
-    <div class="module-header">
-        <div>
-            <h1>Usuarios</h1>
-            <p class="text-muted mb-0">Usuarios, roles y permisos reales persistidos en sistema_core.</p>
-        </div>
-        <div class="module-toolbar">
-            <button type="button" class="erp-tab active" data-tab="usuarios">Usuarios</button>
-            <button type="button" class="erp-tab" data-tab="roles">Roles</button>
-            <button type="button" class="erp-tab" data-tab="permisos">Permisos</button>
-        </div>
-    </div>
-
-    <section class="resumen">
-        <div class="dato">Usuarios <strong>{{ count($usuarios) }}</strong></div>
-        <div class="dato">Activos <strong>{{ collect($usuarios)->where('activo', true)->count() }}</strong></div>
-        <div class="dato">Roles <strong>{{ count($roles) }}</strong></div>
-        <div class="dato">Permisos <strong>{{ count($permisos) }}</strong></div>
-    </section>
-
-    <section class="tab-panel fill-panel erp-card" data-panel="usuarios">
-        <div class="module-header mb-2">
-            <div>
-                <h2>Usuarios</h2>
-                <p class="text-muted mb-0">Alta, edicion, desactivacion y asignacion de rol.</p>
-            </div>
-            <button type="button" data-bs-toggle="offcanvas" data-bs-target="#panelUsuario">Nuevo</button>
-        </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Usuario</th>
-                    <th>Nombre</th>
-                    <th>Rol</th>
-                    <th>Estado</th>
-                    <th>Ultimo acceso</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($usuarios as $usuario)
-                    @php
-                        $rolAsignado = $usuario['roles'][0] ?? null;
-                    @endphp
-                    <tr>
-                        <td>{{ $usuario['usuario'] }}</td>
-                        <td>{{ $usuario['nombre'] ?: '-' }}</td>
-                        <td>{{ $rolAsignado['nombre'] ?? '-' }}</td>
-                        <td>{{ $usuario['activo'] ? 'Activo' : 'Inactivo' }}</td>
-                        <td>{{ $usuario['ultimo_acceso'] ?? 'Sin registro' }}</td>
-                        <td class="acciones">
-                            <button
-                                type="button"
-                                data-editar-usuario="{{ $usuario['id'] }}"
-                                data-nombre="{{ $usuario['nombre'] }}"
-                                data-usuario="{{ $usuario['usuario'] }}"
-                                data-email="{{ $usuario['email'] }}"
-                                data-rol-id="{{ $rolAsignado['id'] ?? '' }}"
-                                data-activo="{{ $usuario['activo'] ? '1' : '0' }}"
-                            >Editar</button>
-                            <button type="button" class="btn-light-action" data-desactivar-usuario="{{ $usuario['id'] }}" data-activo="{{ $usuario['activo'] ? '1' : '0' }}">{{ $usuario['activo'] ? 'Desactivar' : 'Reactivar' }}</button>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6">Sin usuarios.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </section>
-
-    <section class="tab-panel fill-panel erp-card" data-panel="roles" hidden>
-        <div class="module-header mb-2">
-            <div>
-                <h2>Roles</h2>
-                <p class="text-muted mb-0">Roles operativos reales con estado activo/inactivo.</p>
-            </div>
-            <button type="button" data-bs-toggle="offcanvas" data-bs-target="#panelRol">Nuevo rol</button>
-        </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Rol</th>
-                    <th>Descripcion</th>
-                    <th>Estado</th>
-                    <th>Usuarios</th>
-                    <th>Permisos</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($roles as $rol)
-                    <tr>
-                        <td>{{ $rol['nombre'] }}</td>
-                        <td>{{ $rol['descripcion'] ?: '-' }}</td>
-                        <td>{{ $rol['activo'] ? 'Activo' : 'Inactivo' }}</td>
-                        <td>{{ collect($usuarios)->filter(fn ($usuario) => collect($usuario['roles'] ?? [])->contains('id', $rol['id']))->count() }}</td>
-                        <td>{{ count($rol['permisos'] ?? []) }}</td>
-                        <td class="acciones">
-                            <button
-                                type="button"
-                                data-editar-rol="{{ $rol['id'] }}"
-                                data-nombre="{{ $rol['nombre'] }}"
-                                data-descripcion="{{ $rol['descripcion'] }}"
-                                data-activo="{{ $rol['activo'] ? '1' : '0' }}"
-                            >Editar</button>
-                            <button type="button" class="btn-light-action" data-desactivar-rol="{{ $rol['id'] }}" data-activo="{{ $rol['activo'] ? '1' : '0' }}">{{ $rol['activo'] ? 'Desactivar' : 'Reactivar' }}</button>
-                        </td>
-                    </tr>
+    <div class="usuarios-toolbar">
+        <label class="selector-usuario mb-0">
+            Usuario
+            <select id="selector-usuario">
+                <option value="">Seleccionar usuario</option>
+                @foreach ($usuarios as $usuario)
+                    <option value="{{ $usuario['id'] }}">
+                        {{ $usuario['nombre'] ?: $usuario['usuario'] }} · {{ $usuario['usuario'] }}
+                    </option>
                 @endforeach
-            </tbody>
-        </table>
-    </section>
-
-    <section class="tab-panel fill-panel erp-card" data-panel="permisos" hidden>
-        <div class="module-header mb-2">
-            <div>
-                <h2>Permisos</h2>
-                <p class="text-muted mb-0">Cada switch realiza un request real y persiste en MariaDB.</p>
-            </div>
-            <label class="mb-0">Permisos del rol
-                <select id="rol-permisos">
-                    @foreach ($roles as $rol)
-                        <option value="{{ $rol['id'] }}">{{ $rol['nombre'] }}</option>
-                    @endforeach
-                </select>
-            </label>
+            </select>
+        </label>
+        <div class="usuarios-toolbar-actions">
+            <button type="button" class="btn-light-action" data-bs-toggle="modal" data-bs-target="#modalClavePropia">
+                Mi contraseña
+            </button>
+            @if ($actorEsAdministrador)
+                <button type="button" id="nuevo-usuario">Nuevo usuario</button>
+            @endif
         </div>
-        <div class="row g-2">
-            @foreach ($permisosPorModulo as $modulo => $permisosModulo)
-                <div class="col-lg-6">
-                    <div class="erp-card h-100">
-                        <h3>{{ ucfirst((string) $modulo) }}</h3>
-                        @foreach ($permisosModulo as $permiso)
-                            <div class="switch-row">
-                                <span>{{ $permiso['descripcion'] ?: $permiso['codigo'] }}</span>
-                                <input
-                                    class="erp-switch-control"
-                                    type="checkbox"
-                                    role="switch"
-                                    aria-label="{{ $permiso['descripcion'] ?: $permiso['codigo'] }}"
-                                    data-permiso-id="{{ $permiso['id'] }}"
-                                    data-codigo="{{ $permiso['codigo'] }}"
-                                >
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </section>
-</div>
-
-<div class="offcanvas offcanvas-end" tabindex="-1" id="panelUsuario" aria-labelledby="panelUsuarioLabel">
-    <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="panelUsuarioLabel">Usuario</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
     </div>
-    <div class="offcanvas-body">
+
+    <section class="erp-card usuario-form-panel">
         <form id="form-usuario-ui">
             @csrf
             <input id="usuario-id-ui" type="hidden">
-            <label>Nombre <input id="usuario-nombre-ui" name="nombre" type="text"></label>
-            <label>Apellido <input id="usuario-apellido-ui" name="apellido" type="text"></label>
-            <label>Usuario <input id="usuario-usuario-ui" name="usuario" type="text" required></label>
-            <label>Email <input id="usuario-email-ui" name="email" type="email"></label>
-            <label>Contrasena <input id="usuario-clave-ui" name="clave" type="password"></label>
-            <label>Confirmar contrasena <input id="usuario-clave-confirmation-ui" name="clave_confirmation" type="password"></label>
-            <label>Rol
-                <select id="usuario-rol-ui" name="rol_id" required>
-                    <option value="">Seleccionar</option>
-                    @foreach ($roles as $rol)
-                        <option value="{{ $rol['id'] }}">{{ $rol['nombre'] }}</option>
+            <input id="usuario-rol-id-ui" name="rol_id" type="hidden">
+
+            <div class="usuario-form-grid">
+                <label>Nombre <input id="usuario-nombre-ui" name="nombre" type="text"></label>
+                <label>Usuario <input id="usuario-usuario-ui" name="usuario" type="text" required></label>
+                <label>Email <input id="usuario-email-ui" name="email" type="email"></label>
+                <div class="rol-buscador">
+                    <label>
+                        Rol
+                        <input id="usuario-rol-nombre-ui" name="rol_nombre" type="text" list="roles-disponibles" autocomplete="off" required>
+                    </label>
+                    <datalist id="roles-disponibles">
+                        @foreach ($rolesVisibles as $rol)
+                            <option value="{{ $rol['nombre_visible'] }}">{{ $rol['descripcion'] }}</option>
+                        @endforeach
+                    </datalist>
+                    <span id="aviso-rol" class="aviso-rol">Seleccione un rol existente o escriba uno nuevo.</span>
+                </div>
+                <label>Contraseña <input id="usuario-clave-ui" name="clave" type="password"></label>
+                <label>Confirmar contraseña <input id="usuario-clave-confirmation-ui" name="clave_confirmation" type="password"></label>
+            </div>
+
+            <div class="usuario-form-switches">
+                <label class="switch-row">
+                    <span>Activo</span>
+                    <input name="activo" value="0" type="hidden">
+                    <input id="usuario-activo-ui" class="erp-switch-control" name="activo" value="1" type="checkbox" role="switch" checked>
+                </label>
+
+                <label class="switch-row" id="fila-actualizar-rol" hidden>
+                    <span>Guardar estos permisos también en la biblioteca del rol</span>
+                    <input id="actualizar-permisos-rol" class="erp-switch-control" name="actualizar_permisos_rol" value="1" type="checkbox" role="switch">
+                </label>
+            </div>
+
+            <div class="permisos-seccion">
+                <h6>Permisos</h6>
+                <div class="permisos-grid">
+                    @foreach ($permisosPorModulo as $modulo => $permisosModulo)
+                        <div class="erp-card permiso-bloque">
+                            <strong>{{ strtoupper((string) $modulo) }}</strong>
+                            @foreach ($permisosModulo as $permiso)
+                                <label class="switch-row">
+                                    <span>{{ $permiso['descripcion'] ?: $permiso['codigo'] }}</span>
+                                    <input
+                                        class="erp-switch-control"
+                                        type="checkbox"
+                                        role="switch"
+                                        name="permisos[]"
+                                        value="{{ $permiso['codigo'] }}"
+                                        data-permiso-usuario="{{ $permiso['codigo'] }}"
+                                    >
+                                </label>
+                            @endforeach
+                        </div>
                     @endforeach
-                </select>
-            </label>
-            <label>Activo
-                <select id="usuario-activo-ui" name="activo">
-                    <option value="1">Si</option>
-                    <option value="0">No</option>
-                </select>
-            </label>
+                </div>
+            </div>
+
             <div class="acciones">
                 <button type="submit">Guardar</button>
+                <button type="button" class="btn-light-action" id="cancelar-usuario">Cancelar</button>
                 <span id="estado-usuario-ui" class="text-muted"></span>
             </div>
         </form>
-    </div>
+    </section>
 </div>
 
-<div class="offcanvas offcanvas-end" tabindex="-1" id="panelRol" aria-labelledby="panelRolLabel">
-    <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="panelRolLabel">Rol</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
-    </div>
-    <div class="offcanvas-body">
-        <form id="form-rol-ui">
-            @csrf
-            <input id="rol-id-ui" type="hidden">
-            <label>Nombre <input id="rol-nombre-ui" name="nombre" type="text" required></label>
-            <label>Descripcion <textarea id="rol-descripcion-ui" name="descripcion" rows="3"></textarea></label>
-            <label>Activo
-                <select id="rol-activo-ui" name="activo">
-                    <option value="1">Si</option>
-                    <option value="0">No</option>
-                </select>
-            </label>
-            <div class="acciones">
-                <button type="submit">Guardar</button>
-                <span id="estado-rol-ui" class="text-muted"></span>
-            </div>
-        </form>
+<div class="modal fade" id="modalClavePropia" tabindex="-1" aria-labelledby="modalClavePropiaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="form-clave-propia" data-url="{{ route('usuarios.clave', ['id' => $actorId]) }}">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalClavePropiaLabel">Cambiar mi contraseña</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label>Contraseña actual <input name="clave_actual" type="password" autocomplete="current-password" required></label>
+                    <label>Nueva contraseña <input name="clave" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label>Confirmar nueva contraseña <input name="clave_confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <div id="estado-clave-propia" class="mt-2" role="status"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-light-action" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit">Guardar</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 @endsection
@@ -229,19 +262,18 @@
 @push('scripts')
 <script>
 const tokenUsuarios = document.querySelector('meta[name="csrf-token"]')?.content || '';
-const tabsUsuarios = document.querySelectorAll('[data-tab]');
-const panelesUsuarios = document.querySelectorAll('[data-panel]');
+const urlUsuarios = @json(url('/usuarios'));
+const rolesUsuarios = @json($rolesVisibles);
+const rolesPorNombre = new Map(rolesUsuarios.map(rol => [rol.nombre_visible.trim().toLocaleLowerCase('es'), rol]));
+const permisosUsuarioInputs = Array.from(document.querySelectorAll('[data-permiso-usuario]'));
+const selectorUsuario = document.getElementById('selector-usuario');
 const estadoUsuarioUi = document.getElementById('estado-usuario-ui');
-const estadoRolUi = document.getElementById('estado-rol-ui');
-const rolPermisos = document.getElementById('rol-permisos');
-const permisosInputs = document.querySelectorAll('[data-permiso-id]');
-const permisosPorRol = @json($rolesPermisos);
-
-function activarTabUsuarios(tab) {
-    tabsUsuarios.forEach(item => item.classList.toggle('active', item.dataset.tab === tab));
-    panelesUsuarios.forEach(item => item.hidden = item.dataset.panel !== tab);
-    sessionStorage.setItem('sistema.usuarios.tab', tab);
-}
+const formularioUsuario = document.getElementById('form-usuario-ui');
+const rolNombreInput = document.getElementById('usuario-rol-nombre-ui');
+const rolIdInput = document.getElementById('usuario-rol-id-ui');
+const filaActualizarRol = document.getElementById('fila-actualizar-rol');
+const actualizarPermisosRol = document.getElementById('actualizar-permisos-rol');
+const puedeGestionarUsuarios = @json($actorEsAdministrador);
 
 function requestUsuarios(url, metodo, datos = null) {
     const opciones = {
@@ -254,9 +286,7 @@ function requestUsuarios(url, metodo, datos = null) {
 
     if (datos instanceof FormData) {
         opciones.body = datos;
-    }
-
-    if (datos !== null && !(datos instanceof FormData)) {
+    } else if (datos !== null) {
         opciones.headers['Content-Type'] = 'application/json';
         opciones.body = JSON.stringify(datos);
     }
@@ -265,156 +295,151 @@ function requestUsuarios(url, metodo, datos = null) {
         const payload = await respuesta.json().catch(() => ({ ok: respuesta.ok }));
 
         if (!respuesta.ok) {
-            throw new Error(payload.message || 'No se pudo completar la operacion.');
+            throw new Error(payload.message || 'No se pudo completar la operación.');
         }
 
         return payload;
     });
 }
 
-function limpiarUsuarioUi() {
-    document.getElementById('form-usuario-ui').reset();
-    document.getElementById('usuario-id-ui').value = '';
-    estadoUsuarioUi.textContent = '';
-}
-
-function limpiarRolUi() {
-    document.getElementById('form-rol-ui').reset();
-    document.getElementById('rol-id-ui').value = '';
-    estadoRolUi.textContent = '';
-}
-
-function cargarPermisos() {
-    const rolId = rolPermisos.value;
-    const activos = permisosPorRol[rolId] || [];
-    permisosInputs.forEach(input => {
-        input.checked = activos.includes(input.dataset.codigo);
+function aplicarPermisos(codigos) {
+    permisosUsuarioInputs.forEach(input => {
+        input.checked = codigos.includes(input.value);
     });
 }
 
-tabsUsuarios.forEach(tab => {
-    tab.addEventListener('click', () => activarTabUsuarios(tab.dataset.tab));
+function resolverRol(nombre) {
+    const clave = nombre.trim().toLocaleLowerCase('es');
+    const rol = rolesPorNombre.get(clave) || null;
+    rolIdInput.value = rol?.id || '';
+    filaActualizarRol.hidden = rol === null;
+    actualizarPermisosRol.checked = false;
+    document.getElementById('aviso-rol').textContent = rol
+        ? 'Rol existente. Sus permisos pueden reutilizarse o actualizarse de forma explícita.'
+        : 'Rol nuevo. Se guardará en la biblioteca con los permisos seleccionados.';
+
+    return rol;
+}
+
+function limpiarUsuarioUi() {
+    formularioUsuario.reset();
+    document.getElementById('usuario-id-ui').value = '';
+    rolIdInput.value = '';
+    filaActualizarRol.hidden = true;
+    aplicarPermisos([]);
+    estadoUsuarioUi.textContent = '';
+    selectorUsuario.value = '';
+    formularioUsuario.querySelectorAll('input, button[type="submit"]').forEach(control => {
+        control.disabled = !puedeGestionarUsuarios;
+    });
+}
+
+function cargarFormularioUsuario(usuario) {
+    const rol = usuario.roles?.[0] || null;
+    document.getElementById('usuario-id-ui').value = usuario.id || '';
+    document.getElementById('usuario-nombre-ui').value = usuario.nombre || '';
+    document.getElementById('usuario-usuario-ui').value = usuario.usuario || '';
+    document.getElementById('usuario-email-ui').value = usuario.email || '';
+    document.getElementById('usuario-clave-ui').value = '';
+    document.getElementById('usuario-clave-confirmation-ui').value = '';
+    document.getElementById('usuario-activo-ui').checked = Boolean(usuario.activo);
+    rolNombreInput.value = rol?.nombre === 'Dueno' ? 'Dueño' : (rol?.nombre || '');
+    rolIdInput.value = rol?.id || '';
+    filaActualizarRol.hidden = rol === null;
+    actualizarPermisosRol.checked = false;
+    aplicarPermisos(usuario.permisos || []);
+    estadoUsuarioUi.textContent = '';
+    formularioUsuario.querySelectorAll('input, button[type="submit"]').forEach(control => {
+        control.disabled = !puedeGestionarUsuarios;
+    });
+    document.getElementById('usuario-activo-ui').disabled = !puedeGestionarUsuarios || usuario.usuario === 'sistema';
+}
+
+function cargarUsuario(id) {
+    return requestUsuarios(`${urlUsuarios}?usuario_id=${encodeURIComponent(id)}`, 'GET')
+        .then(payload => {
+            cargarFormularioUsuario(payload.usuario);
+            selectorUsuario.value = String(payload.usuario.id);
+        })
+        .catch(error => {
+            estadoUsuarioUi.textContent = error.message;
+        });
+}
+
+document.getElementById('nuevo-usuario')?.addEventListener('click', () => {
+    limpiarUsuarioUi();
+    document.getElementById('usuario-nombre-ui').focus();
 });
 
-document.querySelector('[data-bs-target="#panelUsuario"]').addEventListener('click', limpiarUsuarioUi);
-document.querySelector('[data-bs-target="#panelRol"]').addEventListener('click', limpiarRolUi);
+document.getElementById('cancelar-usuario').addEventListener('click', limpiarUsuarioUi);
 
-document.getElementById('form-usuario-ui').addEventListener('submit', event => {
+selectorUsuario.addEventListener('change', () => {
+    if (selectorUsuario.value !== '') {
+        cargarUsuario(selectorUsuario.value);
+    } else {
+        limpiarUsuarioUi();
+    }
+});
+
+rolNombreInput.addEventListener('input', () => {
+    const rol = resolverRol(rolNombreInput.value);
+
+    if (rol !== null && rol.nombre_visible.toLocaleLowerCase('es') === rolNombreInput.value.trim().toLocaleLowerCase('es')) {
+        aplicarPermisos(rol.permisos || []);
+    }
+});
+
+permisosUsuarioInputs.forEach(input => {
+    input.addEventListener('change', () => {
+        if (rolIdInput.value !== '') {
+            filaActualizarRol.hidden = false;
+        }
+    });
+});
+
+formularioUsuario.addEventListener('submit', event => {
     event.preventDefault();
     const id = document.getElementById('usuario-id-ui').value;
+    resolverRol(rolNombreInput.value);
     const datos = new FormData(event.currentTarget);
 
     if (id !== '') {
         datos.append('_method', 'PUT');
     }
 
-    requestUsuarios(id === '' ? '/usuarios' : `/usuarios/${id}`, 'POST', datos)
+    requestUsuarios(id === '' ? urlUsuarios : `${urlUsuarios}/${id}`, 'POST', datos)
         .then(() => window.location.reload())
-        .catch(error => estadoUsuarioUi.textContent = error.message);
+        .catch(error => {
+            estadoUsuarioUi.textContent = error.message;
+        });
 });
 
-document.querySelectorAll('[data-editar-usuario]').forEach(boton => {
-    boton.addEventListener('click', () => {
-        document.getElementById('usuario-id-ui').value = boton.dataset.editarUsuario;
-        document.getElementById('usuario-nombre-ui').value = boton.dataset.nombre || '';
-        document.getElementById('usuario-apellido-ui').value = '';
-        document.getElementById('usuario-usuario-ui').value = boton.dataset.usuario || '';
-        document.getElementById('usuario-email-ui').value = boton.dataset.email || '';
-        document.getElementById('usuario-clave-ui').value = '';
-        document.getElementById('usuario-clave-confirmation-ui').value = '';
-        document.getElementById('usuario-rol-ui').value = boton.dataset.rolId || '';
-        document.getElementById('usuario-activo-ui').value = boton.dataset.activo || '1';
-        estadoUsuarioUi.textContent = '';
-        bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('panelUsuario')).show();
-    });
+document.getElementById('modalClavePropia').addEventListener('show.bs.modal', () => {
+    document.getElementById('form-clave-propia').reset();
+    const estado = document.getElementById('estado-clave-propia');
+    estado.textContent = '';
+    estado.className = 'mt-2';
 });
 
-document.querySelectorAll('[data-desactivar-usuario]').forEach(boton => {
-    boton.addEventListener('click', () => {
-        const reactivar = boton.dataset.activo === '0';
-        const datos = reactivar ? {
-            nombre: boton.closest('tr').children[1].textContent.trim(),
-            usuario: boton.closest('tr').children[0].textContent.trim(),
-            activo: true,
-            rol_id: boton.closest('tr').querySelector('[data-editar-usuario]')?.dataset.rolId || 0,
-        } : null;
-        requestUsuarios(`/usuarios/${boton.dataset.desactivarUsuario}`, reactivar ? 'PUT' : 'DELETE', datos)
-            .then(() => window.location.reload())
-            .catch(error => estadoUsuarioUi.textContent = error.message);
-    });
-});
-
-document.getElementById('form-rol-ui').addEventListener('submit', event => {
+document.getElementById('form-clave-propia').addEventListener('submit', event => {
     event.preventDefault();
-    const id = document.getElementById('rol-id-ui').value;
-    const datos = new FormData(event.currentTarget);
+    const formulario = event.currentTarget;
+    const estado = document.getElementById('estado-clave-propia');
+    const datos = new FormData(formulario);
+    datos.append('_method', 'PUT');
 
-    if (id !== '') {
-        datos.append('_method', 'PUT');
-    }
-
-    requestUsuarios(id === '' ? '/usuarios/roles' : `/usuarios/roles/${id}`, 'POST', datos)
-        .then(() => window.location.reload())
-        .catch(error => estadoRolUi.textContent = error.message);
+    requestUsuarios(formulario.dataset.url, 'POST', datos)
+        .then(payload => {
+            estado.textContent = payload.message || 'Contraseña actualizada.';
+            estado.className = 'mt-2 text-success';
+            formulario.reset();
+        })
+        .catch(error => {
+            estado.textContent = error.message;
+            estado.className = 'mt-2 text-danger';
+        });
 });
 
-document.querySelectorAll('[data-editar-rol]').forEach(boton => {
-    boton.addEventListener('click', () => {
-        document.getElementById('rol-id-ui').value = boton.dataset.editarRol;
-        document.getElementById('rol-nombre-ui').value = boton.dataset.nombre || '';
-        document.getElementById('rol-descripcion-ui').value = boton.dataset.descripcion || '';
-        document.getElementById('rol-activo-ui').value = boton.dataset.activo || '1';
-        estadoRolUi.textContent = '';
-        bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('panelRol')).show();
-    });
-});
-
-document.querySelectorAll('[data-desactivar-rol]').forEach(boton => {
-    boton.addEventListener('click', () => {
-        const reactivar = boton.dataset.activo === '0';
-        const datos = reactivar ? {
-            nombre: boton.closest('tr').children[0].textContent.trim(),
-            descripcion: boton.closest('tr').children[1].textContent.trim(),
-            activo: true,
-        } : null;
-        requestUsuarios(`/usuarios/roles/${boton.dataset.desactivarRol}`, reactivar ? 'PUT' : 'DELETE', datos)
-            .then(() => window.location.reload())
-            .catch(error => estadoRolUi.textContent = error.message);
-    });
-});
-
-rolPermisos.addEventListener('change', cargarPermisos);
-permisosInputs.forEach(input => {
-    input.addEventListener('change', () => {
-        const rolId = rolPermisos.value;
-        const permisoId = input.dataset.permisoId;
-        const url = input.checked
-            ? `/usuarios/roles/${rolId}/permisos/${permisoId}/activar`
-            : `/usuarios/roles/${rolId}/permisos/${permisoId}`;
-        const metodo = input.checked ? 'POST' : 'DELETE';
-
-        requestUsuarios(url, metodo)
-            .then(() => {
-                const lista = permisosPorRol[rolId] || [];
-
-                if (input.checked && !lista.includes(input.dataset.codigo)) {
-                    lista.push(input.dataset.codigo);
-                }
-
-                if (!input.checked) {
-                    permisosPorRol[rolId] = lista.filter(codigo => codigo !== input.dataset.codigo);
-                } else {
-                    permisosPorRol[rolId] = lista;
-                }
-            })
-            .catch(error => {
-                input.checked = !input.checked;
-                alert(error.message);
-            });
-    });
-});
-
-activarTabUsuarios(sessionStorage.getItem('sistema.usuarios.tab') || 'usuarios');
-cargarPermisos();
+limpiarUsuarioUi();
 </script>
 @endpush

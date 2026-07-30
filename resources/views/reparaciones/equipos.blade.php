@@ -3,6 +3,13 @@
 @section('titulo', 'Equipos')
 
 @section('contenido')
+@php
+    $sortPermitidos = ['id', 'marca', 'modelo', 'serie', 'contacto', 'actualizado'];
+    $sort = in_array((string) request()->query('sort', 'actualizado'), $sortPermitidos, true)
+        ? (string) request()->query('sort', 'actualizado')
+        : 'actualizado';
+    $direction = (string) request()->query('direction', 'desc') === 'asc' ? 'asc' : 'desc';
+@endphp
 <div class="compact-screen equipos-screen">
     <div class="module-header">
         <div>
@@ -23,13 +30,13 @@
 
     <form class="filter-strip erp-card" id="form-equipos">
         <label for="q-equipo">Buscar
-            <input id="q-equipo" type="search" autocomplete="off" placeholder="Marca, modelo, serie o contacto">
+            <input id="q-equipo" name="q" type="search" value="{{ request()->query('q', '') }}" data-orden-filtro autocomplete="off" placeholder="Marca, modelo, serie o contacto">
         </label>
         <label for="marca-equipo">Marca
-            <input id="marca-equipo" type="search" autocomplete="off">
+            <input id="marca-equipo" name="marca" type="search" value="{{ request()->query('marca', '') }}" data-orden-filtro autocomplete="off">
         </label>
         <label for="modelo-equipo">Modelo
-            <input id="modelo-equipo" type="search" autocomplete="off">
+            <input id="modelo-equipo" name="modelo" type="search" value="{{ request()->query('modelo', '') }}" data-orden-filtro autocomplete="off">
         </label>
         <button type="button" id="limpiar-equipos">Limpiar</button>
     </form>
@@ -38,11 +45,11 @@
         <table>
             <thead>
             <tr>
-                <th>ID</th>
-                <th>Marca</th>
-                <th>Modelo</th>
-                <th>Serie</th>
-                <th>Contacto</th>
+                <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
+                <x-tabla-encabezado-ordenable campo="marca" etiqueta="Marca" :sort="$sort" :direction="$direction" />
+                <x-tabla-encabezado-ordenable campo="modelo" etiqueta="Modelo" :sort="$sort" :direction="$direction" />
+                <x-tabla-encabezado-ordenable campo="serie" etiqueta="Serie" :sort="$sort" :direction="$direction" />
+                <x-tabla-encabezado-ordenable campo="contacto" etiqueta="Contacto" :sort="$sort" :direction="$direction" />
                 <th>Acciones</th>
             </tr>
             </thead>
@@ -117,7 +124,7 @@ function limpiarEquipoForm() {
 
 async function cargarEquipos() {
     const q = [campoEquipo.value.trim(), marcaEquipo.value.trim(), modeloEquipo.value.trim()].filter(Boolean).join(' ');
-    const respuesta = await fetch(`{{ url('/reparaciones/equipos') }}?q=${encodeURIComponent(q)}`);
+    const respuesta = await fetch(`{{ url('/reparaciones/equipos') }}?q=${encodeURIComponent(q)}&sort={{ $sort }}&direction={{ $direction }}`);
     const datos = await respuesta.json();
     renderizarEquipos(datos.data ?? datos);
 }

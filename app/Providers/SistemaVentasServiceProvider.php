@@ -9,11 +9,12 @@ use Ventas\Auth\Infrastructure\RegistroAuth;
 use Ventas\Backups\Infrastructure\RegistroBackups;
 use Ventas\Clientes\Infrastructure\RegistroClientes;
 use Ventas\Configuracion\Infrastructure\RegistroConfiguracion;
-use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
+use Ventas\Exportaciones\Infrastructure\RegistroExportaciones;
 use Ventas\ListasPrecios\Infrastructure\RegistroListasPrecios;
-use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
 use Ventas\Precios\Infrastructure\RegistroPrecios;
+use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
 use Ventas\Productos\Infrastructure\RegistroProductos;
 use Ventas\Stock\Infrastructure\RegistroStock;
 use Ventas\Usuarios\Infrastructure\RegistroUsuarios;
@@ -24,7 +25,7 @@ final class SistemaVentasServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Container::class, function (): Container {
-            $container = new Container();
+            $container = new Container;
 
             RegistroAuth::registrar($container);
             RegistroListasPrecios::registrar($container);
@@ -38,6 +39,7 @@ final class SistemaVentasServiceProvider extends ServiceProvider
             RegistroBackups::registrar($container);
             RegistroPresupuestos::registrar($container);
             RegistroCuentasCorrientes::registrar($container);
+            RegistroExportaciones::registrar($container);
 
             return $container;
         });

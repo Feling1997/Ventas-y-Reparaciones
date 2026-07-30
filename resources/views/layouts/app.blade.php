@@ -180,6 +180,32 @@
             color: rgba(255, 255, 255, .38);
         }
 
+        .tree-label {
+            align-items: center;
+            display: flex;
+            gap: .4rem;
+            min-width: 0;
+        }
+
+        .stock-alert-badge {
+            align-items: center;
+            background: #dc3545;
+            border-radius: 999px;
+            color: #fff;
+            display: inline-flex;
+            font-size: .68rem;
+            font-weight: 800;
+            justify-content: center;
+            margin-left: auto;
+            min-height: 19px;
+            min-width: 19px;
+            padding: 0 .35rem;
+        }
+
+        .stock-alert-badge[hidden] {
+            display: none;
+        }
+
         .tree-subgroup {
             color: rgba(255, 255, 255, .56);
             font-size: .7rem;
@@ -862,14 +888,12 @@
     $rbacDisponible = static function (array $usuarioActual): bool {
         $disponible = false;
 
-        if ($usuarioActual !== []) {
-            try {
-                $disponible = \Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel::query()->where('activo', true)->exists()
-                    && \Ventas\Core\Roles\Infrastructure\Models\RolModel::query()->where('activo', true)->exists()
-                    && \Ventas\Core\Permisos\Infrastructure\Models\PermisoModel::query()->where('activo', true)->exists();
-            } catch (\Throwable) {
-                $disponible = false;
-            }
+        try {
+            $disponible = \Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel::query()->where('activo', true)->exists()
+                && \Ventas\Core\Roles\Infrastructure\Models\RolModel::query()->where('activo', true)->exists()
+                && \Ventas\Core\Permisos\Infrastructure\Models\PermisoModel::query()->where('activo', true)->exists();
+        } catch (\Throwable) {
+            $disponible = false;
         }
 
         return $disponible;
@@ -934,8 +958,7 @@
             'actions' => [
                 ['label' => 'Ver stock', 'url' => url('/stock'), 'match' => 'stock*', 'real' => true, 'permiso' => 'stock.ver'],
                 ['label' => 'Nuevo stock', 'url' => url('/stock') . '#nuevo', 'match' => 'stock/nuevo*', 'real' => true, 'permiso' => 'stock.crear'],
-                ['label' => 'Movimientos', 'url' => url('/stock'), 'match' => 'stock/movimientos*', 'real' => true, 'permiso' => 'stock.movimientos'],
-                ['label' => 'Alertas', 'url' => url('/stock'), 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'stock.ver'],
+                ['label' => 'Alertas', 'url' => url('/stock') . '#alertas', 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'stock.ver'],
             ],
         ],
         [
@@ -944,7 +967,6 @@
             'icon' => 'bi-credit-card',
             'actions' => [
                 ['label' => 'Ver cuentas', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes*', 'real' => true, 'permiso' => 'cuentascorrientes.ver'],
-                ['label' => 'Registrar pago', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes/pago*', 'real' => true, 'permiso' => 'cuentascorrientes.pagos'],
             ],
         ],
         [
@@ -957,10 +979,11 @@
         ],
         [
             'id' => 'importar-exportar',
-            'label' => 'Importar / Exportar',
+            'label' => 'Exportaciones',
             'icon' => 'bi-arrow-left-right',
             'actions' => [
-                ['label' => 'Importar / Exportar', 'url' => url('/exportaciones'), 'match' => 'exportaciones*', 'real' => true, 'permiso' => 'productos.ver'],
+                ['label' => 'Centro de reportes', 'url' => url('/exportaciones'), 'match' => 'exportaciones*', 'real' => true, 'permiso' => 'exportaciones.ver'],
+                ['label' => 'Importaciones', 'url' => url('/exportaciones'), 'match' => 'importaciones*', 'real' => true, 'permiso' => 'importaciones.ver'],
             ],
         ],
         [
@@ -972,20 +995,20 @@
                     'label' => 'Negocio',
                     'actions' => [
                         ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'real' => true, 'permiso' => 'usuarios.ver'],
+                        ['label' => 'Datos del negocio', 'url' => url('/configuracion/ventas'), 'match' => 'configuracion/ventas*', 'real' => true, 'permiso' => 'configuracion.negocio'],
                     ],
                 ],
                 [
                     'label' => 'Ventas',
                     'actions' => [
-                        ['label' => 'Moneda principal', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.ver'],
-                        ['label' => 'Valor del dolar', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.ver'],
+                        ['label' => 'Moneda principal', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.monedas'],
+                        ['label' => 'Valor del dolar', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.monedas'],
                     ],
                 ],
                 [
                     'label' => 'Stock',
                     'actions' => [
-                        ['label' => 'Alertas de stock', 'url' => url('/stock'), 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'stock.ver'],
-                        ['label' => 'Movimientos', 'url' => url('/stock'), 'match' => 'stock/movimientos*', 'real' => true, 'permiso' => 'stock.movimientos'],
+                        ['label' => 'Alertas de stock', 'url' => url('/stock') . '#alertas', 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'configuracion.alertas'],
                     ],
                 ],
             ],
@@ -1011,7 +1034,7 @@
                 [
                     'label' => 'Negocio',
                     'actions' => [
-                        ['label' => 'Datos del negocio', 'url' => url('/reparaciones/configuracion'), 'match' => 'reparaciones/configuracion*', 'real' => true, 'permiso' => 'configuracion.ver'],
+                        ['label' => 'Datos del negocio', 'url' => url('/reparaciones/configuracion'), 'match' => 'reparaciones/configuracion*', 'real' => true, 'permiso' => 'reparaciones.configuracion'],
                     ],
                 ],
             ],
@@ -1064,7 +1087,28 @@
                     <div class="tree-section {{ $sectionActive ? 'tree-section-active tree-section-open' : '' }} {{ ($section['direct'] ?? false) ? 'tree-section-direct' : '' }}" data-tree-section="{{ $sectionId }}">
                         <button class="tree-toggle" type="button" aria-expanded="{{ $sectionActive ? 'true' : 'false' }}" title="{{ $section['label'] }}" data-tree-direct-url="{{ ($section['direct'] ?? false) ? ($sectionActions->first()['url'] ?? '') : '' }}">
                             <i class="bi {{ $section['icon'] }}"></i>
-                            <span class="tree-label sidebar-text">{{ $section['label'] }}</span>
+                            <span class="tree-label sidebar-text">
+                                {{ $section['label'] }}
+                                @if (($section['id'] ?? '') === 'stock')
+                                    <span
+                                        class="stock-alert-badge"
+                                        id="stock-alertas-badge"
+                                        data-alertas-url="{{ route('stock.alertas') }}"
+                                        data-alertas-evento="stock:alertas-actualizadas"
+                                        aria-label="Alertas de stock pendientes"
+                                        hidden
+                                    >0</span>
+                                @elseif (($section['id'] ?? '') === 'cuentas-corrientes')
+                                    <span
+                                        class="stock-alert-badge"
+                                        id="cuentas-vencidas-badge"
+                                        data-alertas-url="{{ route('cuentas-corrientes.vencidas') }}"
+                                        data-alertas-evento="cuentas-corrientes:vencidas-actualizadas"
+                                        aria-label="Cuentas vencidas pendientes"
+                                        hidden
+                                    >0</span>
+                                @endif
+                            </span>
                             <i class="bi bi-chevron-right tree-chevron"></i>
                         </button>
                         <div class="tree-actions">
@@ -1127,13 +1171,23 @@
                 </button>
                 <span class="navbar-brand mb-0 h1">@yield('titulo', $nombreSistema)</span>
                 <div class="module-switcher ms-auto btn-group btn-group-sm" role="group" aria-label="Selector de sistema">
+                    @if ($puedeVer('ventas.ver') || $puedeVer('ventas.crear'))
                     <a class="btn btn-outline-primary {{ $sistemaActivo === 'ventas' ? 'active' : '' }}" href="{{ url('/ventas/nueva') }}">
                         <i class="bi bi-shop me-1"></i>Ventas
                     </a>
+                    @endif
+                    @if ($puedeVer('reparaciones.ver'))
                     <a class="btn btn-outline-primary {{ $sistemaActivo === 'reparaciones' ? 'active' : '' }}" href="{{ url('/reparaciones') }}">
                         <i class="bi bi-tools me-1"></i>Reparaciones
                     </a>
+                    @endif
                 </div>
+                <form method="post" action="{{ route('logout') }}" class="ms-2">
+                    @csrf
+                    <button class="btn btn-outline-secondary btn-sm" type="submit">
+                        <i class="bi bi-box-arrow-right me-1"></i>Salir
+                    </button>
+                </form>
             </div>
         </nav>
         @include('components.alerta-global')
@@ -1152,8 +1206,44 @@
     const shell = document.querySelector('.app-shell');
     const toggle = document.getElementById('sidebarToggle');
     const stored = window.localStorage.getItem(key);
+    const badgesAlertas = Array.from(document.querySelectorAll('[data-alertas-url][data-alertas-evento]'));
     let treeStored = {};
+    const versionesBadgesAlertas = new WeakMap();
     const treeSections = document.querySelectorAll('[data-tree-section]');
+
+    const actualizarBadgeAlertas = (badge, cantidad) => {
+        const pendientes = Math.max(0, Number(cantidad || 0));
+        badge.textContent = String(pendientes);
+        badge.hidden = pendientes === 0;
+    };
+
+    const cargarBadgeAlertas = async (badge) => {
+        const versionActual = versionesBadgesAlertas.get(badge) || 0;
+
+        try {
+            const respuesta = await fetch(badge.dataset.alertasUrl, {
+                headers: { 'Accept': 'application/json' },
+            });
+            const payload = await respuesta.json();
+
+            if (respuesta.ok && versionActual === (versionesBadgesAlertas.get(badge) || 0)) {
+                actualizarBadgeAlertas(badge, payload.resumen?.pendientes || 0);
+            }
+        } catch (error) {
+            if (versionActual === (versionesBadgesAlertas.get(badge) || 0)) {
+                actualizarBadgeAlertas(badge, 0);
+            }
+        }
+    };
+
+    badgesAlertas.forEach((badge) => {
+        versionesBadgesAlertas.set(badge, 0);
+        window.addEventListener(badge.dataset.alertasEvento, (event) => {
+            versionesBadgesAlertas.set(badge, (versionesBadgesAlertas.get(badge) || 0) + 1);
+            actualizarBadgeAlertas(badge, event.detail?.pendientes || 0);
+        });
+        cargarBadgeAlertas(badge);
+    });
 
     try {
         treeStored = JSON.parse(window.localStorage.getItem(treeKey) || '{}');
@@ -1248,32 +1338,73 @@
         }
     });
 
-    const abrirNuevoDesdeHash = () => {
-        if (window.location.hash !== '#nuevo') {
-            return;
-        }
+    /*const abrirNuevoDesdeHash = () => {
+        const debeAbrirNuevo = window.location.hash === '#nuevo';
+        if (debeAbrirNuevo) {
+            const ruta = window.location.pathname;
+            const esClientes = ruta.endsWith('/clientes');
+            if (esClientes) {
+                const panelCliente = document.getElementById('panelCliente');
+                if (panelCliente !== null) {
+                    window.dispatchEvent(new CustomEvent('clientes:nuevo'));
+                    bootstrap.Modal.getOrCreateInstance(panelCliente).show();
+                }
+            } else {
+                const selectoresPorRuta = [
+                    { ruta: '/productos', selector: '[data-bs-target="#panelProducto"]' },
+                    { ruta: '/contactos', selector: '[data-bs-target="#panelContacto"]' },
+                    { ruta: '/stock', selector: '[data-bs-target="#panelStock"]' },
+                    { ruta: '/reparaciones', selector: '[data-bs-target="#panelNuevaReparacion"]' },
+                    { ruta: '/equipos', selector: '[data-bs-target="#panelEquipo"]' },
+                ];
+                const configuracion = selectoresPorRuta.find(
+                    (item) => ruta.endsWith(item.ruta)
+                );
+                if (configuracion !== undefined) {
+                    const botonNuevo = document.querySelector(
+                        configuracion.selector
+                    );
 
+                    if (botonNuevo !== null) {
+                        botonNuevo.click();
+                    }
+                }
+            }
+        }
+    };*/
+
+    window.addEventListener('DOMContentLoaded', () => {
         const ruta = window.location.pathname;
 
-        const selectoresPorRuta = [
-            { ruta: '/productos', selector: '[data-bs-target="#panelProducto"]' },
-            { ruta: '/clientes', selector: '[data-bs-target="#panelCliente"]' },
-            { ruta: '/contactos', selector: '[data-bs-target="#panelContacto"]' },
-            { ruta: '/stock', selector: '[data-bs-target="#panelStock"]' },
-            { ruta: '/reparaciones', selector: '[data-bs-target="#panelNuevaReparacion"]' },
-            { ruta: '/equipos', selector: '[data-bs-target="#panelEquipo"]' },
-        ];
+        if (window.location.hash === '#nuevo') {
 
-        const configuracion = selectoresPorRuta.find((item) => ruta.endsWith(item.ruta));
+            if (ruta.endsWith('/productos')) {
+                window.dispatchEvent(new CustomEvent('productos:nuevo'));
+            }
 
-        if (!configuracion) {
-            return;
+            if (ruta.endsWith('/stock')) {
+                window.dispatchEvent(new CustomEvent('stock:nuevo'));
+            }
+
+            if (ruta.endsWith('/clientes')) {
+                window.dispatchEvent(new CustomEvent('clientes:nuevo'));
+            }
         }
+    });
 
-        const botonNuevo = document.querySelector(configuracion.selector);
+    const abrirNuevoDesdeHash = () => {
+        const hash = window.location.hash;
+        const ruta = window.location.pathname;
 
-        if (botonNuevo) {
-            botonNuevo.click();
+        if (hash === '#nuevo') {
+
+            if (ruta.endsWith('/clientes')) {
+                window.dispatchEvent(new CustomEvent('clientes:nuevo'));
+            } else if (ruta.endsWith('/productos')) {
+                window.dispatchEvent(new CustomEvent('productos:nuevo'));
+            } else if (ruta.endsWith('/stock')) {
+                window.dispatchEvent(new CustomEvent('stock:nuevo'));
+            }
         }
     };
 

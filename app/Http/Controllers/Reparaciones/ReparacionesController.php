@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Contactos\Application\ActualizarContacto;
 use Ventas\Core\Contactos\Application\CrearContacto;
 use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
@@ -40,12 +41,21 @@ use Ventas\Reparaciones\Application\RegistrarAuditoriaReparacion;
 
 final class ReparacionesController extends Controller
 {
-    public function index(ObtenerConfiguracionReparaciones $obtenerConfiguracion): View
+    public function index(Request $request, ObtenerConfiguracionReparaciones $obtenerConfiguracion): View
     {
         $configuracion = $obtenerConfiguracion->ejecutar();
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'ingreso'),
+            (string) $request->query('direction', 'desc'),
+            ['cliente', 'equipo', 'estado', 'ingreso', 'precio'],
+            'ingreso',
+            'desc'
+        );
 
         return view('reparaciones.index', [
             'formatoTicket' => $configuracion['formato_impresion'] ?? '80',
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
         ]);
     }
 
@@ -60,6 +70,8 @@ final class ReparacionesController extends Controller
                 'fecha_desde',
                 'fecha_hasta',
                 'contacto_id',
+                'sort',
+                'direction',
             ]), max(1, (int) $request->query('page', 1)), 20);
 
             return response()->json($resultados);
@@ -160,7 +172,12 @@ final class ReparacionesController extends Controller
             $id = (int) $request->query('id', 0);
             $equipo = $id > 0 ? $buscarEquipo->ejecutar($id) : null;
             $limite = $request->boolean('todos') ? 0 : 20;
-            $equipos = $id > 0 ? [] : $listarEquipos->ejecutar($limite, trim((string) $request->query('q', '')));
+            $equipos = $id > 0 ? [] : $listarEquipos->ejecutar(
+                $limite,
+                trim((string) $request->query('q', '')),
+                (string) $request->query('sort', 'actualizado'),
+                (string) $request->query('direction', 'desc')
+            );
 
             return response()->json([
                 'equipo' => $equipo,

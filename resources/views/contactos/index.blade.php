@@ -26,16 +26,16 @@
 
         <section class="filter-strip erp-card">
             <label for="buscar-contacto">Buscar
-                <input id="buscar-contacto" type="search" autocomplete="off" placeholder="Nombre, telefono o documento">
+                <input id="buscar-contacto" name="q" type="search" value="{{ request()->query('q', '') }}" data-orden-filtro autocomplete="off" placeholder="Nombre, telefono o documento">
             </label>
             <label for="telefono-contacto">Telefono
-                <input id="telefono-contacto" type="search" autocomplete="off">
+                <input id="telefono-contacto" name="telefono" type="search" value="{{ request()->query('telefono', '') }}" data-orden-filtro autocomplete="off">
             </label>
             <label for="documento-contacto">Documento
-                <input id="documento-contacto" type="search" autocomplete="off">
+                <input id="documento-contacto" name="documento" type="search" value="{{ request()->query('documento', '') }}" data-orden-filtro autocomplete="off">
             </label>
             <label for="activo-contacto">Activo
-                <select id="activo-contacto">
+                <select id="activo-contacto" name="activo" data-orden-filtro>
                     <option value="">Todos</option>
                     <option value="1">Activos</option>
                 </select>
@@ -47,12 +47,12 @@
             <table>
                 <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Telefono</th>
-                    <th>Documento</th>
-                    <th>Correo</th>
-                    <th>Direccion</th>
+                    <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="nombre" etiqueta="Nombre" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="telefono" etiqueta="Telefono" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="documento" etiqueta="Documento" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="correo" etiqueta="Correo" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="direccion" etiqueta="Direccion" :sort="$sort" :direction="$direction" />
                     <th>Acciones</th>
                 </tr>
                 </thead>
@@ -161,7 +161,7 @@ const campo = document.getElementById('buscar-contacto');
                     return;
                 }
 
-                const respuesta = await fetch(`{{ url('/contactos/autocompletar') }}?q=${encodeURIComponent(q)}`);
+                const respuesta = await fetch(`{{ url('/contactos/autocompletar') }}?q=${encodeURIComponent(q)}&sort={{ $sort }}&direction={{ $direction }}`);
                 const datos = await respuesta.json();
                 renderizar(datos);
             }, 300);

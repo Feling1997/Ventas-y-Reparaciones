@@ -19,7 +19,12 @@ final class MySQLSaldoFavorClienteRepository implements SaldoFavorClienteReposit
 
         if ($idCliente > 0) {
             $statement = $this->pdo->prepare(
-                "SELECT COALESCE(SUM(CASE WHEN tipo = 'ANTICIPO' THEN monto WHEN tipo = 'APLICACION' THEN -monto ELSE 0 END), 0) AS saldo
+                "SELECT COALESCE(SUM(CASE
+                    WHEN tipo = 'ANTICIPO' THEN monto
+                    WHEN tipo = 'PAGO_CUENTA' THEN saldo_favor_generado
+                    WHEN tipo = 'APLICACION' THEN -monto
+                    ELSE 0
+                 END), 0) AS saldo
                  FROM cuentas_corrientes_recibos
                  WHERE id_cliente = ?"
             );
@@ -36,9 +41,14 @@ final class MySQLSaldoFavorClienteRepository implements SaldoFavorClienteReposit
         $saldos = [];
         $statement = $this->pdo->prepare(
             "SELECT id_cliente,
-                    COALESCE(SUM(CASE WHEN tipo = 'ANTICIPO' THEN monto WHEN tipo = 'APLICACION' THEN -monto ELSE 0 END), 0) AS saldo
+                    COALESCE(SUM(CASE
+                        WHEN tipo = 'ANTICIPO' THEN monto
+                        WHEN tipo = 'PAGO_CUENTA' THEN saldo_favor_generado
+                        WHEN tipo = 'APLICACION' THEN -monto
+                        ELSE 0
+                    END), 0) AS saldo
              FROM cuentas_corrientes_recibos
-             WHERE id_cliente IS NOT NULL AND tipo IN ('ANTICIPO', 'APLICACION')
+             WHERE id_cliente IS NOT NULL AND tipo IN ('ANTICIPO', 'PAGO_CUENTA', 'APLICACION')
              GROUP BY id_cliente
              HAVING saldo > 0.00001"
         );

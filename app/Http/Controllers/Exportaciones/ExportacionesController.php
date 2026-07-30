@@ -15,25 +15,98 @@ use App\Jobs\ImportarStockJob;
 use App\Support\Jobs\EstadoJobStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use InvalidArgumentException;
+use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
+use Ventas\Core\Application\OrdenamientoListado;
+use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
-use Ventas\ListasPrecios\Application\ListarListasPrecios;
-use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
+use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
+use Ventas\Exportaciones\Application\GenerarReporteExportacion;
+use Ventas\Exportaciones\Domain\Servicios\GeneradorArchivoExcel;
 
 final class ExportacionesController extends Controller
 {
-    public function __construct(private readonly EstadoJobStore $estadoJobStore)
-    {
-    }
+    public function __construct(private readonly EstadoJobStore $estadoJobStore) {}
 
-    public function index(Container $container): View
+    public function index(Request $request, Container $container): View
     {
         $this->prepararDirectorios();
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'fecha'),
+            (string) $request->query('direction', 'desc'),
+            ['fecha', 'usuario', 'tipo', 'formato', 'estado', 'archivo'],
+            'fecha',
+            'desc'
+        );
 
         return view('exportaciones.index', [
-            'listasPrecios' => $this->listasPrecios($container),
+            'catalogoReportes' => $this->catalogoReportes($container),
+            'jobsIniciales' => $this->estadoJobStore->listar($ordenamiento['sort'], $ordenamiento['direction']),
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
         ]);
+    }
+
+    public function reporte(Request $request, string $reporte, Container $container): View|Response
+    {
+        $respuesta = response('El reporte solicitado no existe.', 404);
+
+        try {
+            /** @var GenerarReporteExportacion $generarReporte */
+            $generarReporte = $container->get(GenerarReporteExportacion::class);
+            /** @var ConfiguracionRepository $configuracionRepository */
+            $configuracionRepository = $container->get(ConfiguracionRepository::class);
+            /** @var FormatoImpresionComprobante $formatoImpresion */
+            $formatoImpresion = $container->get(FormatoImpresionComprobante::class);
+            $datosReporte = $generarReporte->ejecutar($reporte, $request->query());
+            $configuracion = $configuracionRepository->obtenerFiscal();
+            $empresa = is_array($configuracion['empresa'] ?? null) ? $configuracion['empresa'] : [];
+            $orientacion = count($datosReporte['columnas']) > 6 ? 'landscape' : 'portrait';
+            $datosVista = [
+                'reporte' => $datosReporte,
+                'empresa' => $empresa,
+                'medidas' => $formatoImpresion->medidas('a4'),
+                'paraPdf' => false,
+                'orientacion' => $orientacion,
+                'anchoReporte' => $orientacion === 'landscape' ? '277mm' : '190mm',
+            ];
+
+            if ($request->query('salida') === 'excel') {
+                /** @var GeneradorArchivoExcel $generadorExcel */
+                $generadorExcel = $container->get(GeneradorArchivoExcel::class);
+                $archivo = $generadorExcel->generar($datosReporte, $empresa);
+                $respuesta = response($archivo['contenido'], 200, [
+                    'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'Content-Disposition' => 'attachment; filename="'.$archivo['nombre'].'"',
+                    'Content-Length' => (string) strlen($archivo['contenido']),
+                ]);
+            } else {
+                $respuesta = view('exportaciones.reporte', $datosVista);
+            }
+        } catch (InvalidArgumentException) {
+            $respuesta = response('El reporte solicitado no existe.', 404);
+        }
+
+        return $respuesta;
+    }
+
+    public function balanzaSystel(Container $container): Response
+    {
+        /** @var GenerarCsvBalanzaSystel $generarCsv */
+        $generarCsv = $container->get(GenerarCsvBalanzaSystel::class);
+        $archivo = $generarCsv->ejecutar();
+        $respuesta = response($archivo['contenido'], 200, [
+            'Content-Type' => 'text/csv; charset=Windows-1252',
+            'Content-Disposition' => 'attachment; filename="'.$archivo['nombre'].'"',
+            'Content-Length' => (string) strlen($archivo['contenido']),
+            'X-Productos-Exportados' => (string) $archivo['exportados'],
+            'X-Productos-Excluidos' => (string) $archivo['excluidos'],
+        ]);
+
+        return $respuesta;
     }
 
     public function exportarProductos(Request $request): JsonResponse
@@ -104,23 +177,14 @@ final class ExportacionesController extends Controller
     }
 
     /**
-     * @return array<int, array{id: int, nombre: string}>
+     * @return array<int, array<string, mixed>>
      */
-    private function listasPrecios(Container $container): array
+    private function catalogoReportes(Container $container): array
     {
-        /** @var ListarListasPrecios $listarListasPrecios */
-        $listarListasPrecios = $container->get(ListarListasPrecios::class);
-        $listas = [];
+        /** @var GenerarReporteExportacion $generarReporte */
+        $generarReporte = $container->get(GenerarReporteExportacion::class);
+        $catalogo = $generarReporte->catalogo();
 
-        foreach ($listarListasPrecios->ejecutar(true, 'nombre ASC') as $lista) {
-            if ($lista instanceof ListaPrecio) {
-                $listas[] = [
-                    'id' => (int) $lista->id(),
-                    'nombre' => $lista->nombre(),
-                ];
-            }
-        }
-
-        return $listas;
+        return $catalogo;
     }
 }

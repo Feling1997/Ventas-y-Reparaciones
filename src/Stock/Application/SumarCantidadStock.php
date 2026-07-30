@@ -12,8 +12,20 @@ final class SumarCantidadStock
     {
     }
 
-    public function ejecutar(int $id, float $cantidad): bool
+    public function ejecutar(
+        int $id,
+        float $cantidad,
+        int $idUsuario = 0,
+        string $motivo = ''
+    ): bool
     {
-        return $this->stockRepository->sumarCantidad($id, $cantidad);
+        $resultado = $this->stockRepository->sumarCantidad(
+            $id,
+            $cantidad,
+            $idUsuario,
+            $motivo
+        );
+
+        return $resultado;
     }
 }

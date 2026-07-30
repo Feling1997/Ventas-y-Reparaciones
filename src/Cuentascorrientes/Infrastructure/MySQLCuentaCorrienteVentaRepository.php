@@ -23,6 +23,11 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
         string $observaciones,
         string $tipoInteres,
         float $porcentajeInteres,
+        float $importeInteres,
+        string $modalidadVencimiento,
+        int $intervaloCantidad,
+        string $intervaloUnidad,
+        ?int $diaFijo,
         int $idUsuario
     ): void {
         if ($idVenta > 0 && $idCliente > 0 && $saldo > 0 && $cantidadCuotas > 0) {
@@ -35,14 +40,15 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
 
                 $statementCuenta = $this->pdo->prepare(
                     'INSERT INTO cuentas_corrientes
-                        (id_cliente, id_venta, concepto, importe_financiado, saldo_inicial, total, saldo, fecha_inicio, observaciones, tipo_interes, porcentaje_interes, id_usuario)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                        (id_cliente, id_venta, concepto, importe_financiado, importe_interes, saldo_inicial, total, saldo, fecha_inicio, observaciones, tipo_interes, porcentaje_interes, modalidad_vencimiento, intervalo_cantidad, intervalo_unidad, dia_fijo, id_usuario)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
                 $statementCuenta->execute([
                     $idCliente,
                     $idVenta,
                     $concepto,
                     $importeFinanciado,
+                    $importeInteres,
                     $saldo,
                     $saldo,
                     $saldo,
@@ -50,6 +56,10 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
                     $observaciones,
                     $tipoInteres,
                     $porcentajeInteres,
+                    $modalidadVencimiento,
+                    $intervaloCantidad,
+                    $intervaloUnidad,
+                    $diaFijo,
                     $idUsuario,
                 ]);
                 $idCuenta = (int) $this->pdo->lastInsertId();

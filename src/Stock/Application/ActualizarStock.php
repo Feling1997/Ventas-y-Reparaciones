@@ -23,7 +23,8 @@ final class ActualizarStock
         float $stockMaximo = 0,
         string $tipoStock = '',
         string $monedaCosto = '',
-        float $costoOrigen = 0
+        float $costoOrigen = 0,
+        bool $activarProductosAsociados = false
     ): bool {
         return $this->stockRepository->actualizar(
             $id,
@@ -36,7 +37,8 @@ final class ActualizarStock
             $stockMaximo,
             $tipoStock,
             $monedaCosto,
-            $costoOrigen
+            $costoOrigen,
+            $activarProductosAsociados
         );
     }
 }

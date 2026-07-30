@@ -22,15 +22,15 @@ interface ContactoRepository
     /**
      * @return array<int, Contacto>
      */
-    public function autocompletar(string $texto): array;
+    public function autocompletar(string $texto, string $sort = 'nombre', string $direction = 'asc'): array;
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      */
     public function crear(array $datos): Contacto;
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      */
     public function actualizar(int $id, array $datos): ?Contacto;
 

@@ -52,16 +52,14 @@ final class VerificarPermisoSistema
 
     private function modoLibre(?array $usuario): bool
     {
-        $libre = $usuario === null;
+        $libre = false;
 
-        if (!$libre) {
-            try {
-                $libre = !UsuarioCoreModel::query()->where('activo', true)->exists()
-                    || !RolModel::query()->where('activo', true)->exists()
-                    || !PermisoModel::query()->where('activo', true)->exists();
-            } catch (\Throwable) {
-                $libre = true;
-            }
+        try {
+            $libre = !UsuarioCoreModel::query()->where('activo', true)->exists()
+                || !RolModel::query()->where('activo', true)->exists()
+                || !PermisoModel::query()->where('activo', true)->exists();
+        } catch (\Throwable) {
+            $libre = true;
         }
 
         return $libre;

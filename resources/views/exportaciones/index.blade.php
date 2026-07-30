@@ -1,338 +1,288 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
-@section('titulo', 'Exportaciones e Importaciones')
+@section('titulo', 'Exportaciones')
 
 @section('contenido')
 <style>
-    .io-grid {
+    .reportes-screen {
         display: grid;
-        gap: .5rem;
-        grid-template-columns: minmax(0, 1fr);
+        gap: .7rem;
     }
-    .io-card-title {
-        align-items: center;
+
+    .reportes-filtros {
+        align-items: end;
+        display: grid;
+        gap: .55rem;
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        margin: 0;
+    }
+
+    .reportes-filtros label {
+        margin: 0;
+        min-width: 0;
+    }
+
+    .reportes-filtros input,
+    .reportes-filtros select {
+        width: 100%;
+    }
+
+    .reportes-filtros-acciones {
+        flex: 0 0 auto;
+        justify-self: end;
+        white-space: nowrap;
+    }
+
+    .reportes-grid {
+        display: grid;
+        gap: .65rem;
+        grid-template-columns: repeat(auto-fit, minmax(285px, 1fr));
+    }
+
+    .reportes-categoria {
         display: flex;
-        gap: .45rem;
-        margin: 0 0 .45rem;
-        font-size: .92rem;
-        font-weight: 700;
+        flex-direction: column;
+        min-height: 100%;
+        padding: .75rem;
     }
-    .io-section-grid {
-        display: grid;
-        gap: .5rem;
-        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    }
-    .io-group {
-        border: 1px solid var(--erp-border);
-        border-radius: var(--erp-radius);
-        padding: .55rem;
-    }
-    .io-group-title {
+
+    .reportes-categoria h2 {
         align-items: center;
-        color: #111827;
+        border-bottom: 1px solid var(--erp-border);
         display: flex;
+        font-size: .94rem;
         gap: .45rem;
-        font-size: .83rem;
-        font-weight: 700;
-        margin: 0 0 .6rem;
-        text-transform: uppercase;
+        margin: 0 0 .4rem;
+        padding: 0 0 .55rem;
     }
-    .io-action-list {
+
+    .reportes-lista {
         display: grid;
-        gap: .45rem;
+        gap: .25rem;
     }
-    .io-action {
+
+    .reporte-item {
         align-items: center;
+        border-bottom: 1px solid #eef1f5;
         display: flex;
         gap: .5rem;
         justify-content: space-between;
-        text-align: left;
-        width: 100%;
+        min-height: 42px;
+        padding: .35rem 0;
     }
-    .io-action:disabled {
-        color: #9ca3af;
-        cursor: not-allowed;
+
+    .reporte-item:last-child {
+        border-bottom: 0;
     }
-    .io-action-text {
+
+    .reporte-nombre {
         align-items: center;
+        color: #334155;
         display: flex;
+        font-size: .82rem;
+        font-weight: 650;
         gap: .45rem;
+        min-width: 0;
     }
-    .io-chip {
-        background: #f3f4f6;
-        border-radius: 999px;
-        color: #6b7280;
-        font-size: .68rem;
-        padding: .12rem .45rem;
+
+    .reporte-acciones {
+        display: inline-flex;
+        flex: 0 0 auto;
+        gap: .3rem;
         white-space: nowrap;
     }
-    .io-options {
-        display: flex;
-        flex-wrap: wrap;
-        gap: .45rem;
-        margin-bottom: .75rem;
+
+    .reporte-acciones .btn {
+        min-width: 0;
+        padding-left: .55rem;
+        padding-right: .55rem;
+        width: auto;
     }
-    .io-option {
-        align-items: center;
-        border: 1px solid #d1d5db;
-        border-radius: 999px;
-        display: inline-flex;
-        gap: .35rem;
-        padding: .28rem .58rem;
-        font-size: .8rem;
-    }
-    @media (min-width: 1200px) {
-        .io-grid {
-            grid-template-columns: minmax(0, 1.45fr) minmax(340px, .7fr);
+
+    @media (max-width: 575.98px) {
+        .reportes-filtros {
+            grid-template-columns: 1fr;
         }
-        .io-history-card {
-            grid-column: 1 / -1;
+
+        .reportes-filtros-acciones {
+            justify-self: stretch;
+        }
+
+        .reportes-filtros-acciones .btn {
+            width: 100%;
+        }
+
+        .reporte-item {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .reporte-acciones {
+            justify-content: flex-end;
+            width: 100%;
         }
     }
 </style>
 
-@php
-    $listasExportacion = $listasPrecios ?? [];
-@endphp
-
-<div class="compact-screen io-screen">
-    <div class="module-header">
-        <div>
-            <h1>Importación y Exportación</h1>
-            <p class="text-muted mb-0">Centro único para mover información del ERP sin duplicar procesos por módulo.</p>
+<div class="compact-screen reportes-screen">
+    <form class="erp-card reportes-filtros" id="filtros-reportes">
+        <label for="reporte-desde">Fecha desde
+            <input id="reporte-desde" name="desde" type="date" value="{{ date('Y-m-01') }}">
+        </label>
+        <label for="reporte-hasta">Fecha hasta
+            <input id="reporte-hasta" name="hasta" type="date" value="{{ date('Y-m-d') }}">
+        </label>
+        <label for="reporte-cliente">Cliente
+            <input id="reporte-cliente" name="cliente" type="search" placeholder="Todos los clientes" autocomplete="off">
+        </label>
+        <label for="reporte-producto">Producto
+            <input id="reporte-producto" name="producto" type="search" placeholder="Todos los productos" autocomplete="off">
+        </label>
+        <label for="reporte-lista-precio">Lista de precios
+            <select id="reporte-lista-precio" name="tipo_lista_precio">
+                <option value="todas">Todas</option>
+                <option value="publica">Pública</option>
+                <option value="mayorista">Mayorista</option>
+            </select>
+        </label>
+        <div class="reportes-filtros-acciones">
+            <button class="btn btn-light-action btn-sm" id="limpiar-filtros-reportes" type="button">Limpiar</button>
         </div>
-    </div>
+    </form>
 
-    <div class="io-grid">
-        <section class="erp-card io-card">
-            <h2 class="io-card-title"><i class="bi bi-box-arrow-up-right"></i> Exportar información</h2>
-
-            <div class="io-group mb-3">
-                <h3 class="io-group-title"><i class="bi bi-tags"></i> Lista de precios</h3>
-                <div class="io-options">
-                    @foreach ($listasExportacion as $listaPrecio)
-                        <label class="io-option">
-                            <input type="radio" name="id_lista_precio_exportacion" value="{{ $listaPrecio['id'] }}" {{ $loop->first ? 'checked' : '' }}>
-                            {{ $listaPrecio['nombre'] }}
-                        </label>
+    <div class="reportes-grid">
+        @foreach ($catalogoReportes as $categoria)
+            <section class="erp-card reportes-categoria">
+                <h2><i class="bi {{ $categoria['icono'] }}"></i> {{ $categoria['titulo'] }}</h2>
+                <div class="reportes-lista">
+                    @foreach ($categoria['reportes'] as $reporte)
+                        <div class="reporte-item">
+                            <span class="reporte-nombre">
+                                <i class="bi {{ $reporte['icono'] }}"></i>
+                                {{ $reporte['titulo'] }}
+                            </span>
+                            <span class="reporte-acciones">
+                                @if (($reporte['salida'] ?? '') === 'systel')
+                                    <button
+                                        class="btn btn-light-action btn-sm"
+                                        type="button"
+                                        data-reporte="{{ $reporte['id'] }}"
+                                        data-salida="systel"
+                                    >Exportar CSV</button>
+                                @else
+                                    <button
+                                        class="btn btn-light-action btn-sm"
+                                        type="button"
+                                        data-reporte="{{ $reporte['id'] }}"
+                                        data-salida="imprimir"
+                                    >Imprimir</button>
+                                    <button
+                                        class="btn btn-light-action btn-sm"
+                                        type="button"
+                                        data-reporte="{{ $reporte['id'] }}"
+                                        data-salida="excel"
+                                    >Excel</button>
+                                @endif
+                            </span>
+                        </div>
                     @endforeach
-                    <label class="io-option">
-                        <input type="radio" name="id_lista_precio_exportacion" value="0" {{ count($listasExportacion) === 0 ? 'checked' : '' }}>
-                        Todas
-                    </label>
                 </div>
-            </div>
-
-            <div class="io-section-grid">
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-box-seam"></i> Productos</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-filetype-pdf"></i> Catálogo comercial PDF</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-filetype-pdf"></i> Lista de precios PDF</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-file-earmark-spreadsheet"></i> Lista de precios Excel</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-filetype-csv"></i> Lista de precios CSV</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-upc-scan"></i> Lista para balanza</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-list-check"></i> Productos completos</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-dash-circle"></i> Productos sin stock</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-check-circle"></i> Productos con stock</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-eye-slash"></i> Productos inactivos</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-currency-dollar"></i> Productos sin precio</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-boxes"></i> Stock</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-archive"></i> Stock completo</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-cash-stack"></i> Stock valorizado</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-clipboard-check"></i> Inventario</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-exclamation-triangle"></i> Productos faltantes</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-arrow-down-circle"></i> Stock mínimo</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/stock') }}"><span class="io-action-text"><i class="bi bi-arrow-left-right"></i> Movimientos de stock</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-people"></i> Clientes</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-person-lines-fill"></i> Clientes</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-wallet2"></i> Clientes con deuda</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-bag-x"></i> Clientes sin compras</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-people-fill"></i> Todos los clientes</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-cart-check"></i> Ventas</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/ventas') }}"><span class="io-action-text"><i class="bi bi-calendar-range"></i> Ventas por período</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/ventas') }}"><span class="io-action-text"><i class="bi bi-person-badge"></i> Ventas por vendedor</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/ventas') }}"><span class="io-action-text"><i class="bi bi-graph-up-arrow"></i> Productos más vendidos</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/ventas') }}"><span class="io-action-text"><i class="bi bi-graph-down-arrow"></i> Productos menos vendidos</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-bar-chart"></i> Reportes</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-speedometer2"></i> Estado general</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-calendar-month"></i> Resumen mensual</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-calendar3"></i> Resumen anual</span><span class="io-chip">Preparado</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-plug"></i> Integraciones</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-upc"></i> Exportar para balanza</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/exportaciones/productos') }}"><span class="io-action-text"><i class="bi bi-filetype-csv"></i> Exportación CSV genérica</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-upc-scan"></i> Balanza Kretz</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-upc-scan"></i> Balanza Systel</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-upc-scan"></i> Balanza Toledo</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-shop"></i> Mercado Libre</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-cloud"></i> Tienda Nube</span><span class="io-chip">Preparado</span></button>
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-wordpress"></i> WooCommerce</span><span class="io-chip">Preparado</span></button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="erp-card io-card">
-            <h2 class="io-card-title"><i class="bi bi-box-arrow-in-down"></i> Importar información</h2>
-            <div class="io-section-grid">
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-box-seam"></i> Productos</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/productos') }}"><span class="io-action-text"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/productos') }}"><span class="io-action-text"><i class="bi bi-filetype-csv"></i> CSV</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-tags"></i> Listas de precios</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/productos') }}"><span class="io-action-text"><i class="bi bi-arrow-repeat"></i> Actualizar lista existente</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/productos') }}"><span class="io-action-text"><i class="bi bi-plus-circle"></i> Crear nueva lista</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-boxes"></i> Stock</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/stock') }}"><span class="io-action-text"><i class="bi bi-clipboard-data"></i> Inventario</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/stock') }}"><span class="io-action-text"><i class="bi bi-sliders"></i> Ajustes masivos</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-people"></i> Clientes</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</span></button>
-                        <button type="button" class="io-action" data-job="{{ url('/importaciones/clientes') }}"><span class="io-action-text"><i class="bi bi-filetype-csv"></i> CSV</span></button>
-                    </div>
-                </div>
-
-                <div class="io-group">
-                    <h3 class="io-group-title"><i class="bi bi-truck"></i> Compras</h3>
-                    <div class="io-action-list">
-                        <button type="button" class="io-action" disabled><span class="io-action-text"><i class="bi bi-building"></i> Importación desde proveedores</span><span class="io-chip">Preparado</span></button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="erp-card io-card io-history-card">
-            <h2 class="io-card-title"><i class="bi bi-clock-history"></i> Historial</h2>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle io-history">
-                    <thead>
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Usuario</th>
-                        <th>Tipo</th>
-                        <th>Formato</th>
-                        <th>Estado</th>
-                        <th>Archivo generado</th>
-                    </tr>
-                    </thead>
-                    <tbody id="jobs">
-                    <tr class="text-muted">
-                        <td colspan="6">Sin operaciones recientes.</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+            </section>
+        @endforeach
     </div>
 </div>
+
+<x-impresion-directa />
 @endsection
 
 @push('scripts')
 <script>
-const token = document.querySelector('meta[name="csrf-token"]').content;
-const cuerpo = document.getElementById('jobs');
-const timers = new Map();
+(() => {
+    'use strict';
 
-function renderJob(job) {
-    let row = document.getElementById(`job-${job.id}`);
-    if (!row) {
-        const vacio = cuerpo.querySelector('tr.text-muted');
-        if (vacio) {
-            vacio.remove();
+    const formulario = document.getElementById('filtros-reportes');
+    const limpiar = document.getElementById('limpiar-filtros-reportes');
+    const botones = document.querySelectorAll('[data-reporte][data-salida]');
+    const baseReportes = @json(url('/exportaciones/reportes'));
+    const urlBalanzaSystel = @json(route('exportaciones.balanza-systel'));
+    let impresionEnCurso = false;
+
+    const construirUrl = (reporte, salida) => {
+        const parametros = new URLSearchParams(new FormData(formulario));
+
+        if (salida === 'excel') {
+            parametros.set('salida', 'excel');
         }
 
-        row = document.createElement('tr');
-        row.id = `job-${job.id}`;
-        cuerpo.prepend(row);
-    }
+        return `${baseReportes}/${encodeURIComponent(reporte)}?${parametros.toString()}`;
+    };
 
-    row.innerHTML = `
-        <td>${new Date().toLocaleString('es-AR')}</td>
-        <td>Actual</td>
-        <td>${job.id}</td>
-        <td>Job</td>
-        <td class="estado">${job.estado} · ${job.porcentaje}% · ${job.mensaje}</td>
-        <td>${job.archivo ?? ''}</td>
-    `;
-}
+    const descargarBalanzaSystel = async (boton) => {
+        boton.disabled = true;
 
-function consultarJob(id) {
-    fetch(`{{ url('/jobs') }}/${id}`)
-        .then(response => response.json())
-        .then(job => {
-            renderJob(job);
+        try {
+            const respuesta = await fetch(urlBalanzaSystel, {
+                headers: { Accept: 'text/csv' },
+                credentials: 'same-origin',
+            });
 
-            if (job.estado === 'completado' || job.estado === 'error') {
-                clearInterval(timers.get(id));
-                timers.delete(id);
+            if (! respuesta.ok) {
+                throw new Error('No fue posible generar el archivo para la balanza.');
+            }
+
+            const archivo = await respuesta.blob();
+            const disposicion = respuesta.headers.get('Content-Disposition') || '';
+            const coincidencia = disposicion.match(/filename="?([^"]+)"?/i);
+            const nombre = coincidencia?.[1] || 'balanza_systel.csv';
+            const urlArchivo = URL.createObjectURL(archivo);
+            const enlace = document.createElement('a');
+            enlace.href = urlArchivo;
+            enlace.download = nombre;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            URL.revokeObjectURL(urlArchivo);
+
+            const exportados = respuesta.headers.get('X-Productos-Exportados') || '0';
+            const excluidos = respuesta.headers.get('X-Productos-Excluidos') || '0';
+            window.mostrarAlertaGlobal(
+                `Exportados: ${exportados}. Excluidos: ${excluidos} por PLU o precio no compatible.`,
+                'informacion'
+            );
+        } catch (error) {
+            window.mostrarAlertaGlobal(
+                error instanceof Error ? error.message : 'No fue posible generar el archivo para la balanza.',
+                'error'
+            );
+        } finally {
+            boton.disabled = false;
+        }
+    };
+
+    botones.forEach((boton) => {
+        boton.addEventListener('click', async () => {
+            const salida = boton.dataset.salida || 'imprimir';
+            const url = construirUrl(boton.dataset.reporte || '', salida);
+
+            if (salida === 'excel') {
+                window.location.assign(url);
+            } else if (salida === 'systel') {
+                await descargarBalanzaSystel(boton);
+            } else if (! impresionEnCurso) {
+                impresionEnCurso = true;
+                boton.disabled = true;
+                await window.imprimirComprobanteDirecto(url);
+                boton.disabled = false;
+                impresionEnCurso = false;
             }
         });
-}
+    });
 
-function iniciarJob(url) {
-    const listaSeleccionada = document.querySelector('input[name="id_lista_precio_exportacion"]:checked');
-    const body = new FormData();
-    body.append('id_lista_precio', listaSeleccionada ? listaSeleccionada.value : '0');
-
-    fetch(url, {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': token,
-            'Accept': 'application/json',
-        },
-        body,
-    })
-        .then(response => response.json())
-        .then(job => {
-            renderJob(job);
-            consultarJob(job.id);
-            timers.set(job.id, setInterval(() => consultarJob(job.id), 1000));
-        });
-}
-
-document.querySelectorAll('[data-job]').forEach(button => {
-    button.addEventListener('click', () => iniciarJob(button.dataset.job));
-});
+    limpiar.addEventListener('click', () => {
+        formulario.reset();
+        document.getElementById('reporte-desde').value = @json(date('Y-m-01'));
+        document.getElementById('reporte-hasta').value = @json(date('Y-m-d'));
+    });
+})();
 </script>
 @endpush
-

@@ -311,23 +311,23 @@
 
     <section class="filter-strip">
         <label>Buscar
-            <input id="q" type="search" placeholder="Codigo, cliente, telefono o problema">
+            <input id="q" name="q" type="search" value="{{ request()->query('q', '') }}" data-orden-filtro placeholder="Codigo, cliente, telefono o problema">
         </label>
         <label>Estado
-            <select id="estado"><option value="">Todos</option></select>
+            <select id="estado" name="estado" data-orden-filtro><option value="">Todos</option></select>
         </label>
         <label>Activo
-            <select id="activo">
-                <option value="1" selected>Activos</option>
-                <option value="">Todos</option>
-                <option value="0">Inactivos</option>
+            <select id="activo" name="activo" data-orden-filtro>
+                <option value="1" @selected((string) request()->query('activo', '1') === '1')>Activos</option>
+                <option value="" @selected((string) request()->query('activo', '1') === '')>Todos</option>
+                <option value="0" @selected((string) request()->query('activo', '1') === '0')>Inactivos</option>
             </select>
         </label>
         <label>Desde
-            <input id="fecha_desde" type="date">
+            <input id="fecha_desde" name="fecha_desde" type="date" value="{{ request()->query('fecha_desde', '') }}" data-orden-filtro>
         </label>
         <label>Hasta
-            <input id="fecha_hasta" type="date">
+            <input id="fecha_hasta" name="fecha_hasta" type="date" value="{{ request()->query('fecha_hasta', '') }}" data-orden-filtro>
         </label>
         <button type="button" id="limpiar">Limpiar</button>
     </section>
@@ -337,11 +337,11 @@
     <table>
         <thead>
         <tr>
-            <th>Cliente</th>
-            <th>Equipo</th>
-            <th>Estado</th>
-            <th>Ingreso</th>
-            <th>Precio</th>
+            <x-tabla-encabezado-ordenable campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
+            <x-tabla-encabezado-ordenable campo="equipo" etiqueta="Equipo" :sort="$sort" :direction="$direction" />
+            <x-tabla-encabezado-ordenable campo="estado" etiqueta="Estado" :sort="$sort" :direction="$direction" />
+            <x-tabla-encabezado-ordenable campo="ingreso" etiqueta="Ingreso" :sort="$sort" :direction="$direction" />
+            <x-tabla-encabezado-ordenable campo="precio" etiqueta="Precio" :sort="$sort" :direction="$direction" />
             <th>Acciones</th>
         </tr>
         </thead>
@@ -601,6 +601,8 @@ function debounce() {
 function parametros() {
     const params = new URLSearchParams();
     params.set('page', String(pagina));
+    params.set('sort', @json($sort));
+    params.set('direction', @json($direction));
     filtros.forEach(id => {
         const valor = document.getElementById(id).value.trim();
         if (valor !== '') {

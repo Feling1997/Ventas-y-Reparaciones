@@ -12,6 +12,7 @@ use Ventas\Clientes\Application\CrearCliente;
 use Ventas\Clientes\Application\EliminarCliente;
 use Ventas\Clientes\Application\InicializarEsquemaClientesFiscales;
 use Ventas\Clientes\Application\ListarClientes;
+use Ventas\Clientes\Application\PuedeEliminarCliente;
 use Ventas\Clientes\Application\ValidarClienteFacturaA;
 use Ventas\Clientes\Domain\Repositorios\ClienteRepository;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
@@ -47,6 +48,8 @@ final class RegistroClientes
         $container->bind(ActualizarCliente::class, fn (Container $container): ActualizarCliente => new ActualizarCliente($container->get(ClienteRepository::class)));
 
         $container->bind(EliminarCliente::class, fn (Container $container): EliminarCliente => new EliminarCliente($container->get(ClienteRepository::class)));
+
+        $container->bind(PuedeEliminarCliente::class, fn (Container $container): PuedeEliminarCliente => new PuedeEliminarCliente($container->get(ClienteRepository::class)));
 
         $container->bind(ValidarClienteFacturaA::class, fn (): ValidarClienteFacturaA => new ValidarClienteFacturaA);
 

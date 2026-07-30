@@ -51,6 +51,7 @@ final class EloquentPermisoRepository implements PermisoRepository
         }
 
         $this->asignarPermisosAdministrador();
+        $this->asignarPermisosBiblioteca();
     }
 
     public function permisosDeRol(int $rolId): array
@@ -86,10 +87,13 @@ final class EloquentPermisoRepository implements PermisoRepository
 
         if ($rol instanceof RolModel) {
             $permiso = PermisoModel::query()->where('id', $permisoId)->first();
-            $esRolCritico = in_array((string) $rol->nombre, ['Dueno', 'Administrador'], true);
+            $esRolCritico = in_array((string) $rol->nombre, ['Dueno', 'Administrador', 'Tecnico del sistema'], true);
             $esPermisoCritico = $permiso instanceof PermisoModel && in_array((string) $permiso->codigo, ['usuarios.ver', 'usuarios.editar'], true);
 
-            if (!$esRolCritico || !$esPermisoCritico || $this->hayOtroRolAdministradorConPermiso((int) $rol->id, (string) $permiso->codigo)) {
+            if (
+                (string) $rol->nombre !== 'Tecnico del sistema'
+                && (!$esRolCritico || !$esPermisoCritico || $this->hayOtroRolAdministradorConPermiso((int) $rol->id, (string) $permiso->codigo))
+            ) {
                 $rol->permisos()->detach($permisoId);
                 $quitado = true;
             }
@@ -110,16 +114,26 @@ final class EloquentPermisoRepository implements PermisoRepository
             ->first();
 
         if ($usuario instanceof UsuarioCoreModel) {
+            $permisosIndividuales = $usuario->getRawOriginal('permisos') !== null
+                ? array_values(array_filter(array_map('strval', $usuario->permisos ?? [])))
+                : null;
+
             foreach ($usuario->roles as $rol) {
-                if ((bool) $rol->activo && in_array($rol->nombre, ['Dueno', 'Administrador'], true)) {
+                if ((bool) $rol->activo && in_array($rol->nombre, ['Dueno', 'Administrador', 'Tecnico del sistema'], true)) {
                     $tiene = true;
                 }
 
-                foreach ($rol->permisos as $permiso) {
-                    if ((bool) $permiso->activo && $permiso->codigo === $codigo) {
-                        $tiene = true;
+                if ($permisosIndividuales === null) {
+                    foreach ($rol->permisos as $permiso) {
+                        if ((bool) $permiso->activo && $permiso->codigo === $codigo) {
+                            $tiene = true;
+                        }
                     }
                 }
+            }
+
+            if ($permisosIndividuales !== null && in_array($codigo, $permisosIndividuales, true)) {
+                $tiene = true;
             }
         }
 
@@ -137,6 +151,7 @@ final class EloquentPermisoRepository implements PermisoRepository
             'ventas.editar' => ['modulo' => 'ventas', 'accion' => 'editar', 'descripcion' => 'Editar ventas'],
             'ventas.eliminar' => ['modulo' => 'ventas', 'accion' => 'eliminar', 'descripcion' => 'Eliminar ventas'],
             'ventas.anular' => ['modulo' => 'ventas', 'accion' => 'anular', 'descripcion' => 'Anular ventas'],
+            'ventas.imprimir' => ['modulo' => 'ventas', 'accion' => 'imprimir', 'descripcion' => 'Imprimir comprobantes de ventas'],
             'ventas.historial' => ['modulo' => 'ventas', 'accion' => 'historial', 'descripcion' => 'Ver historial de ventas'],
             'clientes.ver' => ['modulo' => 'clientes', 'accion' => 'ver', 'descripcion' => 'Ver clientes'],
             'clientes.crear' => ['modulo' => 'clientes', 'accion' => 'crear', 'descripcion' => 'Crear clientes'],
@@ -157,13 +172,27 @@ final class EloquentPermisoRepository implements PermisoRepository
             'reparaciones.eliminar' => ['modulo' => 'reparaciones', 'accion' => 'eliminar', 'descripcion' => 'Eliminar reparaciones'],
             'reparaciones.equipos' => ['modulo' => 'reparaciones', 'accion' => 'equipos', 'descripcion' => 'Gestionar equipos'],
             'reparaciones.contactos' => ['modulo' => 'reparaciones', 'accion' => 'contactos', 'descripcion' => 'Gestionar contactos de reparaciones'],
+            'reparaciones.cobrar' => ['modulo' => 'reparaciones', 'accion' => 'cobrar', 'descripcion' => 'Cobrar reparaciones'],
+            'reparaciones.configuracion' => ['modulo' => 'reparaciones', 'accion' => 'configuracion', 'descripcion' => 'Configurar reparaciones'],
             'presupuestos.ver' => ['modulo' => 'presupuestos', 'accion' => 'ver', 'descripcion' => 'Ver presupuestos'],
             'presupuestos.crear' => ['modulo' => 'presupuestos', 'accion' => 'crear', 'descripcion' => 'Crear presupuestos'],
             'presupuestos.editar' => ['modulo' => 'presupuestos', 'accion' => 'editar', 'descripcion' => 'Editar presupuestos'],
+            'presupuestos.eliminar' => ['modulo' => 'presupuestos', 'accion' => 'eliminar', 'descripcion' => 'Eliminar presupuestos'],
+            'presupuestos.imprimir' => ['modulo' => 'presupuestos', 'accion' => 'imprimir', 'descripcion' => 'Imprimir presupuestos'],
             'cuentascorrientes.ver' => ['modulo' => 'cuentascorrientes', 'accion' => 'ver', 'descripcion' => 'Ver cuentas corrientes'],
             'cuentascorrientes.pagos' => ['modulo' => 'cuentascorrientes', 'accion' => 'pagos', 'descripcion' => 'Registrar pagos'],
+            'cuentascorrientes.historial' => ['modulo' => 'cuentascorrientes', 'accion' => 'historial', 'descripcion' => 'Ver historial de pagos'],
+            'exportaciones.ver' => ['modulo' => 'exportaciones', 'accion' => 'ver', 'descripcion' => 'Ver exportaciones'],
+            'exportaciones.imprimir' => ['modulo' => 'exportaciones', 'accion' => 'imprimir', 'descripcion' => 'Imprimir reportes'],
+            'exportaciones.excel' => ['modulo' => 'exportaciones', 'accion' => 'excel', 'descripcion' => 'Exportar a Excel'],
+            'exportaciones.csv' => ['modulo' => 'exportaciones', 'accion' => 'csv', 'descripcion' => 'Exportar a CSV'],
+            'importaciones.ver' => ['modulo' => 'importaciones', 'accion' => 'ver', 'descripcion' => 'Ver importaciones'],
+            'importaciones.ejecutar' => ['modulo' => 'importaciones', 'accion' => 'ejecutar', 'descripcion' => 'Ejecutar importaciones'],
             'configuracion.ver' => ['modulo' => 'configuracion', 'accion' => 'ver', 'descripcion' => 'Ver configuracion'],
             'configuracion.editar' => ['modulo' => 'configuracion', 'accion' => 'editar', 'descripcion' => 'Editar configuracion'],
+            'configuracion.negocio' => ['modulo' => 'configuracion', 'accion' => 'negocio', 'descripcion' => 'Configurar datos del negocio'],
+            'configuracion.monedas' => ['modulo' => 'configuracion', 'accion' => 'monedas', 'descripcion' => 'Configurar monedas'],
+            'configuracion.alertas' => ['modulo' => 'configuracion', 'accion' => 'alertas', 'descripcion' => 'Configurar alertas'],
             'usuarios.ver' => ['modulo' => 'usuarios', 'accion' => 'ver', 'descripcion' => 'Ver usuarios'],
             'usuarios.crear' => ['modulo' => 'usuarios', 'accion' => 'crear', 'descripcion' => 'Crear usuarios'],
             'usuarios.editar' => ['modulo' => 'usuarios', 'accion' => 'editar', 'descripcion' => 'Editar usuarios'],
@@ -192,10 +221,59 @@ final class EloquentPermisoRepository implements PermisoRepository
     private function asignarPermisosAdministrador(): void
     {
         $permisos = PermisoModel::query()->pluck('id')->all();
-        $roles = RolModel::query()->whereIn('nombre', ['Dueno', 'Administrador'])->get();
+        $roles = RolModel::query()->whereIn('nombre', ['Dueno', 'Administrador', 'Tecnico del sistema'])->get();
 
         foreach ($roles as $rol) {
             $rol->permisos()->syncWithoutDetaching($permisos);
+        }
+    }
+
+    private function asignarPermisosBiblioteca(): void
+    {
+        $biblioteca = [
+            'Vendedor' => [
+                'ventas.ver',
+                'ventas.crear',
+                'ventas.imprimir',
+                'clientes.ver',
+                'clientes.crear',
+                'clientes.editar',
+                'productos.ver',
+                'presupuestos.ver',
+                'presupuestos.crear',
+                'presupuestos.imprimir',
+            ],
+            'Caja' => [
+                'ventas.ver',
+                'ventas.crear',
+                'ventas.imprimir',
+                'cuentascorrientes.ver',
+                'cuentascorrientes.pagos',
+                'cuentascorrientes.historial',
+            ],
+            'Stock' => [
+                'productos.ver',
+                'stock.ver',
+                'stock.crear',
+                'stock.editar',
+                'stock.movimientos',
+            ],
+            'Compras' => [
+                'productos.ver',
+                'productos.crear',
+                'productos.editar',
+                'stock.ver',
+                'stock.movimientos',
+            ],
+        ];
+
+        foreach ($biblioteca as $nombreRol => $codigos) {
+            $rol = RolModel::query()->where('nombre', $nombreRol)->first();
+
+            if ($rol instanceof RolModel) {
+                $ids = PermisoModel::query()->whereIn('codigo', $codigos)->pluck('id')->all();
+                $rol->permisos()->syncWithoutDetaching($ids);
+            }
         }
     }
 

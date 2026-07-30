@@ -41,6 +41,10 @@ final class EloquentRolRepository implements RolRepository
         $nombre = trim((string) ($datos['nombre'] ?? ''));
         $modelo = $id > 0 ? RolModel::query()->where('id', $id)->first() : RolModel::query()->where('nombre', $nombre)->first();
 
+        if ($modelo instanceof RolModel && (string) $modelo->nombre === 'Tecnico del sistema') {
+            throw new \RuntimeException('El tipo Tecnico del sistema esta protegido.');
+        }
+
         if (!$modelo instanceof RolModel) {
             $modelo = new RolModel();
         }
@@ -60,7 +64,7 @@ final class EloquentRolRepository implements RolRepository
         $desactivado = false;
         $modelo = RolModel::query()->where('id', $id)->first();
 
-        if ($modelo instanceof RolModel) {
+        if ($modelo instanceof RolModel && (string) $modelo->nombre !== 'Tecnico del sistema') {
             $critico = in_array($modelo->nombre, ['Dueno', 'Administrador'], true);
             $otrosActivos = $critico ? $this->cantidadUsuariosActivosConRoles(['Dueno', 'Administrador'], (int) $modelo->id) : 1;
 
@@ -82,6 +86,9 @@ final class EloquentRolRepository implements RolRepository
             ['nombre' => 'Vendedor', 'descripcion' => 'Ventas, clientes y consultas comerciales.'],
             ['nombre' => 'Tecnico', 'descripcion' => 'Reparaciones, equipos y contactos.'],
             ['nombre' => 'Caja', 'descripcion' => 'Cobros, pagos y cierre operativo.'],
+            ['nombre' => 'Stock', 'descripcion' => 'Gestion de existencias y movimientos.'],
+            ['nombre' => 'Compras', 'descripcion' => 'Gestion operativa de compras.'],
+            ['nombre' => 'Tecnico del sistema', 'descripcion' => 'Cuenta tecnica con acceso absoluto.'],
         ];
 
         foreach ($roles as $rol) {

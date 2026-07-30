@@ -28,13 +28,17 @@
         <table>
             <thead>
             <tr>
-                <th>ID</th>
-                <th>Estado</th>
-                <th>Progreso</th>
-                <th>Mensaje</th>
+                <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$jobsSort" :direction="$jobsDirection" sort-param="jobs_sort" direction-param="jobs_direction" />
+                <x-tabla-encabezado-ordenable campo="estado" etiqueta="Estado" :sort="$jobsSort" :direction="$jobsDirection" sort-param="jobs_sort" direction-param="jobs_direction" />
+                <x-tabla-encabezado-ordenable campo="progreso" etiqueta="Progreso" :sort="$jobsSort" :direction="$jobsDirection" sort-param="jobs_sort" direction-param="jobs_direction" />
+                <x-tabla-encabezado-ordenable campo="mensaje" etiqueta="Mensaje" :sort="$jobsSort" :direction="$jobsDirection" sort-param="jobs_sort" direction-param="jobs_direction" />
             </tr>
             </thead>
-            <tbody id="jobs"></tbody>
+            <tbody id="jobs">
+                @foreach ($jobsIniciales as $job)
+                    <tr id="job-{{ $job['id'] }}"><td>{{ $job['id'] }}</td><td class="estado">{{ $job['estado'] }}</td><td>{{ $job['porcentaje'] }}%</td><td>{{ $job['mensaje'] }}</td></tr>
+                @endforeach
+            </tbody>
         </table>
     </section>
 
@@ -43,12 +47,16 @@
         <table>
             <thead>
             <tr>
-                <th>Nombre</th>
-                <th>TamaÃ±o</th>
-                <th>Modificado</th>
+                <x-tabla-encabezado-ordenable campo="nombre" etiqueta="Nombre" :sort="$archivosSort" :direction="$archivosDirection" sort-param="archivos_sort" direction-param="archivos_direction" />
+                <x-tabla-encabezado-ordenable campo="tamano" etiqueta="Tamaño" :sort="$archivosSort" :direction="$archivosDirection" sort-param="archivos_sort" direction-param="archivos_direction" />
+                <x-tabla-encabezado-ordenable campo="modificado" etiqueta="Modificado" :sort="$archivosSort" :direction="$archivosDirection" sort-param="archivos_sort" direction-param="archivos_direction" />
             </tr>
             </thead>
-            <tbody id="archivos"></tbody>
+            <tbody id="archivos">
+                @foreach ($archivosIniciales as $backup)
+                    <tr><td>{{ $backup['nombre'] }}</td><td>{{ $backup['tamano'] }}</td><td>{{ $backup['modificado'] }}</td></tr>
+                @endforeach
+            </tbody>
         </table>
     </section>
 @endsection
@@ -106,7 +114,7 @@ function iniciarJob(url) {
 }
 
 function listarBackups() {
-    fetch('{{ url('/backups/listar') }}')
+    fetch('{{ url('/backups/listar') }}?sort={{ $archivosSort }}&direction={{ $archivosDirection }}')
         .then(response => response.json())
         .then(data => {
             cuerpoArchivos.innerHTML = '';

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ventas\Core\Contactos\Infrastructure\Repositories;
 
+use Throwable;
 use Ventas\Core\Contactos\Domain\Entidades\Contacto;
 use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Core\Contactos\Infrastructure\Models\ContactoModel;
-use Throwable;
 
 final class EloquentContactoRepository implements ContactoRepository
 {
@@ -66,9 +66,9 @@ final class EloquentContactoRepository implements ContactoRepository
         return $contactos;
     }
 
-    public function autocompletar(string $texto): array
+    public function autocompletar(string $texto, string $sort = 'nombre', string $direction = 'asc'): array
     {
-        $contactos = $this->buscarTexto($texto);
+        $contactos = $this->buscarTexto($texto, $sort, $direction);
 
         return $contactos;
     }
@@ -111,7 +111,7 @@ final class EloquentContactoRepository implements ContactoRepository
     /**
      * @return array<int, Contacto>
      */
-    private function buscarTexto(string $texto): array
+    private function buscarTexto(string $texto, string $sort = 'nombre', string $direction = 'asc'): array
     {
         $contactos = [];
         $busqueda = trim($texto);
@@ -127,9 +127,19 @@ final class EloquentContactoRepository implements ContactoRepository
                     });
                 }
 
+                $columnas = [
+                    'id' => 'id',
+                    'nombre' => 'nombre',
+                    'telefono' => 'telefono',
+                    'documento' => 'documento',
+                    'correo' => 'correo',
+                    'direccion' => 'direccion',
+                ];
+                $columna = $columnas[$sort] ?? $columnas['nombre'];
+                $direccion = strtolower($direction) === 'desc' ? 'desc' : 'asc';
                 $modelos = $query
-                    ->orderBy('nombre')
-                    ->orderBy('apellido')
+                    ->orderBy($columna, $direccion)
+                    ->orderBy('id', $direccion)
                     ->limit(10)
                     ->get();
 
@@ -146,10 +156,10 @@ final class EloquentContactoRepository implements ContactoRepository
 
     private function aplicarTerminoBusqueda(mixed $query, string $busqueda): void
     {
-        $query->where('nombre', 'like', '%' . $busqueda . '%')
-            ->orWhere('apellido', 'like', '%' . $busqueda . '%')
-            ->orWhere('telefono', 'like', '%' . $busqueda . '%')
-            ->orWhere('documento', 'like', '%' . $busqueda . '%');
+        $query->where('nombre', 'like', '%'.$busqueda.'%')
+            ->orWhere('apellido', 'like', '%'.$busqueda.'%')
+            ->orWhere('telefono', 'like', '%'.$busqueda.'%')
+            ->orWhere('documento', 'like', '%'.$busqueda.'%');
     }
 
     private function contactoDesdeModelo(mixed $modelo): ?Contacto
@@ -164,7 +174,7 @@ final class EloquentContactoRepository implements ContactoRepository
     }
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      * @return array<string, mixed>
      */
     private function datosPermitidos(array $datos): array
@@ -184,7 +194,7 @@ final class EloquentContactoRepository implements ContactoRepository
     }
 
     /**
-     * @param array<string, mixed> $datos
+     * @param  array<string, mixed>  $datos
      * @return array<string, mixed>
      */
     private function datosPermitidosParciales(array $datos): array

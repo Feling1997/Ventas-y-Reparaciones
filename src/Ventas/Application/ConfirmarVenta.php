@@ -74,15 +74,31 @@ final class ConfirmarVenta
         $medio = MedioPagoVenta::tryFrom(strtoupper(trim((string) ($datos['medio_pago'] ?? 'EFECTIVO'))));
         $tipoTarjeta = TipoTarjetaVenta::tryFrom(strtoupper(trim((string) ($datos['tipo_tarjeta'] ?? ''))));
         $configuracion = $this->configuracionVentaRepository->configuracionFinanciacion();
-        $tipoInteres = TipoInteresVenta::tryFrom(strtoupper(trim((string) ($datos['cc_tipo_interes'] ?? $configuracion['tipo_interes'])))) ?? TipoInteresVenta::TOTAL;
-        $cantidadCuotas = min(
-            max(1, (int) ($datos['cc_cuotas'] ?? 1)),
-            (int) $configuracion['cuotas_maximas']
+        $tipoInteresSolicitado = strtoupper(trim((string) ($datos['cc_tipo_interes'] ?? $configuracion['tipo_interes'])));
+        $tipoInteres = TipoInteresVenta::tryFrom($tipoInteresSolicitado) ?? TipoInteresVenta::TOTAL;
+        $cantidadCuotasSolicitada = (int) ($datos['cc_cuotas'] ?? 1);
+        $cantidadCuotas = min(max(1, $cantidadCuotasSolicitada), (int) $configuracion['cuotas_maximas']);
+        $fechaInicioSolicitada = trim((string) ($datos['cc_fecha_inicio'] ?? ''));
+        $fechaInicio = $this->fechaValida($fechaInicioSolicitada) ? $fechaInicioSolicitada : date('Y-m-d');
+        $interesSolicitado = (float) ($datos['cc_interes'] ?? $configuracion['interes']);
+        $interes = max(0.0, $interesSolicitado);
+        $modalidadVencimiento = strtoupper(trim((string) ($datos['cc_modalidad_vencimiento'] ?? 'INTERVALO')));
+        $intervaloCantidadSolicitado = (int) ($datos['cc_intervalo_cantidad'] ?? 1);
+        $intervaloCantidad = max(1, $intervaloCantidadSolicitado);
+        $intervaloUnidad = strtoupper(trim((string) ($datos['cc_intervalo_unidad'] ?? 'MESES')));
+        $diaFijoSolicitado = trim((string) ($datos['cc_dia_fijo'] ?? ''));
+        $diaFijo = $diaFijoSolicitado !== '' ? (int) $diaFijoSolicitado : null;
+        $financiacion = $this->calculadoraFinanciacion->calcular(
+            $total,
+            $cantidadCuotas,
+            $fechaInicio,
+            $tipoInteres,
+            $interes,
+            $modalidadVencimiento,
+            $intervaloCantidad,
+            $intervaloUnidad,
+            $diaFijo
         );
-        $fechaInicio = trim((string) ($datos['cc_fecha_inicio'] ?? date('Y-m-d')));
-        $fechaInicio = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaInicio) === 1 ? $fechaInicio : date('Y-m-d');
-        $interes = max(0.0, (float) ($datos['cc_interes'] ?? $configuracion['interes']));
-        $financiacion = $this->calculadoraFinanciacion->calcular($total, $cantidadCuotas, $fechaInicio, $tipoInteres, $interes);
         $condiciones = [
             'tipo_comprobante' => TipoComprobanteVenta::TICKET->value,
             'id_lista_precio' => max(0, (int) ($datos['id_lista_precio'] ?? 0)),
@@ -97,6 +113,16 @@ final class ConfirmarVenta
             'observaciones' => trim((string) ($datos['cc_observaciones'] ?? '')),
             'tipo_interes' => $tipoInteres->value,
             'porcentaje_interes' => $interes,
+            'tipo_interes_valido' => TipoInteresVenta::tryFrom($tipoInteresSolicitado) !== null,
+            'cantidad_cuotas_solicitada' => $cantidadCuotasSolicitada,
+            'cuotas_maximas' => (int) $configuracion['cuotas_maximas'],
+            'fecha_inicio_valida' => $this->fechaValida($fechaInicioSolicitada),
+            'interes_solicitado' => $interesSolicitado,
+            'modalidad_vencimiento' => $modalidadVencimiento,
+            'intervalo_cantidad' => $intervaloCantidad,
+            'intervalo_cantidad_solicitada' => $intervaloCantidadSolicitado,
+            'intervalo_unidad' => $intervaloUnidad,
+            'dia_fijo' => $diaFijo,
         ];
 
         return $condiciones;
@@ -124,6 +150,28 @@ final class ConfirmarVenta
             $error = 'Seleccione un medio de pago valido.';
         } elseif ($plan === PlanPagoVenta::CONTADO && $medio === MedioPagoVenta::TARJETA && ($condiciones['tipo_tarjeta'] ?? null) === null) {
             $error = 'Seleccione debito o credito para el pago con tarjeta.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (int) ($condiciones['cantidad_cuotas_solicitada'] ?? 0) < 1) {
+            $error = 'La cantidad de cuotas debe ser mayor o igual a 1.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (int) ($condiciones['cantidad_cuotas_solicitada'] ?? 0) > (int) ($condiciones['cuotas_maximas'] ?? 1)) {
+            $error = 'La cantidad de cuotas supera el máximo permitido.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ($condiciones['tipo_interes_valido'] ?? false) !== true) {
+            $error = 'Seleccione un tipo de interes valido.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (float) ($condiciones['interes_solicitado'] ?? -1) < 0) {
+            $error = 'El porcentaje de interes no puede ser negativo.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ($condiciones['fecha_inicio_valida'] ?? false) !== true) {
+            $error = 'Ingrese el primer vencimiento.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ! in_array((string) ($condiciones['modalidad_vencimiento'] ?? ''), ['INTERVALO', 'DIA_FIJO'], true)) {
+            $error = 'Seleccione una modalidad de vencimiento valida.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (string) ($condiciones['modalidad_vencimiento'] ?? '') === 'INTERVALO' && (int) ($condiciones['intervalo_cantidad_solicitada'] ?? 0) < 1) {
+            $error = 'El intervalo entre vencimientos debe ser mayor o igual a 1.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (string) ($condiciones['modalidad_vencimiento'] ?? '') === 'INTERVALO' && ! in_array((string) ($condiciones['intervalo_unidad'] ?? ''), ['DIAS', 'SEMANAS', 'MESES'], true)) {
+            $error = 'Seleccione una unidad de vencimiento valida.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (string) ($condiciones['modalidad_vencimiento'] ?? '') === 'DIA_FIJO' && ((int) ($condiciones['dia_fijo'] ?? 0) < 1 || (int) ($condiciones['dia_fijo'] ?? 0) > 31)) {
+            $error = 'El dia fijo debe estar entre 1 y 31.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (float) (($condiciones['financiacion']['total'] ?? 0)) < (float) (($condiciones['financiacion']['capital'] ?? 0))) {
+            $error = 'El total financiado no puede ser menor al importe original.';
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ! $this->cuotasCoincidenConTotal((array) ($condiciones['financiacion'] ?? []))) {
+            $error = 'La suma de las cuotas no coincide con el total financiado.';
         }
 
         return $error;
@@ -144,5 +192,33 @@ final class ConfirmarVenta
         }
 
         return round($total, 2);
+    }
+
+    private function fechaValida(string $fecha): bool
+    {
+        $partes = explode('-', $fecha);
+        $valida = count($partes) === 3
+            && ctype_digit($partes[0])
+            && ctype_digit($partes[1])
+            && ctype_digit($partes[2])
+            && checkdate((int) $partes[1], (int) $partes[2], (int) $partes[0]);
+
+        return $valida;
+    }
+
+    /**
+     * @param  array<string, mixed>  $financiacion
+     */
+    private function cuotasCoincidenConTotal(array $financiacion): bool
+    {
+        $suma = 0.0;
+
+        foreach ((array) ($financiacion['cuotas'] ?? []) as $cuota) {
+            $suma = round($suma + (float) ($cuota['monto'] ?? 0), 2);
+        }
+
+        $coincide = abs($suma - (float) ($financiacion['total'] ?? 0)) < 0.001;
+
+        return $coincide;
     }
 }

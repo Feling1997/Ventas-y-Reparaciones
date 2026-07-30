@@ -27,8 +27,10 @@ final class EliminarCliente
             throw new ClienteProtegidoException('Consumidor Final no se puede eliminar.');
         }
 
-        if ($this->clienteRepository->tieneVentasAsociadas($id)) {
-            throw new ClienteConVentasException('No se puede eliminar el cliente porque tiene ventas asociadas.');
+        if ($this->clienteRepository->tieneHistorialAsociado($id)) {
+            throw new ClienteConVentasException(
+                'No se puede eliminar el cliente porque posee información histórica relacionada. Solo puede editarse.'
+            );
         }
 
         $this->clienteRepository->eliminar($id);

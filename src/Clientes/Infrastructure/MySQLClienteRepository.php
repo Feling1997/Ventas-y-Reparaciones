@@ -144,17 +144,36 @@ final class MySQLClienteRepository implements ClienteRepository
 
     public function eliminar(int $id): void
     {
-        $statement = $this->pdo->prepare('DELETE FROM clientes WHERE id = :id AND es_sistema = 0');
-        $statement->execute(['id' => $id]);
+        if (! $this->tieneHistorialAsociado($id)) {
+            $statement = $this->pdo->prepare('DELETE FROM clientes WHERE id = :id AND es_sistema = 0');
+            $statement->execute(['id' => $id]);
+        }
     }
 
-    public function tieneVentasAsociadas(int $id): bool
+    public function tieneHistorialAsociado(int $id): bool
     {
-        $statement = $this->pdo->prepare('SELECT id FROM ventas WHERE id_cliente = :id LIMIT 1');
-        $statement->execute(['id' => $id]);
-        $tieneVentas = is_array($statement->fetch(PDO::FETCH_ASSOC));
+        $statement = $this->pdo->prepare(
+            'SELECT id
+             FROM (
+                 SELECT id FROM ventas WHERE id_cliente = :ventas_cliente
+                 UNION ALL
+                 SELECT id FROM presupuestos WHERE id_cliente = :presupuestos_cliente
+                 UNION ALL
+                 SELECT id FROM cuentas_corrientes WHERE id_cliente = :cuentas_cliente
+                 UNION ALL
+                 SELECT id FROM cuentas_corrientes_recibos WHERE id_cliente = :recibos_cliente
+             ) relaciones
+             LIMIT 1'
+        );
+        $statement->execute([
+            'ventas_cliente' => $id,
+            'presupuestos_cliente' => $id,
+            'cuentas_cliente' => $id,
+            'recibos_cliente' => $id,
+        ]);
+        $tieneHistorial = is_array($statement->fetch(PDO::FETCH_ASSOC));
 
-        return $tieneVentas;
+        return $tieneHistorial;
     }
 
     public function inicializarEsquemaFiscal(): void

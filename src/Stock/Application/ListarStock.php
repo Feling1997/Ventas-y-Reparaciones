@@ -8,12 +8,10 @@ use Ventas\Stock\Domain\Repositorios\StockRepository;
 
 final class ListarStock
 {
-    public function __construct(private readonly StockRepository $stockRepository)
-    {
-    }
+    public function __construct(private readonly StockRepository $stockRepository) {}
 
-    public function ejecutar(): array
+    public function ejecutar(string $orden = 'nombre', string $direccion = 'asc'): array
     {
-        return $this->stockRepository->listar();
+        return $this->stockRepository->listar($orden, $direccion);
     }
 }

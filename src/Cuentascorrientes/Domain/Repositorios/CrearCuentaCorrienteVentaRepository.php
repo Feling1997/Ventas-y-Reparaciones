@@ -18,6 +18,11 @@ interface CrearCuentaCorrienteVentaRepository
         string $observaciones,
         string $tipoInteres,
         float $porcentajeInteres,
+        float $importeInteres,
+        string $modalidadVencimiento,
+        int $intervaloCantidad,
+        string $intervaloUnidad,
+        ?int $diaFijo,
         int $idUsuario
     ): void;
 }

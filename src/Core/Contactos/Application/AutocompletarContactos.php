@@ -16,18 +16,16 @@ use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
  */
 final class AutocompletarContactos
 {
-    public function __construct(private readonly ContactoRepository $contactoRepository)
-    {
-    }
+    public function __construct(private readonly ContactoRepository $contactoRepository) {}
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function ejecutar(string $texto): array
+    public function ejecutar(string $texto, string $sort = 'nombre', string $direction = 'asc'): array
     {
         $resultados = [];
 
-        foreach ($this->contactoRepository->autocompletar($texto) as $contacto) {
+        foreach ($this->contactoRepository->autocompletar($texto, $sort, $direction) as $contacto) {
             $resultados[] = [
                 'id' => $contacto->id(),
                 'nombre' => $contacto->nombre(),

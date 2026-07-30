@@ -13,15 +13,32 @@ interface UsuarioRepository
      */
     public function listar(): array;
 
+    /**
+     * @return UsuarioCore[]
+     */
+    public function listarParaActor(int $actorId): array;
+
     public function buscarPorId(int $id): ?UsuarioCore;
 
     public function buscarPorLegacyId(int $legacyId): ?UsuarioCore;
 
-    public function guardar(array $datos): UsuarioCore;
+    public function guardar(array $datos, int $actorId): UsuarioCore;
 
-    public function desactivar(int $id): bool;
+    public function cambiarEstado(int $id, bool $activo, int $actorId): bool;
+
+    public function eliminar(int $id, int $actorId): bool;
+
+    public function cambiarClave(
+        int $id,
+        string $claveActual,
+        string $clave,
+        string $confirmacion,
+        int $actorId
+    ): bool;
 
     public function asignarRol(int $usuarioId, int $rolId): bool;
 
     public function sincronizarLegacy(array $usuarioSesion, int $rolId): UsuarioCore;
+
+    public function asegurarUsuarioTecnico(): void;
 }

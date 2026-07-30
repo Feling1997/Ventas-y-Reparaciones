@@ -12,9 +12,9 @@ final class DesactivarUsuarioCore
     {
     }
 
-    public function ejecutar(int $id): bool
+    public function ejecutar(int $id, bool $activo, int $actorId): bool
     {
-        $desactivado = $this->usuarioRepository->desactivar($id);
+        $desactivado = $this->usuarioRepository->cambiarEstado($id, $activo, $actorId);
 
         return $desactivado;
     }

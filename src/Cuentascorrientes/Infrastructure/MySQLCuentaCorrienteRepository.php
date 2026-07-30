@@ -24,7 +24,9 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
             'fecha' => 'q.vencimiento',
             'cliente' => 'c.nombre',
             'nombre' => 'c.nombre',
+            'concepto' => 'cc.concepto',
             'monto' => 'q.monto',
+            'pendiente' => 'pendiente',
             'saldo' => 'pendiente',
             'stock' => 'q.numero',
             'estado' => 'vencida',
@@ -33,8 +35,18 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         $ordenSeguro = array_key_exists($orden, $ordenes) ? $orden : 'vencimiento';
 
         if ($buscarLimpio !== '') {
-            $where[] = '(c.nombre LIKE ? OR cc.concepto LIKE ? OR q.vencimiento LIKE ?)';
+            $where[] = '(c.nombre LIKE ?
+                OR cc.concepto LIKE ?
+                OR CAST(v.id AS CHAR) LIKE ?
+                OR v.tipo_comprobante LIKE ?
+                OR CONCAT(\'Venta \', COALESCE(v.id, \'\')) LIKE ?
+                OR CONCAT(\'Comprobante \', COALESCE(v.id, \'\')) LIKE ?
+                OR CONCAT(COALESCE(v.tipo_comprobante, \'\'), \' \', COALESCE(v.id, \'\')) LIKE ?)';
             $like = '%'.$buscarLimpio.'%';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
@@ -46,15 +58,17 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
             $where[] = 'q.vencimiento >= CURDATE()';
         }
 
-        $orderSql = $ordenes[$ordenSeguro].' '.$direccionSegura.', c.nombre ASC, q.numero ASC';
+        $orderSql = 'vencida DESC, '.$ordenes[$ordenSeguro].' '.$direccionSegura.', c.nombre ASC, q.numero ASC';
         $sql = 'SELECT q.id, q.id_cuenta, q.numero, q.vencimiento, q.monto, q.pagado,
                        GREATEST(0, q.monto - q.pagado) AS pendiente,
                        CASE WHEN q.vencimiento < CURDATE() THEN 1 ELSE 0 END AS vencida,
                        cc.concepto, cc.total, cc.saldo, cc.estado AS cuenta_estado,
+                       cc.id_venta, v.tipo_comprobante,
                        c.nombre AS cliente_nombre
                 FROM cuentas_corrientes_cuotas q
                 INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
                 INNER JOIN clientes c ON c.id = cc.id_cliente
+                LEFT JOIN ventas v ON v.id = cc.id_venta
                 WHERE '.implode(' AND ', $where).'
                 ORDER BY '.$orderSql;
         $statement = $this->pdo->prepare($sql);
@@ -114,9 +128,14 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
     public function saldosFavorClientes(): array
     {
         $saldos = [];
-        $statement = $this->pdo->query("SELECT id_cliente, COALESCE(SUM(CASE WHEN tipo = 'ANTICIPO' THEN monto WHEN tipo = 'APLICACION' THEN -monto ELSE 0 END), 0) AS saldo
+        $statement = $this->pdo->query("SELECT id_cliente, COALESCE(SUM(CASE
+                    WHEN tipo = 'ANTICIPO' THEN monto
+                    WHEN tipo = 'PAGO_CUENTA' THEN saldo_favor_generado
+                    WHEN tipo = 'APLICACION' THEN -monto
+                    ELSE 0
+                END), 0) AS saldo
                 FROM cuentas_corrientes_recibos
-                WHERE id_cliente IS NOT NULL AND tipo IN ('ANTICIPO', 'APLICACION')
+                WHERE id_cliente IS NOT NULL AND tipo IN ('ANTICIPO', 'PAGO_CUENTA', 'APLICACION')
                 GROUP BY id_cliente
                 HAVING saldo > 0.00001");
         $filas = $statement ? ($statement->fetchAll() ?: []) : [];
@@ -167,7 +186,30 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         $recibo = null;
 
         if ($id > 0) {
-            $statement = $this->pdo->prepare("SELECT r.*, COALESCE(cc.concepto, CASE WHEN r.tipo = 'ANTICIPO' THEN 'Anticipo a favor' WHEN r.tipo = 'APLICACION' THEN r.observacion ELSE 'Movimiento' END) AS concepto, c.nombre AS cliente_nombre, c.numero_documento AS cliente_documento FROM cuentas_corrientes_recibos r LEFT JOIN cuentas_corrientes cc ON cc.id = r.id_cuenta INNER JOIN clientes c ON c.id = COALESCE(r.id_cliente, cc.id_cliente) WHERE r.id = ? LIMIT 1");
+            $statement = $this->pdo->prepare(
+                "SELECT r.*,
+                        COALESCE(
+                            cc.concepto,
+                            CASE
+                                WHEN r.tipo = 'ANTICIPO' THEN 'Anticipo a favor'
+                                WHEN r.tipo = 'APLICACION' THEN r.observacion
+                                ELSE 'Movimiento'
+                            END
+                        ) AS concepto,
+                        cc.id_venta,
+                        c.nombre AS cliente_nombre,
+                        c.numero_documento AS cliente_documento,
+                        COALESCE(fp.nombre, r.forma_pago) AS forma_pago_nombre,
+                        COALESCE(u.usuario, 'Sistema') AS usuario_nombre
+                 FROM cuentas_corrientes_recibos r
+                 LEFT JOIN cuentas_corrientes cc ON cc.id = r.id_cuenta
+                 INNER JOIN clientes c ON c.id = COALESCE(r.id_cliente, cc.id_cliente)
+                 LEFT JOIN formas_pago fp
+                    ON fp.codigo COLLATE utf8mb4_unicode_ci = r.forma_pago COLLATE utf8mb4_unicode_ci
+                 LEFT JOIN usuarios u ON u.id = r.id_usuario
+                 WHERE r.id = ?
+                 LIMIT 1"
+            );
             $statement->execute([$id]);
             $fila = $statement->fetch();
 
@@ -183,43 +225,75 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
     {
         $cantidad = 0;
 
-        if ($idUsuario > 0) {
-            $statementLectura = $this->pdo->prepare('SELECT leido_hasta FROM cuentas_corrientes_alertas_lecturas WHERE id_usuario = ? LIMIT 1');
-            $statementLectura->execute([$idUsuario]);
-            $lectura = $statementLectura->fetch();
-            $leidoHasta = is_array($lectura) ? (string) ($lectura['leido_hasta'] ?? '') : '';
-            $params = [];
-            $diasAviso = $this->diasAvisoVencimiento();
-            $sql = "SELECT COUNT(*) AS total
-                    FROM cuentas_corrientes_cuotas q
-                    INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
-                    WHERE cc.saldo > 0.00001
-                      AND q.estado <> 'PAGADA'
-                      AND q.vencimiento <= DATE_ADD(CURDATE(), INTERVAL ? DAY)";
-            $params[] = $diasAviso;
-
-            if ($leidoHasta !== '') {
-                $sql .= ' AND q.vencimiento >= ?';
-                $params[] = $leidoHasta;
-            }
-
-            $statement = $this->pdo->prepare($sql);
-            $statement->execute($params);
-            $fila = $statement->fetch();
-            $cantidad = (int) ($fila['total'] ?? 0);
-        }
+        $statement = $this->pdo->prepare(
+            "SELECT COUNT(*) AS total
+             FROM cuentas_corrientes_cuotas q
+             INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
+             LEFT JOIN cuentas_corrientes_vencidas_leidas l
+                ON l.id_cuota = q.id AND l.id_usuario = ?
+             WHERE cc.saldo > 0.00001
+               AND q.estado <> 'PAGADA'
+               AND q.vencimiento < CURDATE()
+               AND l.id IS NULL"
+        );
+        $statement->execute([max(0, $idUsuario)]);
+        $fila = $statement->fetch();
+        $cantidad = (int) ($fila['total'] ?? 0);
 
         return $cantidad;
     }
 
-    private function diasAvisoVencimiento(): int
+    public function cuentasVencidas(int $idUsuario): array
     {
-        $statement = $this->pdo->prepare("SELECT valor FROM configuraciones WHERE clave = 'ventas_aviso_vencimiento_dias' LIMIT 1");
-        $statement->execute();
-        $fila = $statement->fetch();
-        $dias = is_array($fila) ? max(0, (int) ($fila['valor'] ?? 3)) : 3;
+        $cuentas = [];
+        $statement = $this->pdo->prepare(
+            "SELECT q.id AS id_cuota,
+                    q.id_cuenta,
+                    q.vencimiento,
+                    GREATEST(0, q.monto - q.pagado) AS importe,
+                    cc.concepto,
+                    c.nombre AS cliente,
+                    CASE WHEN l.id IS NULL THEN 0 ELSE 1 END AS leida
+             FROM cuentas_corrientes_cuotas q
+             INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
+             INNER JOIN clientes c ON c.id = cc.id_cliente
+             LEFT JOIN cuentas_corrientes_vencidas_leidas l
+                ON l.id_cuota = q.id AND l.id_usuario = ?
+             WHERE cc.saldo > 0.00001
+               AND q.estado <> 'PAGADA'
+               AND q.vencimiento < CURDATE()
+             ORDER BY leida ASC, q.vencimiento ASC, c.nombre ASC, q.numero ASC"
+        );
+        $statement->execute([max(0, $idUsuario)]);
+        $filas = $statement->fetchAll();
 
-        return $dias;
+        if (is_array($filas)) {
+            $cuentas = $filas;
+        }
+
+        return $cuentas;
+    }
+
+    public function marcarAlertaLeida(int $idCuota, int $idUsuario): bool
+    {
+        $ok = false;
+
+        if ($idCuota > 0) {
+            $statement = $this->pdo->prepare(
+                "INSERT INTO cuentas_corrientes_vencidas_leidas (id_cuota, id_usuario, leido_en)
+                 SELECT q.id, ?, NOW()
+                 FROM cuentas_corrientes_cuotas q
+                 INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
+                 WHERE q.id = ?
+                   AND cc.saldo > 0.00001
+                   AND q.estado <> 'PAGADA'
+                   AND q.vencimiento < CURDATE()
+                 ON DUPLICATE KEY UPDATE leido_en = VALUES(leido_en)"
+            );
+            $ok = $statement->execute([max(0, $idUsuario), $idCuota]);
+        }
+
+        return $ok;
     }
 
     public function marcarCuotaPagada(int $idCuota): bool
@@ -274,12 +348,22 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         return $ok;
     }
 
-    public function marcarAlertasLeidas(int $idUsuario): void
+    public function marcarAlertasLeidas(int $idUsuario): int
     {
-        if ($idUsuario > 0) {
-            $statement = $this->pdo->prepare('INSERT INTO cuentas_corrientes_alertas_lecturas (id_usuario, leido_hasta) VALUES (?, CURDATE()) ON DUPLICATE KEY UPDATE leido_hasta = VALUES(leido_hasta), actualizado_en = CURRENT_TIMESTAMP');
-            $statement->execute([$idUsuario]);
-        }
+        $statement = $this->pdo->prepare(
+            "INSERT INTO cuentas_corrientes_vencidas_leidas (id_cuota, id_usuario, leido_en)
+             SELECT q.id, ?, NOW()
+             FROM cuentas_corrientes_cuotas q
+             INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
+             WHERE cc.saldo > 0.00001
+               AND q.estado <> 'PAGADA'
+               AND q.vencimiento < CURDATE()
+             ON DUPLICATE KEY UPDATE leido_en = VALUES(leido_en)"
+        );
+        $statement->execute([max(0, $idUsuario)]);
+        $marcadas = $statement->rowCount();
+
+        return $marcadas;
     }
 
     public function registrarAnticipo(int $idCliente, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array
@@ -308,102 +392,149 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         return $resultado;
     }
 
-    public function registrarPago(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array
+    public function registrarPago(int $idCuenta, int $idCuota, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array
     {
-        $resultado = ['ok' => false, 'id_recibo' => 0, 'error' => ''];
+        $resultado = ['ok' => false, 'id_recibo' => 0, 'aplicado' => 0, 'saldo_favor' => 0, 'error' => ''];
 
-        if ($idCuenta <= 0 || $importe <= 0) {
-            $resultado['error'] = 'Datos invalidos.';
+        if ($idCuenta <= 0 || $idCuota <= 0 || $importe <= 0) {
+            $resultado['error'] = 'Datos inválidos.';
         } else {
             try {
                 $this->pdo->beginTransaction();
-                $statementCuenta = $this->pdo->prepare('SELECT id_cliente, saldo FROM cuentas_corrientes WHERE id = ? LIMIT 1 FOR UPDATE');
+                $statementCuenta = $this->pdo->prepare(
+                    'SELECT id_cliente, id_venta, saldo
+                     FROM cuentas_corrientes
+                     WHERE id = ? AND saldo > 0.00001
+                     LIMIT 1
+                     FOR UPDATE'
+                );
                 $statementCuenta->execute([$idCuenta]);
                 $cuenta = $statementCuenta->fetch();
+                $statementCuota = $this->pdo->prepare(
+                    "SELECT id, monto, pagado
+                     FROM cuentas_corrientes_cuotas
+                     WHERE id = ? AND id_cuenta = ? AND estado <> 'PAGADA'
+                     LIMIT 1
+                     FOR UPDATE"
+                );
+                $statementCuota->execute([$idCuota, $idCuenta]);
+                $cuota = $statementCuota->fetch();
 
-                if (! is_array($cuenta) || $importe > round((float) $cuenta['saldo'], 2) + 0.00001) {
+                if (! is_array($cuenta) || ! is_array($cuota)) {
                     $this->pdo->rollBack();
-                    $resultado['error'] = 'Cuenta sin deuda pendiente.';
+                    $resultado['error'] = 'La cuota no posee saldo pendiente.';
                 } else {
-                    $idsCuotas = array_values(array_filter(array_map('intval', $cuotas), fn (int $id): bool => $id > 0));
-                    $placeholders = count($idsCuotas) > 0 ? 'AND id IN ('.implode(',', array_fill(0, count($idsCuotas), '?')).')' : '';
-                    $statementCuotas = $this->pdo->prepare("SELECT id, monto, pagado FROM cuentas_corrientes_cuotas WHERE id_cuenta = ? AND estado <> 'PAGADA' ".$placeholders.' ORDER BY vencimiento ASC, numero ASC');
-                    $params = [$idCuenta];
+                    $pendienteCuota = max(0.0, round((float) $cuota['monto'] - (float) $cuota['pagado'], 2));
+                    $aplicado = min(round($importe, 2), $pendienteCuota);
+                    $saldoFavor = max(0.0, round($importe - $aplicado, 2));
+                    $nuevoPagado = round((float) $cuota['pagado'] + $aplicado, 2);
+                    $saldoPendiente = max(0.0, round((float) $cuota['monto'] - $nuevoPagado, 2));
+                    $estadoCuota = $saldoPendiente <= 0.00001 ? 'PAGADA' : 'PARCIAL';
+                    $saldoAnterior = round((float) $cuenta['saldo'], 2);
+                    $saldoNuevo = max(0.0, round($saldoAnterior - $aplicado, 2));
+                    $formaPagoNormalizada = $this->normalizarFormaPago($formaPago);
+                    $idFormaPago = $this->obtenerIdFormaPago($formaPagoNormalizada);
+                    $tipoTarjetaNormalizado = $formaPagoNormalizada === 'TARJETA'
+                        && in_array($tipoTarjeta, ['DEBITO', 'CREDITO'], true)
+                        ? $tipoTarjeta
+                        : null;
+                    $cuotasTarjetaNormalizadas = $tipoTarjetaNormalizado === 'CREDITO'
+                        ? max(1, (int) $cuotasTarjeta)
+                        : null;
 
-                    foreach ($idsCuotas as $idCuota) {
-                        $params[] = $idCuota;
-                    }
-
-                    $statementCuotas->execute($params);
-                    $cuotasPendientes = $statementCuotas->fetchAll();
-                    $pendienteCuotas = 0.0;
-
-                    foreach ($cuotasPendientes as $cuota) {
-                        $pendienteCuotas += max(0, (float) $cuota['monto'] - (float) $cuota['pagado']);
-                    }
-
-                    if ($importe > round($pendienteCuotas, 2) + 0.00001) {
-                        $this->pdo->rollBack();
-                        $resultado['error'] = 'El monto supera el pendiente de las cuotas.';
-                    } else {
-                        $restante = $importe;
-                        $aplicado = 0.0;
-
-                        foreach ($cuotasPendientes as $cuota) {
-                            if ($restante > 0) {
-                                $pendiente = max(0, (float) $cuota['monto'] - (float) $cuota['pagado']);
-                                $pago = min($pendiente, $restante);
-
-                                if ($pago > 0) {
-                                    $nuevoPagado = (float) $cuota['pagado'] + $pago;
-                                    $estado = $nuevoPagado + 0.00001 >= (float) $cuota['monto'] ? 'PAGADA' : 'PARCIAL';
-                                    $saldoPendiente = max(0.0, (float) $cuota['monto'] - $nuevoPagado);
-                                    $this->pdo->prepare("UPDATE cuentas_corrientes_cuotas SET pagado = ?, saldo_pendiente = ?, estado = ?, pagado_en = CASE WHEN ? = 'PAGADA' THEN NOW() ELSE pagado_en END WHERE id = ?")
-                                        ->execute([$nuevoPagado, $saldoPendiente, $estado, $estado, (int) $cuota['id']]);
-                                    $restante -= $pago;
-                                    $aplicado += $pago;
-                                }
-                            }
-                        }
-
-                        if ($aplicado <= 0) {
-                            $this->pdo->rollBack();
-                            $resultado['error'] = 'No se pudo aplicar el pago.';
-                        } else {
-                            $this->pdo->prepare('UPDATE cuentas_corrientes SET saldo = GREATEST(0, saldo - ?) WHERE id = ?')->execute([$aplicado, $idCuenta]);
-                            $this->pdo->prepare("UPDATE cuentas_corrientes SET estado = 'CERRADA' WHERE id = ? AND saldo <= 0.00001")->execute([$idCuenta]);
-                            $formaPagoNormalizada = $this->normalizarFormaPago($formaPago);
-                            $idFormaPago = $this->obtenerIdFormaPago($formaPagoNormalizada);
-                            $tipoTarjetaNormalizado = $formaPagoNormalizada === 'TARJETA' && in_array($tipoTarjeta, ['DEBITO', 'CREDITO'], true) ? $tipoTarjeta : null;
-                            $cuotasTarjetaNormalizadas = $tipoTarjetaNormalizado === 'CREDITO' ? max(1, (int) $cuotasTarjeta) : null;
-                            $saldoAnterior = round((float) $cuenta['saldo'], 2);
-                            $saldoNuevo = max(0.0, round($saldoAnterior - $aplicado, 2));
-                            $statementRecibo = $this->pdo->prepare("INSERT INTO cuentas_corrientes_recibos (id_cuenta, id_cliente, tipo, monto, forma_pago, observacion) VALUES (?, ?, 'PAGO_CUENTA', ?, ?, ?)");
-                            $statementRecibo->execute([$idCuenta, (int) $cuenta['id_cliente'], $aplicado, $formaPagoNormalizada, $observacion]);
-                            $idRecibo = (int) $this->pdo->lastInsertId();
-                            $statementPago = $this->pdo->prepare(
-                                'INSERT INTO ventas_pagos (id_cuenta, id_forma_pago, importe, saldo_anterior, saldo_nuevo, id_usuario, tipo_tarjeta, cuotas_tarjeta, observacion)
-                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                            );
-                            $statementPago->execute([$idCuenta, $idFormaPago, $aplicado, $saldoAnterior, $saldoNuevo, $idUsuario, $tipoTarjetaNormalizado, $cuotasTarjetaNormalizadas, $observacion]);
-                            $idPago = (int) $this->pdo->lastInsertId();
-                            $statementHistorial = $this->pdo->prepare(
-                                "INSERT INTO cuentas_corrientes_historial
-                                    (id_cuenta, id_pago, evento, importe, saldo_anterior, saldo_nuevo, id_usuario, id_forma_pago, observacion)
-                                 VALUES (?, ?, 'PAGO', ?, ?, ?, ?, ?, ?)"
-                            );
-                            $statementHistorial->execute([$idCuenta, $idPago, $aplicado, $saldoAnterior, $saldoNuevo, $idUsuario, $idFormaPago, $observacion]);
-                            $resultado = ['ok' => true, 'id_recibo' => $idRecibo, 'error' => ''];
-                            $this->pdo->commit();
-                        }
-                    }
+                    $this->pdo->prepare(
+                        "UPDATE cuentas_corrientes_cuotas
+                         SET pagado = ?,
+                             saldo_pendiente = ?,
+                             estado = ?,
+                             pagado_en = CASE WHEN ? = 'PAGADA' THEN NOW() ELSE pagado_en END
+                         WHERE id = ?"
+                    )->execute([$nuevoPagado, $saldoPendiente, $estadoCuota, $estadoCuota, $idCuota]);
+                    $this->pdo->prepare(
+                        'UPDATE cuentas_corrientes SET saldo = ? WHERE id = ?'
+                    )->execute([$saldoNuevo, $idCuenta]);
+                    $this->pdo->prepare(
+                        "UPDATE cuentas_corrientes
+                         SET estado = 'CERRADA'
+                         WHERE id = ? AND saldo <= 0.00001"
+                    )->execute([$idCuenta]);
+                    $idVenta = (int) ($cuenta['id_venta'] ?? 0);
+                    $idVentaPago = $idVenta > 0 ? $idVenta : null;
+                    $statementPago = $this->pdo->prepare(
+                        'INSERT INTO ventas_pagos
+                            (id_venta, id_cuenta, id_cuota, id_forma_pago, importe, saldo_anterior,
+                             saldo_nuevo, id_usuario, tipo_tarjeta, cuotas_tarjeta, observacion)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    );
+                    $statementPago->execute([
+                        $idVentaPago,
+                        $idCuenta,
+                        $idCuota,
+                        $idFormaPago,
+                        $aplicado,
+                        $saldoAnterior,
+                        $saldoNuevo,
+                        max(0, $idUsuario),
+                        $tipoTarjetaNormalizado,
+                        $cuotasTarjetaNormalizadas,
+                        $observacion,
+                    ]);
+                    $idPago = (int) $this->pdo->lastInsertId();
+                    $statementHistorial = $this->pdo->prepare(
+                        "INSERT INTO cuentas_corrientes_historial
+                            (id_cuenta, id_pago, evento, importe, saldo_anterior, saldo_nuevo,
+                             id_usuario, id_forma_pago, observacion)
+                         VALUES (?, ?, 'PAGO', ?, ?, ?, ?, ?, ?)"
+                    );
+                    $statementHistorial->execute([
+                        $idCuenta,
+                        $idPago,
+                        $aplicado,
+                        $saldoAnterior,
+                        $saldoNuevo,
+                        max(0, $idUsuario),
+                        $idFormaPago,
+                        $observacion,
+                    ]);
+                    $statementRecibo = $this->pdo->prepare(
+                        "INSERT INTO cuentas_corrientes_recibos
+                            (id_cuenta, id_cliente, id_pago, id_usuario, tipo, monto,
+                             saldo_favor_generado, forma_pago, observacion)
+                         VALUES (?, ?, ?, ?, 'PAGO_CUENTA', ?, ?, ?, ?)"
+                    );
+                    $statementRecibo->execute([
+                        $idCuenta,
+                        (int) $cuenta['id_cliente'],
+                        $idPago,
+                        max(0, $idUsuario),
+                        round($importe, 2),
+                        $saldoFavor,
+                        $formaPagoNormalizada,
+                        $observacion,
+                    ]);
+                    $idRecibo = (int) $this->pdo->lastInsertId();
+                    $this->pdo->commit();
+                    $resultado = [
+                        'ok' => true,
+                        'id_recibo' => $idRecibo,
+                        'aplicado' => $aplicado,
+                        'saldo_favor' => $saldoFavor,
+                        'saldo_pendiente' => $saldoPendiente,
+                        'error' => '',
+                    ];
                 }
             } catch (\Throwable $throwable) {
                 if ($this->pdo->inTransaction()) {
                     $this->pdo->rollBack();
                 }
 
-                $resultado = ['ok' => false, 'id_recibo' => 0, 'error' => $throwable->getMessage()];
+                $resultado = [
+                    'ok' => false,
+                    'id_recibo' => 0,
+                    'aplicado' => 0,
+                    'saldo_favor' => 0,
+                    'error' => $throwable->getMessage(),
+                ];
             }
         }
 

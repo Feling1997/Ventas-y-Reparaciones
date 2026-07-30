@@ -12,10 +12,12 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Ventas\Clientes\Application\ListarClientes;
 use Ventas\Clientes\Domain\Entidades\Cliente;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
 use Ventas\Presupuestos\Application\GenerarPdfPresupuesto;
+use Ventas\Presupuestos\Application\ListarPresupuestosVista;
 use Ventas\Presupuestos\Application\ObtenerArchivoPdfPresupuesto;
 use Ventas\Presupuestos\Application\ObtenerDetallePresupuesto;
 use Ventas\Presupuestos\Application\RenderizarTicketPresupuesto;
@@ -30,10 +32,28 @@ final class PresupuestosController extends Controller
     public function index(Request $request, Container $container): View
     {
         $q = trim((string) $request->query('q', ''));
-        $presupuestos = $this->presupuestosParaIndice($container, $q);
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'id'),
+            (string) $request->query('direction', 'desc'),
+            ['id', 'cliente', 'fecha', 'subtotal', 'descuento', 'total'],
+            'id',
+            'desc'
+        );
+        $presupuestos = $this->presupuestosParaIndice(
+            $container,
+            $q,
+            $ordenamiento['sort'],
+            $ordenamiento['direction']
+        );
         $vista = view('presupuestos.index', [
             'q' => $q,
-            'presupuestos' => $this->paginar($presupuestos, $request, $q),
+            'presupuestos' => $this->paginar($presupuestos, $request, [
+                'q' => $q,
+                'sort' => $ordenamiento['sort'],
+                'direction' => $ordenamiento['direction'],
+            ]),
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
         ]);
 
         return $vista;
@@ -41,7 +61,19 @@ final class PresupuestosController extends Controller
 
     public function buscar(Request $request, Container $container): JsonResponse
     {
-        $presupuestos = $this->presupuestosParaIndice($container, trim((string) $request->query('q', '')));
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'id'),
+            (string) $request->query('direction', 'desc'),
+            ['id', 'cliente', 'fecha', 'subtotal', 'descuento', 'total'],
+            'id',
+            'desc'
+        );
+        $presupuestos = $this->presupuestosParaIndice(
+            $container,
+            trim((string) $request->query('q', '')),
+            $ordenamiento['sort'],
+            $ordenamiento['direction']
+        );
         $respuesta = response()->json($presupuestos);
 
         return $respuesta;
@@ -113,7 +145,7 @@ final class PresupuestosController extends Controller
         $respuesta = ($archivo['ok'] ?? false) === true
             ? response((string) $archivo['contenido'], 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="' . (string) ($archivo['nombre'] ?? 'presupuesto.pdf') . '"',
+                'Content-Disposition' => 'inline; filename="'.(string) ($archivo['nombre'] ?? 'presupuesto.pdf').'"',
             ])
             : response()->json([
                 'ok' => false,
@@ -138,18 +170,15 @@ final class PresupuestosController extends Controller
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function presupuestosParaIndice(Container $container, string $q): array
-    {
-        $presupuestos = [];
-        $id = (int) $q;
-
-        if ($id > 0) {
-            $presupuesto = $this->presupuestoJson($container, $id);
-
-            if ($presupuesto !== null) {
-                $presupuestos[] = $presupuesto;
-            }
-        }
+    private function presupuestosParaIndice(
+        Container $container,
+        string $q,
+        string $sort,
+        string $direction
+    ): array {
+        /** @var ListarPresupuestosVista $listarPresupuestosVista */
+        $listarPresupuestosVista = $container->get(ListarPresupuestosVista::class);
+        $presupuestos = $listarPresupuestosVista->ejecutar($q, $sort, $direction);
 
         return $presupuestos;
     }
@@ -181,7 +210,7 @@ final class PresupuestosController extends Controller
     }
 
     /**
-     * @param array<int, DetallePresupuesto> $detalles
+     * @param  array<int, DetallePresupuesto>  $detalles
      * @return array<int, array<string, mixed>>
      */
     private function detallesJson(array $detalles): array
@@ -208,7 +237,7 @@ final class PresupuestosController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $detalles
+     * @param  array<int, array<string, mixed>>  $detalles
      */
     private function subtotal(array $detalles): float
     {
@@ -222,7 +251,7 @@ final class PresupuestosController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $detalles
+     * @param  array<int, array<string, mixed>>  $detalles
      */
     private function descuento(array $detalles): float
     {
@@ -290,10 +319,10 @@ final class PresupuestosController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $presupuestos
+     * @param  array<int, array<string, mixed>>  $presupuestos
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    private function paginar(array $presupuestos, Request $request, string $q): LengthAwarePaginator
+    private function paginar(array $presupuestos, Request $request, array $query): LengthAwarePaginator
     {
         $pagina = max(1, (int) $request->query('page', 1));
         $porPagina = 10;
@@ -305,7 +334,7 @@ final class PresupuestosController extends Controller
             $pagina,
             [
                 'path' => $request->url(),
-                'query' => ['q' => $q],
+                'query' => array_filter($query, static fn (string $valor): bool => $valor !== ''),
             ]
         );
 

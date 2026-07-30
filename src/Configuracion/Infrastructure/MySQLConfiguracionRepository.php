@@ -34,24 +34,12 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $datos = $this->obtenerGeneral();
         $configuracion = $this->configuracionArcaBase();
         $empresa = is_array($configuracion['empresa'] ?? null) ? $configuracion['empresa'] : [];
-        $configuracion['empresa'] = array_merge($empresa, [
-            'nombre_comercio' => (string) $datos['nombre_comercio'],
-            'cuit' => (string) $datos['cuit'],
+        $configuracion['empresa'] = array_merge($empresa, $this->datosComprobanteVenta($datos), [
             'punto_venta' => (int) $datos['punto_venta'],
             'condicion_iva' => (string) $datos['condicion_iva'],
-            'razon_social' => $this->razonSocialParaComprobante($datos),
-            'domicilio' => $this->domicilioCompleto($datos),
-            'ingresos_brutos' => (string) $datos['ingresos_brutos'],
             'inicio_actividades' => (string) $datos['inicio_actividades'],
-            'telefonos' => (string) $datos['telefonos'],
-            'whatsapp' => (string) $datos['whatsapp'],
-            'email' => (string) $datos['email'],
-            'sitio_web' => (string) $datos['sitio_web'],
-            'formato_impresion_ticket' => (string) $datos['formato_impresion_ticket'],
-            'texto_pie_ticket' => (string) $datos['texto_pie_ticket'],
             'ticket_fuente' => (string) $datos['ticket_fuente'],
             'ticket_tamano_fuente' => (string) $datos['ticket_tamano_fuente'],
-            'logo_ticket' => (string) $datos['logo_ticket'],
             'ticket_imagen_completa' => (string) $datos['ticket_imagen_completa'],
             'ticket_logo_termico' => (string) $datos['ticket_logo_termico'],
         ]);
@@ -428,6 +416,40 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'punto_venta' => '1',
             'formato_impresion_ticket' => '80',
             'texto_pie_ticket' => 'Gracias por su compra',
+            'ventas_comprobante_nombre_comercio' => 'MI COMERCIO',
+            'ventas_comprobante_razon_social' => '',
+            'ventas_comprobante_cuit' => '',
+            'ventas_comprobante_ingresos_brutos' => '',
+            'ventas_comprobante_direccion' => '',
+            'ventas_comprobante_ciudad' => '',
+            'ventas_comprobante_provincia' => '',
+            'ventas_comprobante_codigo_postal' => '',
+            'ventas_comprobante_telefono' => '',
+            'ventas_comprobante_whatsapp' => '',
+            'ventas_comprobante_email' => '',
+            'ventas_comprobante_instagram' => '',
+            'ventas_comprobante_facebook' => '',
+            'ventas_comprobante_sitio_web' => '',
+            'ventas_comprobante_horarios' => '[]',
+            'ventas_comprobante_imagen' => '',
+            'ventas_comprobante_adaptar_monocromatica' => '0',
+            'ventas_comprobante_formato' => '80',
+            'ventas_comprobante_pie' => 'Gracias por su compra',
+            'ventas_comprobante_imprimir_nombre_comercio' => '1',
+            'ventas_comprobante_imprimir_razon_social' => '1',
+            'ventas_comprobante_imprimir_cuit' => '1',
+            'ventas_comprobante_imprimir_ingresos_brutos' => '1',
+            'ventas_comprobante_imprimir_direccion' => '1',
+            'ventas_comprobante_imprimir_ciudad' => '1',
+            'ventas_comprobante_imprimir_provincia' => '1',
+            'ventas_comprobante_imprimir_codigo_postal' => '1',
+            'ventas_comprobante_imprimir_telefono' => '1',
+            'ventas_comprobante_imprimir_whatsapp' => '1',
+            'ventas_comprobante_imprimir_email' => '1',
+            'ventas_comprobante_imprimir_instagram' => '1',
+            'ventas_comprobante_imprimir_facebook' => '1',
+            'ventas_comprobante_imprimir_sitio_web' => '1',
+            'ventas_comprobante_imprimir_horarios' => '1',
             'ticket_fuente' => 'Arial',
             'ticket_tamano_fuente' => '12',
             'controlar_stock_ventas' => '1',
@@ -501,7 +523,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
 
         if (str_contains($clave, 'color')) {
             $tipo = 'color';
-        } elseif (in_array($clave, ['ticket_imagen_completa', 'ticket_logo_termico'], true) || str_starts_with($clave, 'mostrar_') || str_contains($clave, '_habilitado') || str_contains($clave, '_auto') || str_contains($clave, '_sonido') || str_contains($clave, '_toasts') || str_contains($clave, '_alertas') || str_contains($clave, '_logs') || str_contains($clave, '_animaciones') || str_contains($clave, '_sombras') || str_contains($clave, '_escaner') || str_contains($clave, '_etiquetas')) {
+        } elseif (in_array($clave, ['ticket_imagen_completa', 'ticket_logo_termico'], true) || str_contains($clave, '_imprimir_') || str_ends_with($clave, '_adaptar_monocromatica') || str_starts_with($clave, 'mostrar_') || str_contains($clave, '_habilitado') || str_contains($clave, '_auto') || str_contains($clave, '_sonido') || str_contains($clave, '_toasts') || str_contains($clave, '_alertas') || str_contains($clave, '_logs') || str_contains($clave, '_animaciones') || str_contains($clave, '_sombras') || str_contains($clave, '_escaner') || str_contains($clave, '_etiquetas')) {
             $tipo = 'booleano';
         } elseif (str_contains($clave, 'decimales') || str_contains($clave, 'tiempo') || str_contains($clave, 'tamano') || in_array($clave, ['punto_venta', 'navbar_boton_opacidad', 'productos_cotizacion_dolar', 'ventas_interes_predeterminado', 'ventas_cuotas_maximas', 'ventas_aviso_vencimiento_dias'], true) || str_starts_with($clave, 'dolar_')) {
             $tipo = 'numero';
@@ -571,6 +593,8 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $texto = in_array($texto, ['claro', 'compacto', 'alto_contraste'], true) ? $texto : 'claro';
         } elseif ($clave === 'formato_impresion_ticket') {
             $texto = in_array($texto, ['58', '80', 'a4'], true) ? $texto : '80';
+        } elseif ($clave === 'ventas_comprobante_formato') {
+            $texto = in_array($texto, ['57', '58', '76', '80', '112', 'a4', 'a5', 'a6', 'carta', 'oficio'], true) ? $texto : '80';
         } elseif ($clave === 'backup_frecuencia') {
             $texto = in_array($texto, ['diario', 'semanal', 'manual'], true) ? $texto : 'diario';
         } elseif ($clave === 'backup_hora') {
@@ -664,6 +688,11 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $normalizados['backup_auto_local'] = $this->normalizarBooleano($datos['backup_auto_local'] ?? '1', '1');
         $normalizados['backup_auto_backblaze'] = $this->normalizarBooleano($datos['backup_auto_backblaze'] ?? '0', '0');
         $normalizados['formato_impresion_ticket'] = $this->normalizarOpcion((string) ($datos['formato_impresion_ticket'] ?? '80'), ['a4', '80', '58'], '80');
+        $normalizados['ventas_comprobante_formato'] = $this->normalizarOpcion(
+            (string) ($datos['ventas_comprobante_formato'] ?? '80'),
+            ['57', '58', '76', '80', '112', 'a4', 'a5', 'a6', 'carta', 'oficio'],
+            '80'
+        );
         $normalizados['ticket_fuente'] = $this->normalizarOpcion((string) ($datos['ticket_fuente'] ?? 'Arial'), ['Arial', 'Courier', 'Verdana', 'Tahoma'], 'Arial');
         $normalizados['ticket_tamano_fuente'] = (string) max(8, min(16, (int) ($datos['ticket_tamano_fuente'] ?? 12)));
         $normalizados['balanza_modo'] = $this->normalizarOpcion((string) ($datos['balanza_modo'] ?? 'auto'), ['auto', 'cantidad', 'importe'], 'auto');
@@ -713,32 +742,68 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         return $prefijos;
     }
 
-    private function razonSocialParaComprobante(array $datos): string
+    /**
+     * @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    private function datosComprobanteVenta(array $datos): array
     {
-        $razonSocial = trim((string) ($datos['razon_social'] ?? ''));
+        $direccion = trim((string) ($datos['ventas_comprobante_direccion'] ?? ''));
+        $ciudad = trim((string) ($datos['ventas_comprobante_ciudad'] ?? ''));
+        $provincia = trim((string) ($datos['ventas_comprobante_provincia'] ?? ''));
+        $codigoPostal = trim((string) ($datos['ventas_comprobante_codigo_postal'] ?? ''));
+        $partesDomicilio = array_values(array_filter(
+            [$direccion, $ciudad, $provincia, $codigoPostal],
+            static fn (string $valor): bool => $valor !== ''
+        ));
+        $configuracion = [
+            'nombre_comercio' => (string) ($datos['ventas_comprobante_nombre_comercio'] ?? ''),
+            'razon_social' => (string) ($datos['ventas_comprobante_razon_social'] ?? ''),
+            'cuit' => (string) ($datos['ventas_comprobante_cuit'] ?? ''),
+            'ingresos_brutos' => (string) ($datos['ventas_comprobante_ingresos_brutos'] ?? ''),
+            'direccion_comercio' => $direccion,
+            'ciudad' => $ciudad,
+            'provincia' => $provincia,
+            'codigo_postal' => $codigoPostal,
+            'domicilio' => implode(', ', $partesDomicilio),
+            'telefono_comercio' => (string) ($datos['ventas_comprobante_telefono'] ?? ''),
+            'telefonos' => (string) ($datos['ventas_comprobante_telefono'] ?? ''),
+            'whatsapp' => (string) ($datos['ventas_comprobante_whatsapp'] ?? ''),
+            'email' => (string) ($datos['ventas_comprobante_email'] ?? ''),
+            'instagram' => (string) ($datos['ventas_comprobante_instagram'] ?? ''),
+            'facebook' => (string) ($datos['ventas_comprobante_facebook'] ?? ''),
+            'sitio_web' => (string) ($datos['ventas_comprobante_sitio_web'] ?? ''),
+            'horario_comercial' => (string) ($datos['ventas_comprobante_horarios'] ?? '[]'),
+            'logo_ticket' => (string) ($datos['ventas_comprobante_imagen'] ?? ''),
+            'adaptar_imagen_monocromatica' => (string) ($datos['ventas_comprobante_adaptar_monocromatica'] ?? '0'),
+            'formato_impresion_ticket' => (string) ($datos['ventas_comprobante_formato'] ?? '80'),
+            'texto_pie_ticket' => (string) ($datos['ventas_comprobante_pie'] ?? ''),
+        ];
+        $camposImprimibles = [
+            'nombre_comercio',
+            'razon_social',
+            'cuit',
+            'ingresos_brutos',
+            'direccion',
+            'ciudad',
+            'provincia',
+            'codigo_postal',
+            'telefono',
+            'whatsapp',
+            'email',
+            'instagram',
+            'facebook',
+            'sitio_web',
+            'horarios',
+        ];
 
-        if ($razonSocial === '') {
-            $razonSocial = trim((string) ($datos['nombre_comercio'] ?? ''));
+        foreach ($camposImprimibles as $campo) {
+            $configuracion['imprimir_'.$campo] = (string) ($datos['ventas_comprobante_imprimir_'.$campo] ?? '1');
         }
+        $configuracion['imprimir_direccion_comercio'] = $configuracion['imprimir_direccion'];
+        $configuracion['imprimir_telefono_comercio'] = $configuracion['imprimir_telefono'];
 
-        return $razonSocial;
+        return $configuracion;
     }
 
-    private function domicilioCompleto(array $datos): string
-    {
-        $partes = [];
-        $claves = ['domicilio', 'localidad', 'provincia'];
-
-        foreach ($claves as $clave) {
-            $valor = trim((string) ($datos[$clave] ?? ''));
-
-            if ($valor !== '') {
-                $partes[] = $valor;
-            }
-        }
-
-        $domicilio = implode(', ', $partes);
-
-        return $domicilio;
-    }
 }

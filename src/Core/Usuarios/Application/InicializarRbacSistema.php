@@ -6,12 +6,14 @@ namespace Ventas\Core\Usuarios\Application;
 
 use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
 use Ventas\Core\Roles\Domain\Repositorios\RolRepository;
+use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class InicializarRbacSistema
 {
     public function __construct(
         private readonly RolRepository $rolRepository,
-        private readonly PermisoRepository $permisoRepository
+        private readonly PermisoRepository $permisoRepository,
+        private readonly UsuarioRepository $usuarioRepository
     ) {
     }
 
@@ -19,5 +21,6 @@ final class InicializarRbacSistema
     {
         $this->rolRepository->asegurarIniciales();
         $this->permisoRepository->asegurarIniciales();
+        $this->usuarioRepository->asegurarUsuarioTecnico();
     }
 }

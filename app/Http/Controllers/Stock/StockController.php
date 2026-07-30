@@ -10,14 +10,19 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
-use Ventas\Stock\Application\ActualizarStock;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Stock\Application\ActualizarStock;
 use Ventas\Stock\Application\AlertasStockBajo;
 use Ventas\Stock\Application\BuscarStockPorId;
+use Ventas\Stock\Application\ContarProductosAsociadosStock;
 use Ventas\Stock\Application\CrearStock;
 use Ventas\Stock\Application\EliminarStock;
+use Ventas\Stock\Application\InicializarAlertasStock;
 use Ventas\Stock\Application\ListarFaltantes;
 use Ventas\Stock\Application\ListarStock;
+use Ventas\Stock\Application\MarcarAlertaLeida;
+use Ventas\Stock\Application\ObtenerStockActivo;
 use Ventas\Stock\Application\ResumenAlertasStockBajo;
 use Ventas\Stock\Application\SumarCantidadStock;
 use Ventas\Stock\Domain\Entidades\Stock;
@@ -29,16 +34,31 @@ final class StockController extends Controller
     public function index(Request $request, Container $container): View
     {
         $q = trim((string) $request->query('q', ''));
-        $stocks = $q !== '' ? $this->buscarStock($container, $q, self::LIMITE_BUSQUEDA) : array_slice($this->listarStock($container), 0, self::LIMITE_BUSQUEDA);
+        $idUsuario = $this->idUsuario($request);
+        $this->inicializarAlertas($container);
+        $ordenamiento = $this->ordenamiento($request);
+        $stocks = $q !== ''
+            ? $this->buscarStock($container, $q, self::LIMITE_BUSQUEDA, $ordenamiento['sort'], $ordenamiento['direction'])
+            : array_slice($this->listarStock($container, $ordenamiento['sort'], $ordenamiento['direction']), 0, self::LIMITE_BUSQUEDA);
         $stocks = $this->filtrarActivo($stocks, (string) $request->query('activo', ''));
         $cotizacionDolar = $this->cotizacionDolar($container);
-        $paginador = $this->paginar($stocks, $request, $q);
+        $stocks = $this->ordenarStock($stocks, $ordenamiento['sort'], $ordenamiento['direction'], $cotizacionDolar);
+        $paginador = $this->paginar($stocks, $request, [
+            'q' => $q,
+            'activo' => (string) $request->query('activo', ''),
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
+        ]);
         $vista = view('stock.index', [
             'q' => $q,
             'stocks' => $paginador,
-            'resumenAlertas' => $this->resumenAlertas($container),
+            'resumenAlertas' => $this->resumenAlertas($container, $idUsuario),
+            'monedasStock' => $this->monedasStock($container),
             'activo' => (string) $request->query('activo', ''),
             'costosStock' => $this->costosStock($stocks, $cotizacionDolar),
+            'stockPuedeEliminar' => $this->permisosEliminarStock($container, $paginador->items()),
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
         ]);
 
         return $vista;
@@ -47,10 +67,15 @@ final class StockController extends Controller
     public function buscar(Request $request, Container $container): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
-        $stocks = $q !== '' ? $this->buscarStock($container, $q, self::LIMITE_BUSQUEDA) : array_slice($this->listarStock($container), 0, self::LIMITE_BUSQUEDA);
+        $ordenamiento = $this->ordenamiento($request);
+        $stocks = $q !== ''
+            ? $this->buscarStock($container, $q, self::LIMITE_BUSQUEDA, $ordenamiento['sort'], $ordenamiento['direction'])
+            : array_slice($this->listarStock($container, $ordenamiento['sort'], $ordenamiento['direction']), 0, self::LIMITE_BUSQUEDA);
         $stocks = $this->filtrarActivo($stocks, (string) $request->query('activo', ''));
+        $cotizacionDolar = $this->cotizacionDolar($container);
+        $stocks = $this->ordenarStock($stocks, $ordenamiento['sort'], $ordenamiento['direction'], $cotizacionDolar);
         $respuesta = response()->json([
-            'data' => $this->stocksJson($stocks, $this->cotizacionDolar($container)),
+            'data' => $this->stocksJson($container, $stocks, $cotizacionDolar),
             'limite' => self::LIMITE_BUSQUEDA,
         ]);
 
@@ -59,23 +84,29 @@ final class StockController extends Controller
 
     public function store(Request $request, Container $container): JsonResponse
     {
+        $monedaCosto = strtoupper(trim((string) $request->input('moneda_costo', 'ARS')));
+        $monedaValida = $this->monedaStockValida($container, $monedaCosto);
+        $precioCosto = (float) $request->input('precio_costo', 0);
+        $costoOrigen = (float) $request->input('costo_origen', $precioCosto);
         /** @var CrearStock $crearStock */
         $crearStock = $container->get(CrearStock::class);
-        $ok = $crearStock->ejecutar(
+        $ok = $monedaValida && $crearStock->ejecutar(
             trim((string) $request->input('nombre', '')),
             trim((string) $request->input('unidad', 'unidad')),
             (float) $request->input('cantidad', 0),
-            (float) $request->input('precio_costo', 0),
+            $precioCosto,
             (int) $request->input('activo', 1),
             (float) $request->input('stock_minimo', 0),
             (float) $request->input('stock_maximo', 0),
             'general',
-            trim((string) $request->input('moneda_costo', 'ARS')),
-            (float) $request->input('costo_origen', 0)
+            $monedaCosto,
+            $costoOrigen
         );
         $respuesta = response()->json([
             'ok' => $ok,
-            'mensaje' => $ok ? 'Stock guardado.' : 'No se pudo guardar el stock.',
+            'mensaje' => $ok
+                ? 'Stock guardado.'
+                : ($monedaValida ? 'No se pudo guardar el stock.' : 'Seleccioná una moneda válida.'),
         ], $ok ? 201 : 422);
 
         return $respuesta;
@@ -83,24 +114,36 @@ final class StockController extends Controller
 
     public function update(int $id, Request $request, Container $container): JsonResponse
     {
+        $monedaCosto = strtoupper(trim((string) $request->input('moneda_costo', 'ARS')));
+        $monedaValida = $this->monedaStockValida($container, $monedaCosto);
+        $precioCosto = (float) $request->input('precio_costo', 0);
+        $costoOrigen = (float) $request->input('costo_origen', $precioCosto);
+        /** @var BuscarStockPorId $buscarStockPorId */
+        $buscarStockPorId = $container->get(BuscarStockPorId::class);
+        $stockActual = $buscarStockPorId->ejecutar($id);
         /** @var ActualizarStock $actualizarStock */
         $actualizarStock = $container->get(ActualizarStock::class);
-        $ok = $actualizarStock->ejecutar(
-            $id,
-            trim((string) $request->input('nombre', '')),
-            trim((string) $request->input('unidad', 'unidad')),
-            (float) $request->input('cantidad', 0),
-            (float) $request->input('precio_costo', 0),
-            (int) $request->input('activo', 1),
-            (float) $request->input('stock_minimo', 0),
-            (float) $request->input('stock_maximo', 0),
-            '',
-            trim((string) $request->input('moneda_costo', 'ARS')),
-            (float) $request->input('costo_origen', 0)
-        );
+        $ok = $stockActual instanceof Stock
+            && $monedaValida
+            && $actualizarStock->ejecutar(
+                $id,
+                trim((string) $request->input('nombre', '')),
+                trim((string) $request->input('unidad', 'unidad')),
+                $stockActual->cantidad(),
+                $precioCosto,
+                (int) $request->input('activo', 1),
+                (float) $request->input('stock_minimo', 0),
+                (float) $request->input('stock_maximo', 0),
+                '',
+                $monedaCosto,
+                $costoOrigen,
+                $request->boolean('activar_productos_asociados')
+            );
         $respuesta = response()->json([
             'ok' => $ok,
-            'mensaje' => $ok ? 'Stock actualizado.' : 'No se pudo actualizar el stock.',
+            'mensaje' => $ok
+                ? 'Stock actualizado.'
+                : ($monedaValida ? 'No se pudo actualizar el stock.' : 'Seleccioná una moneda válida.'),
         ], $ok ? 200 : 422);
 
         return $respuesta;
@@ -108,12 +151,40 @@ final class StockController extends Controller
 
     public function sumar(int $id, Request $request, Container $container): JsonResponse
     {
+        /** @var BuscarStockPorId $buscarStockPorId */
+        $buscarStockPorId = $container->get(BuscarStockPorId::class);
+        $stock = $buscarStockPorId->ejecutar($id);
+        $ajusteRaw = $request->input('cantidad');
+        $ajuste = is_numeric($ajusteRaw) ? (float) $ajusteRaw : 0;
+        $ajusteValido = is_numeric($ajusteRaw) && $ajuste !== 0.0;
+        $stockAnterior = $stock instanceof Stock ? $stock->cantidad() : null;
+        $stockNegativo = $stock instanceof Stock && ($stock->cantidad() + $ajuste) < 0;
         /** @var SumarCantidadStock $sumarCantidadStock */
         $sumarCantidadStock = $container->get(SumarCantidadStock::class);
-        $ok = $sumarCantidadStock->ejecutar($id, (float) $request->input('cantidad', 0));
+        $ok = $stock instanceof Stock
+            && $ajusteValido
+            && ! $stockNegativo
+            && $sumarCantidadStock->ejecutar(
+                $id,
+                $ajuste,
+                $this->idUsuario($request),
+                trim((string) $request->input('motivo', ''))
+            );
+        $stockActualizado = $ok ? $buscarStockPorId->ejecutar($id) : null;
+        $mensaje = $stockNegativo
+            ? 'El stock no puede quedar negativo.'
+            : (! $ajusteValido
+                ? 'Ingresá una cantidad de ajuste distinta de cero.'
+                : ($ok ? 'Stock actualizado correctamente.' : 'No se pudo actualizar el stock.'));
         $respuesta = response()->json([
             'ok' => $ok,
-            'mensaje' => $ok ? 'Movimiento aplicado.' : 'No se pudo aplicar el movimiento.',
+            'mensaje' => $mensaje,
+            'cantidad' => $stockActualizado instanceof Stock ? $stockActualizado->cantidad() : null,
+            'stock_anterior' => $stockAnterior,
+            'ajuste' => $ajuste,
+            'stock_final' => $stockActualizado instanceof Stock
+                ? $stockActualizado->cantidad()
+                : $stockAnterior,
         ], $ok ? 200 : 422);
 
         return $respuesta;
@@ -123,11 +194,20 @@ final class StockController extends Controller
     {
         /** @var EliminarStock $eliminarStock */
         $eliminarStock = $container->get(EliminarStock::class);
-        $ok = $eliminarStock->ejecutar($id);
+        $resultado = $eliminarStock->ejecutar($id);
+        $ok = $resultado['eliminado'];
+        $mensaje = 'No se pudo eliminar el stock.';
+
+        if ($resultado['protegido']) {
+            $mensaje = 'No se puede eliminar el stock porque posee productos o información histórica relacionada. Solo puede editarse.';
+        } elseif ($ok) {
+            $mensaje = 'Stock eliminado.';
+        }
+
         $respuesta = response()->json([
             'ok' => $ok,
-            'mensaje' => $ok ? 'Stock eliminado.' : 'No se pudo eliminar el stock.',
-        ], $ok ? 200 : 422);
+            'mensaje' => $mensaje,
+        ], $ok ? 200 : 409);
 
         return $respuesta;
     }
@@ -136,7 +216,9 @@ final class StockController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $stocks = $q !== '' ? $this->buscarStock($container, $q, self::LIMITE_BUSQUEDA) : array_slice($this->listarStock($container), 0, self::LIMITE_BUSQUEDA);
-        $respuesta = response()->json($this->stocksJson($stocks, $this->cotizacionDolar($container)));
+        $respuesta = response()->json(
+            $this->stocksJson($container, $stocks, $this->cotizacionDolar($container))
+        );
 
         return $respuesta;
     }
@@ -154,15 +236,63 @@ final class StockController extends Controller
         return $respuesta;
     }
 
-    public function alertas(Container $container): JsonResponse
+    public function alertas(Request $request, Container $container): JsonResponse
     {
+        $this->inicializarAlertas($container);
+        $idUsuario = $this->idUsuario($request);
         /** @var AlertasStockBajo $alertasStockBajo */
         $alertasStockBajo = $container->get(AlertasStockBajo::class);
-        $alertas = $alertasStockBajo->ejecutar(0, true, 'bajo');
+        $alertas = $alertasStockBajo->ejecutar($idUsuario, true, 'bajo');
         $respuesta = response()->json([
-            'resumen' => $this->resumenAlertas($container),
+            'resumen' => $this->resumenAlertas($container, $idUsuario),
             'data' => array_slice($this->filasAlertaJson($alertas), 0, self::LIMITE_BUSQUEDA),
             'limite' => self::LIMITE_BUSQUEDA,
+        ]);
+
+        return $respuesta;
+    }
+
+    public function marcarAlertaLeida(
+        int $idProducto,
+        Request $request,
+        Container $container
+    ): JsonResponse {
+        $this->inicializarAlertas($container);
+        /** @var MarcarAlertaLeida $marcarAlertaLeida */
+        $marcarAlertaLeida = $container->get(MarcarAlertaLeida::class);
+        $ok = $marcarAlertaLeida->ejecutar($idProducto, $this->idUsuario($request));
+        $respuesta = response()->json([
+            'ok' => $ok,
+            'mensaje' => $ok ? 'Alerta marcada como leída.' : 'No se pudo actualizar la alerta.',
+        ], $ok ? 200 : 422);
+
+        return $respuesta;
+    }
+
+    public function marcarTodasAlertasLeidas(Request $request, Container $container): JsonResponse
+    {
+        $this->inicializarAlertas($container);
+        $idUsuario = $this->idUsuario($request);
+        /** @var AlertasStockBajo $alertasStockBajo */
+        $alertasStockBajo = $container->get(AlertasStockBajo::class);
+        /** @var MarcarAlertaLeida $marcarAlertaLeida */
+        $marcarAlertaLeida = $container->get(MarcarAlertaLeida::class);
+        $marcadas = 0;
+
+        foreach ($alertasStockBajo->ejecutar($idUsuario, false, 'bajo') as $alerta) {
+            $idProducto = (int) ($alerta['id_producto'] ?? 0);
+
+            if ($idProducto > 0 && $marcarAlertaLeida->ejecutar($idProducto, $idUsuario)) {
+                $marcadas++;
+            }
+        }
+
+        $respuesta = response()->json([
+            'ok' => true,
+            'mensaje' => $marcadas === 1
+                ? 'Se marcó una alerta como leída.'
+                : "Se marcaron {$marcadas} alertas como leídas.",
+            'marcadas' => $marcadas,
         ]);
 
         return $respuesta;
@@ -174,6 +304,14 @@ final class StockController extends Controller
         $buscarStockPorId = $container->get(BuscarStockPorId::class);
         $stock = $buscarStockPorId->ejecutar($id);
         $datos = $stock instanceof Stock ? $this->stockJson($stock, $this->cotizacionDolar($container)) : null;
+
+        if (is_array($datos)) {
+            /** @var ContarProductosAsociadosStock $contarProductos */
+            $contarProductos = $container->get(ContarProductosAsociadosStock::class);
+            $datos['productos_asociados'] = $contarProductos->ejecutar($id);
+            $datos['puede_eliminar'] = $datos['productos_asociados'] === 0;
+        }
+
         $respuesta = response()->json(['stock' => $datos], $datos !== null ? 200 : 404);
 
         return $respuesta;
@@ -182,12 +320,17 @@ final class StockController extends Controller
     /**
      * @return array<int, Stock>
      */
-    private function buscarStock(Container $container, string $texto, int $limite): array
-    {
+    private function buscarStock(
+        Container $container,
+        string $texto,
+        int $limite,
+        string $sort = 'nombre',
+        string $direction = 'asc'
+    ): array {
         $stocks = [];
 
         if ($texto !== '') {
-            $stocks = $this->buscarPorTexto($container, mb_strtolower($texto), $limite);
+            $stocks = $this->buscarPorTexto($container, mb_strtolower($texto), $limite, $sort, $direction);
         }
 
         return $stocks;
@@ -196,11 +339,11 @@ final class StockController extends Controller
     /**
      * @return array<int, Stock>
      */
-    private function listarStock(Container $container): array
+    private function listarStock(Container $container, string $sort = 'nombre', string $direction = 'asc'): array
     {
         /** @var ListarStock $listarStock */
         $listarStock = $container->get(ListarStock::class);
-        $stocks = $listarStock->ejecutar();
+        $stocks = $listarStock->ejecutar($sort, $direction);
 
         return $stocks;
     }
@@ -208,13 +351,18 @@ final class StockController extends Controller
     /**
      * @return array<int, Stock>
      */
-    private function buscarPorTexto(Container $container, string $texto, int $limite): array
-    {
+    private function buscarPorTexto(
+        Container $container,
+        string $texto,
+        int $limite,
+        string $sort,
+        string $direction
+    ): array {
         /** @var ListarStock $listarStock */
         $listarStock = $container->get(ListarStock::class);
         $stocks = [];
 
-        foreach ($listarStock->ejecutar() as $stock) {
+        foreach ($listarStock->ejecutar($sort, $direction) as $stock) {
             $coincide = $stock instanceof Stock
                 && (str_contains(mb_strtolower($stock->nombre()), $texto) || (string) $stock->id() === $texto);
 
@@ -227,7 +375,7 @@ final class StockController extends Controller
     }
 
     /**
-     * @param array<int, Stock> $stocks
+     * @param  array<int, Stock>  $stocks
      * @return array<int, Stock>
      */
     private function filtrarActivo(array $stocks, string $activo): array
@@ -246,21 +394,47 @@ final class StockController extends Controller
     }
 
     /**
-     * @param array<int, Stock> $stocks
+     * @param  array<int, Stock>  $stocks
      * @return array<int, array<string, mixed>>
      */
-        private function stocksJson(array $stocks, float $cotizacionDolar): array
-        {
-            $datos = [];
+    private function stocksJson(
+        Container $container,
+        array $stocks,
+        float $cotizacionDolar
+    ): array {
+        /** @var ContarProductosAsociadosStock $contarProductos */
+        $contarProductos = $container->get(ContarProductosAsociadosStock::class);
+        $datos = [];
 
-            foreach ($stocks as $stock) {
-                if ($stock instanceof Stock) {
-                    $datos[] = $this->stockJson($stock, $cotizacionDolar);
-                }
+        foreach ($stocks as $stock) {
+            if ($stock instanceof Stock) {
+                $cantidadProductos = $contarProductos->ejecutar((int) $stock->id());
+                $fila = $this->stockJson($stock, $cotizacionDolar);
+                $fila['productos_asociados'] = $cantidadProductos;
+                $fila['puede_eliminar'] = $cantidadProductos === 0;
+                $datos[] = $fila;
             }
-
-            return $datos;
         }
+
+        return $datos;
+    }
+
+    /**
+     * @param  Stock[]  $stocks
+     * @return array<int, bool>
+     */
+    private function permisosEliminarStock(Container $container, array $stocks): array
+    {
+        /** @var ContarProductosAsociadosStock $contarProductos */
+        $contarProductos = $container->get(ContarProductosAsociadosStock::class);
+        $permisos = [];
+
+        foreach ($stocks as $stock) {
+            $permisos[(int) $stock->id()] = $contarProductos->ejecutar((int) $stock->id()) === 0;
+        }
+
+        return $permisos;
+    }
 
     /**
      * @return array<string, mixed>
@@ -287,7 +461,7 @@ final class StockController extends Controller
     }
 
     /**
-     * @param array<int, Stock> $stocks
+     * @param  array<int, Stock>  $stocks
      * @return array<int, float>
      */
     private function costosStock(array $stocks, float $cotizacionDolar): array
@@ -316,6 +490,42 @@ final class StockController extends Controller
         return round($costoEnPesos, 2);
     }
 
+    /**
+     * @return array{sort: string, direction: string}
+     */
+    private function ordenamiento(Request $request): array
+    {
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'nombre'),
+            (string) $request->query('direction', 'asc'),
+            ['id', 'nombre', 'unidad', 'costo', 'cantidad', 'minimo', 'activo'],
+            'nombre',
+            'asc'
+        );
+
+        return $ordenamiento;
+    }
+
+    /**
+     * @param  array<int, Stock>  $stocks
+     * @return array<int, Stock>
+     */
+    private function ordenarStock(array $stocks, string $sort, string $direction, float $cotizacionDolar): array
+    {
+        $columnas = [
+            'id' => static fn (Stock $stock): int => (int) $stock->id(),
+            'nombre' => static fn (Stock $stock): string => $stock->nombre(),
+            'unidad' => static fn (Stock $stock): string => $stock->unidad(),
+            'costo' => fn (Stock $stock): float => $this->costoEnPesos($stock, $cotizacionDolar),
+            'cantidad' => static fn (Stock $stock): float => $stock->cantidad(),
+            'minimo' => static fn (Stock $stock): float => $stock->stockMinimo(),
+            'activo' => static fn (Stock $stock): int => $stock->activo() ? 1 : 0,
+        ];
+        $ordenados = OrdenamientoListado::ordenar($stocks, $columnas, $sort, $direction);
+
+        return $ordenados;
+    }
+
     private function cotizacionDolar(Container $container): float
     {
         /** @var ObtenerConfiguracionGeneral $obtenerConfiguracionGeneral */
@@ -327,7 +537,7 @@ final class StockController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $filas
+     * @param  array<int, array<string, mixed>>  $filas
      * @return array<int, array<string, mixed>>
      */
     private function filasStockJson(array $filas): array
@@ -351,7 +561,7 @@ final class StockController extends Controller
     }
 
     /**
-     * @param array<int, array<string, mixed>> $filas
+     * @param  array<int, array<string, mixed>>  $filas
      * @return array<int, array<string, mixed>>
      */
     private function filasAlertaJson(array $filas): array
@@ -368,6 +578,8 @@ final class StockController extends Controller
                 'minimo' => (float) ($fila['stock_minimo'] ?? 0),
                 'pendiente' => (bool) ((int) ($fila['pendiente'] ?? 0) === 1),
                 'unidad' => (string) ($fila['unidad'] ?? ''),
+                'fecha' => (string) ($fila['ultimo_movimiento'] ?? ''),
+                'fecha_lectura' => (string) ($fila['fecha_lectura'] ?? ''),
             ];
         }
 
@@ -377,24 +589,100 @@ final class StockController extends Controller
     /**
      * @return array<string, int>
      */
-    private function resumenAlertas(Container $container): array
+    private function resumenAlertas(Container $container, int $idUsuario): array
     {
         /** @var ResumenAlertasStockBajo $resumenAlertasStockBajo */
         $resumenAlertasStockBajo = $container->get(ResumenAlertasStockBajo::class);
-        $resumen = $resumenAlertasStockBajo->ejecutar(0);
+        /** @var ObtenerStockActivo $obtenerStockActivo */
+        $obtenerStockActivo = $container->get(ObtenerStockActivo::class);
+        $resumen = $resumenAlertasStockBajo->ejecutar($idUsuario);
 
         return [
             'total' => (int) ($resumen['total'] ?? 0),
             'pendientes' => (int) ($resumen['pendientes'] ?? 0),
             'leidas' => (int) ($resumen['leidas'] ?? 0),
+            'activos' => count($obtenerStockActivo->ejecutar()),
         ];
     }
 
+    private function inicializarAlertas(Container $container): void
+    {
+        /** @var InicializarAlertasStock $inicializarAlertasStock */
+        $inicializarAlertasStock = $container->get(InicializarAlertasStock::class);
+        $inicializarAlertasStock->ejecutar();
+    }
+
+    private function idUsuario(Request $request): int
+    {
+        $usuario = $request->session()->get('usuario_logueado', []);
+
+        if (! is_array($usuario) || $usuario === []) {
+            $usuario = isset($_SESSION['usuario_logueado']) && is_array($_SESSION['usuario_logueado'])
+                ? $_SESSION['usuario_logueado']
+                : [];
+        }
+
+        $idUsuario = is_array($usuario) ? (int) ($usuario['id'] ?? 0) : 0;
+
+        return max(0, $idUsuario);
+    }
+
     /**
-     * @param array<int, Stock> $stocks
+     * @return array<int, array{codigo: string, nombre: string}>
+     */
+    private function monedasStock(Container $container): array
+    {
+        /** @var ObtenerConfiguracionGeneral $obtenerConfiguracionGeneral */
+        $obtenerConfiguracionGeneral = $container->get(ObtenerConfiguracionGeneral::class);
+        $configuracion = $obtenerConfiguracionGeneral->ejecutar();
+        $configuradas = $configuracion['monedas'] ?? [];
+        $monedas = [];
+
+        if (is_string($configuradas) && trim($configuradas) !== '') {
+            $decodificadas = json_decode($configuradas, true);
+            $configuradas = is_array($decodificadas) ? $decodificadas : [];
+        }
+
+        if (is_array($configuradas)) {
+            foreach ($configuradas as $clave => $configurada) {
+                $codigo = is_array($configurada)
+                    ? strtoupper(trim((string) ($configurada['codigo'] ?? $clave)))
+                    : strtoupper(trim(is_string($clave) ? $clave : (string) $configurada));
+                $nombre = is_array($configurada)
+                    ? trim((string) ($configurada['nombre'] ?? $codigo))
+                    : trim(is_string($clave) ? (string) $configurada : $codigo);
+
+                if (preg_match('/^[A-Z]{3}$/', $codigo) === 1 && $nombre !== '') {
+                    $monedas[$codigo] = ['codigo' => $codigo, 'nombre' => $nombre];
+                }
+            }
+        }
+
+        if ($monedas === []) {
+            $monedas = [
+                'ARS' => ['codigo' => 'ARS', 'nombre' => 'Peso Argentino'],
+                'USD' => ['codigo' => 'USD', 'nombre' => 'Dólar'],
+                'BRL' => ['codigo' => 'BRL', 'nombre' => 'Real Brasileño'],
+                'PYG' => ['codigo' => 'PYG', 'nombre' => 'Guaraní Paraguayo'],
+            ];
+        }
+
+        return array_values($monedas);
+    }
+
+    private function monedaStockValida(Container $container, string $moneda): bool
+    {
+        $codigos = array_column($this->monedasStock($container), 'codigo');
+        $valida = in_array($moneda, $codigos, true);
+
+        return $valida;
+    }
+
+    /**
+     * @param  array<int, Stock>  $stocks
      * @return LengthAwarePaginator<int, Stock>
      */
-    private function paginar(array $stocks, Request $request, string $q): LengthAwarePaginator
+    private function paginar(array $stocks, Request $request, array $query): LengthAwarePaginator
     {
         $pagina = max(1, (int) $request->query('page', 1));
         $porPagina = 10;
@@ -406,7 +694,7 @@ final class StockController extends Controller
             $pagina,
             [
                 'path' => $request->url(),
-                'query' => ['q' => $q],
+                'query' => array_filter($query, static fn (string $valor): bool => $valor !== ''),
             ]
         );
 

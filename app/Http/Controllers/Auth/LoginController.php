@@ -50,7 +50,7 @@ final class LoginController extends Controller
                 $request->session()->put('usuario_logueado', $resultado['usuario']);
             }
 
-            $respuesta = redirect()->intended('/usuarios');
+            $respuesta = redirect()->intended($this->rutaInicial((array) ($resultado['usuario'] ?? [])));
         } else {
             $respuesta = back()
                 ->withErrors(['usuario' => (string) ($resultado['error'] ?? 'No se pudo iniciar sesion.')])
@@ -77,11 +77,13 @@ final class LoginController extends Controller
 
         if ($ok) {
             $rol = $usuario->roles->first();
-            $permisos = $usuario->roles
-                ->flatMap(static fn ($rolItem) => $rolItem->permisos->pluck('codigo'))
-                ->unique()
-                ->values()
-                ->all();
+            $permisos = $usuario->getRawOriginal('permisos') !== null
+                ? array_values(array_filter(array_map('strval', $usuario->permisos ?? [])))
+                : $usuario->roles
+                    ->flatMap(static fn ($rolItem) => $rolItem->permisos->pluck('codigo'))
+                    ->unique()
+                    ->values()
+                    ->all();
             $datosUsuario = [
                 'id' => (int) $usuario->id,
                 'usuario' => (string) $usuario->usuario,
@@ -98,5 +100,39 @@ final class LoginController extends Controller
         }
 
         return $resultado;
+    }
+
+    /**
+     * @param array<string, mixed> $usuario
+     */
+    private function rutaInicial(array $usuario): string
+    {
+        $permisos = array_values(array_filter(array_map('strval', (array) ($usuario['permisos'] ?? []))));
+        $rol = strtoupper((string) ($usuario['rol'] ?? ''));
+        $ruta = '/usuarios';
+        $destinos = [
+            'ventas.crear' => '/ventas/nueva',
+            'ventas.ver' => '/ventas',
+            'clientes.ver' => '/clientes',
+            'productos.ver' => '/productos',
+            'stock.ver' => '/stock',
+            'cuentascorrientes.ver' => '/cuentas-corrientes',
+            'presupuestos.ver' => '/presupuestos',
+            'exportaciones.ver' => '/exportaciones',
+            'importaciones.ver' => '/exportaciones',
+            'reparaciones.ver' => '/reparaciones',
+        ];
+
+        if (!in_array($rol, ['ADMIN', 'ADMIN_INTERNO'], true)) {
+            $ruta = '/estado';
+
+            foreach ($destinos as $permiso => $destino) {
+                if ($ruta === '/estado' && in_array($permiso, $permisos, true)) {
+                    $ruta = $destino;
+                }
+            }
+        }
+
+        return $ruta;
     }
 }

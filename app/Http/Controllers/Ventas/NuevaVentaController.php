@@ -65,11 +65,15 @@ final class NuevaVentaController extends Controller
             'fecha_desde' => trim((string) $request->query('fecha_desde', '')),
             'fecha_hasta' => trim((string) $request->query('fecha_hasta', '')),
             'tipo_comprobante' => max(0, (int) $request->query('tipo_comprobante', 0)),
+            'sort' => trim((string) $request->query('sort', 'fecha')),
+            'direction' => trim((string) $request->query('direction', 'desc')),
             'pagina' => max(1, (int) $request->query('page', 1)),
         ];
         /** @var ConsultarVentas $consultarVentas */
         $consultarVentas = $container->get(ConsultarVentas::class);
         $resultado = $consultarVentas->ejecutar($filtros);
+        $filtros['sort'] = $resultado['sort'];
+        $filtros['direction'] = $resultado['direction'];
         $ventas = new LengthAwarePaginator(
             $resultado['items'],
             $resultado['total'],
@@ -203,7 +207,7 @@ final class NuevaVentaController extends Controller
             $resultado['tipo_operacion'] = 'presupuesto';
             $resultado['mensaje'] = ($resultado['ok'] ?? false) === true ? 'Operación guardada correctamente.' : '';
             $resultado['url_impresion'] = $idPresupuesto > 0
-                ? route('presupuestos.ticket', ['id' => $idPresupuesto, 'auto_print' => 1])
+                ? route('presupuestos.ticket', ['id' => $idPresupuesto])
                 : '';
             $estado = ($resultado['ok'] ?? false) === true ? 200 : 422;
         } else {
@@ -219,18 +223,22 @@ final class NuevaVentaController extends Controller
                 'tipo_tarjeta' => (string) $request->input('tipo_tarjeta', ''),
                 'cuotas_tarjeta' => (int) $request->input('cuotas_tarjeta', 1),
                 'imprimir_ticket' => false,
-                'cc_cuotas' => max(1, (int) $request->input('cc_cuotas', 1)),
-                'cc_fecha_inicio' => (string) $request->input('cc_fecha_inicio', date('Y-m-d')),
+                'cc_cuotas' => (int) $request->input('cc_cuotas', 1),
+                'cc_fecha_inicio' => (string) $request->input('cc_fecha_inicio', ''),
                 'cc_observaciones' => trim((string) $request->input('cc_observaciones', '')),
                 'cc_tipo_interes' => (string) $request->input('cc_tipo_interes', 'TOTAL'),
                 'cc_interes' => (float) $request->input('cc_interes', 0),
+                'cc_modalidad_vencimiento' => (string) $request->input('cc_modalidad_vencimiento', 'INTERVALO'),
+                'cc_intervalo_cantidad' => (int) $request->input('cc_intervalo_cantidad', 1),
+                'cc_intervalo_unidad' => (string) $request->input('cc_intervalo_unidad', 'MESES'),
+                'cc_dia_fijo' => $request->input('cc_dia_fijo'),
             ]);
             $idVenta = (int) ($resultado['id_venta'] ?? 0);
             $resultado['id_operacion'] = $idVenta;
             $resultado['tipo_operacion'] = 'ticket';
             $resultado['mensaje'] = ($resultado['ok'] ?? false) === true ? 'Operación guardada correctamente.' : (string) ($resultado['mensaje'] ?? '');
             $resultado['url_impresion'] = $idVenta > 0
-                ? route('ventas.imprimir', ['id' => $idVenta, 'auto_print' => 1])
+                ? route('ventas.imprimir', ['id' => $idVenta])
                 : '';
             $estado = ($resultado['ok'] ?? false) === true ? 200 : 422;
         }

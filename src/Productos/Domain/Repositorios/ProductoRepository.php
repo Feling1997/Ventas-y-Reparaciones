@@ -81,6 +81,10 @@ interface ProductoRepository
         int $activo
     ): bool;
 
+    public function tieneHistorialAsociado(int $id): bool;
+
+    public function eliminar(int $id): bool;
+
     public function eliminarNoVendidos(): int;
 
     public function eliminarNoVendido(): int;

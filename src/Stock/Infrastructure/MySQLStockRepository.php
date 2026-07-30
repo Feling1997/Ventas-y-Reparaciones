@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Stock\Infrastructure;
 
 use PDO;
+use Ventas\Core\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Stock\Domain\Entidades\Stock;
 use Ventas\Stock\Domain\Repositorios\StockRepository;
 
@@ -14,15 +15,15 @@ final class MySQLStockRepository implements StockRepository
 
     private bool $alertasStockInicializadas = false;
 
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
+    public function __construct(private readonly PDO $pdo) {}
 
-    public function listar(): array
+    public function listar(string $orden = 'nombre', string $direccion = 'asc'): array
     {
         $stocks = [];
+        $ordenColumna = $this->columnaOrdenListado($orden);
+        $direccionSql = strtolower($direccion) === 'desc' ? 'DESC' : 'ASC';
         $statement = $this->pdo->prepare(
-            'SELECT s.id,
+            "SELECT s.id,
                     s.nombre,
                     s.unidad,
                     s.tipo_stock,
@@ -39,7 +40,7 @@ final class MySQLStockRepository implements StockRepository
              LEFT JOIN unidades_medida um
              ON um.abreviatura COLLATE utf8mb4_unicode_ci =
              s.unidad COLLATE utf8mb4_unicode_ci
-             ORDER BY s.nombre ASC, s.id ASC'
+             ORDER BY {$ordenColumna} {$direccionSql}, s.id ASC"
         );
 
         $statement->execute();
@@ -50,6 +51,22 @@ final class MySQLStockRepository implements StockRepository
         }
 
         return $stocks;
+    }
+
+    private function columnaOrdenListado(string $orden): string
+    {
+        $columnas = [
+            'id' => 's.id',
+            'nombre' => 's.nombre',
+            'unidad' => 's.unidad',
+            'costo' => 's.precio_costo',
+            'cantidad' => 's.cantidad',
+            'minimo' => 's.stock_minimo',
+            'activo' => 's.activo',
+        ];
+        $columna = $columnas[$orden] ?? $columnas['nombre'];
+
+        return $columna;
     }
 
     public function buscarPorId(int $id): ?Stock
@@ -179,12 +196,16 @@ final class MySQLStockRepository implements StockRepository
         float $stockMaximo = 0,
         string $tipoStock = '',
         string $monedaCosto = '',
-        float $costoOrigen = 0
+        float $costoOrigen = 0,
+        bool $activarProductosAsociados = false
     ): bool {
         $ok = false;
 
         try {
-            $statementAnterior = $this->pdo->prepare('SELECT tipo_stock, activo FROM stock WHERE id = ? LIMIT 1');
+            $this->pdo->beginTransaction();
+            $statementAnterior = $this->pdo->prepare(
+                'SELECT nombre, tipo_stock, activo FROM stock WHERE id = ? LIMIT 1 FOR UPDATE'
+            );
             $statementAnterior->execute([$id]);
             $stockAnterior = $statementAnterior->fetch();
 
@@ -225,10 +246,47 @@ final class MySQLStockRepository implements StockRepository
                 ]);
             }
 
-            if ($ok && is_array($stockAnterior) && (string) $stockAnterior['tipo_stock'] === 'general' && (int) $stockAnterior['activo'] === 1 && $activo === 0) {
-                $this->desactivarProductosAsociados($id);
+            $esStockGeneral = $ok
+                && is_array($stockAnterior)
+                && (string) $stockAnterior['tipo_stock'] === Stock::TIPO_GENERAL;
+            $seDesactiva = $esStockGeneral
+                && (int) $stockAnterior['activo'] === 1
+                && $activo === 0;
+            $seActivaConProductos = $esStockGeneral
+                && (int) $stockAnterior['activo'] === 0
+                && $activo === 1
+                && $activarProductosAsociados;
+
+            if ($seDesactiva) {
+                $this->actualizarEstadoProductosAsociados($id, 0);
+            } elseif ($seActivaConProductos) {
+                $this->actualizarEstadoProductosAsociados($id, 1);
+            }
+
+            $cambioNombreGeneral = $ok
+                && is_array($stockAnterior)
+                && (string) $stockAnterior['tipo_stock'] === Stock::TIPO_GENERAL
+                && ! NombreBaseProductoStock::sonIguales((string) $stockAnterior['nombre'], $nombre);
+
+            if ($cambioNombreGeneral) {
+                $this->sincronizarNombresProductos(
+                    $id,
+                    (string) $stockAnterior['nombre'],
+                    $nombre
+                );
+            }
+
+            if ($ok) {
+                $this->reiniciarLecturasResueltas($id);
+                $this->pdo->commit();
+            } else {
+                $this->pdo->rollBack();
             }
         } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
             registrar_log('Stock::actualizar', $e->getMessage());
             $ok = false;
         }
@@ -236,28 +294,89 @@ final class MySQLStockRepository implements StockRepository
         return $ok;
     }
 
-    private function desactivarProductosAsociados(int $idStock): void
+    private function actualizarEstadoProductosAsociados(int $idStock, int $activo): void
     {
-        try {
-            $statement = $this->pdo->prepare('UPDATE productos SET activo = 0 WHERE id_stock = ?');
-            $statement->execute([$idStock]);
-        } catch (\Throwable $e) {
-            registrar_log('Stock::desactivarProductosAsociados', $e->getMessage());
+        $statement = $this->pdo->prepare('UPDATE productos SET activo = ? WHERE id_stock = ?');
+        $statement->execute([$activo === 1 ? 1 : 0, $idStock]);
+    }
+
+    private function sincronizarNombresProductos(
+        int $idStock,
+        string $nombreAnterior,
+        string $nombreNuevo
+    ): void {
+        $statement = $this->pdo->prepare(
+            'SELECT id, nombre FROM productos WHERE id_stock = ? FOR UPDATE'
+        );
+        $statement->execute([$idStock]);
+        $productos = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $actualizar = $this->pdo->prepare('UPDATE productos SET nombre = ? WHERE id = ?');
+
+        foreach ($productos as $producto) {
+            $nombreActual = (string) ($producto['nombre'] ?? '');
+            $nombreSincronizado = NombreBaseProductoStock::reemplazar(
+                $nombreActual,
+                $nombreAnterior,
+                $nombreNuevo
+            );
+
+            if ($nombreSincronizado !== $nombreActual) {
+                $actualizar->execute([$nombreSincronizado, (int) $producto['id']]);
+            }
         }
     }
 
-    public function sumarCantidad(int $id, float $cantidad): bool
-    {
+    public function sumarCantidad(
+        int $id,
+        float $cantidad,
+        int $idUsuario = 0,
+        string $motivo = ''
+    ): bool {
         $ok = false;
 
         try {
-            if ($cantidad < 0) {
-                $cantidad = 0;
+            $this->pdo->beginTransaction();
+            $consulta = $this->pdo->prepare(
+                'SELECT cantidad FROM stock WHERE id = ? LIMIT 1 FOR UPDATE'
+            );
+            $consulta->execute([$id]);
+            $fila = $consulta->fetch(PDO::FETCH_ASSOC);
+            $stockAnterior = is_array($fila) ? (float) ($fila['cantidad'] ?? 0) : 0;
+            $stockFinal = $stockAnterior + $cantidad;
+            $puedeActualizar = is_array($fila) && $stockFinal >= 0;
+
+            if ($puedeActualizar) {
+                $actualizar = $this->pdo->prepare(
+                    'UPDATE stock SET cantidad = ? WHERE id = ?'
+                );
+                $actualizado = $actualizar->execute([$stockFinal, $id]);
+                $historial = $this->pdo->prepare(
+                    'INSERT INTO stock_movimientos
+                        (id_stock, stock_anterior, ajuste, stock_final, motivo, id_usuario)
+                     VALUES (?, ?, ?, ?, ?, ?)'
+                );
+                $registrado = $actualizado && $historial->execute([
+                    $id,
+                    $stockAnterior,
+                    $cantidad,
+                    $stockFinal,
+                    trim($motivo) !== '' ? trim($motivo) : null,
+                    max(0, $idUsuario),
+                ]);
+                $ok = $actualizado && $registrado;
             }
 
-            $statement = $this->pdo->prepare('UPDATE stock SET cantidad = cantidad + ? WHERE id = ?');
-            $ok = $statement->execute([$cantidad, $id]);
+            if ($ok) {
+                $this->reiniciarLecturasResueltas($id);
+                $this->pdo->commit();
+            } else {
+                $this->pdo->rollBack();
+            }
         } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
             registrar_log('Stock::sumarCantidad', $e->getMessage());
             $ok = false;
         }
@@ -289,8 +408,10 @@ final class MySQLStockRepository implements StockRepository
         $rel = false;
 
         try {
-            $statement = $this->pdo->prepare('SELECT id FROM productos WHERE id_stock = ? LIMIT 1');
-            $statement->execute([$idStock]);
+            $statement = $this->pdo->prepare(
+                'SELECT id FROM productos WHERE id_stock = ? OR id_asociado = ? LIMIT 1'
+            );
+            $statement->execute([$idStock, $idStock]);
             $row = $statement->fetch();
 
             if (is_array($row)) {
@@ -308,8 +429,10 @@ final class MySQLStockRepository implements StockRepository
         $ok = false;
 
         try {
-            $statement = $this->pdo->prepare('DELETE FROM stock WHERE id = ?');
-            $ok = $statement->execute([$id]);
+            if (! $this->estaAsociadoAProductos($id)) {
+                $statement = $this->pdo->prepare('DELETE FROM stock WHERE id = ?');
+                $ok = $statement->execute([$id]);
+            }
         } catch (\Throwable $e) {
             registrar_log('Stock::eliminar', $e->getMessage());
             $ok = false;
@@ -403,7 +526,7 @@ final class MySQLStockRepository implements StockRepository
                   AND s.activo = 1
                   AND s.tipo_stock = \'propio\'
                   AND s.cantidad <= s.stock_minimo
-                ORDER BY (s.cantidad <= 0) DESC, pendiente DESC, s.cantidad ASC, p.nombre ASC'
+                ORDER BY pendiente DESC, (s.cantidad <= 0) DESC, s.cantidad ASC, p.nombre ASC'
             );
 
             $statement->execute([$idUsuario]);
@@ -413,16 +536,12 @@ final class MySQLStockRepository implements StockRepository
                 foreach ($rows as $row) {
                     $cantidad = (float) ($row['cantidad'] ?? 0);
                     $pendiente = (int) ($row['pendiente'] ?? 0) === 1;
+                    $visiblePorLectura = $mostrarLeidas || $pendiente;
+                    $visiblePorFiltro = $filtro !== 'criticos' || $cantidad <= 0.000001;
 
-                    if (!$mostrarLeidas && !$pendiente) {
-                        continue;
+                    if ($visiblePorLectura && $visiblePorFiltro) {
+                        $lista[] = $row;
                     }
-
-                    if ($filtro === 'criticos' && $cantidad > 0.000001) {
-                        continue;
-                    }
-
-                    $lista[] = $row;
                 }
             }
         } catch (\Throwable $e) {
@@ -485,28 +604,43 @@ final class MySQLStockRepository implements StockRepository
             $statement->execute([$idProducto]);
             $row = $statement->fetch();
 
-            if (!is_array($row)) {
-                return false;
+            if (is_array($row)) {
+                $insert = $this->pdo->prepare(
+                    'INSERT INTO stock_alertas_leidas (id_producto, fecha_lectura, usuario, cantidad_leida, stock_minimo_leido)
+                     VALUES (?, NOW(), ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE fecha_lectura = VALUES(fecha_lectura), cantidad_leida = VALUES(cantidad_leida), stock_minimo_leido = VALUES(stock_minimo_leido)'
+                );
+
+                $ok = $insert->execute([
+                    $idProducto,
+                    max(0, $idUsuario),
+                    (float) ($row['cantidad'] ?? 0),
+                    (float) ($row['stock_minimo'] ?? 0),
+                ]);
             }
-
-            $insert = $this->pdo->prepare(
-                'INSERT INTO stock_alertas_leidas (id_producto, fecha_lectura, usuario, cantidad_leida, stock_minimo_leido)
-                 VALUES (?, NOW(), ?, ?, ?)
-                 ON DUPLICATE KEY UPDATE fecha_lectura = VALUES(fecha_lectura), cantidad_leida = VALUES(cantidad_leida), stock_minimo_leido = VALUES(stock_minimo_leido)'
-            );
-
-            $ok = $insert->execute([
-                $idProducto,
-                max(0, $idUsuario),
-                (float) ($row['cantidad'] ?? 0),
-                (float) ($row['stock_minimo'] ?? 0),
-            ]);
         } catch (\Throwable $e) {
             registrar_log('Stock::marcarAlertaLeida', $e->getMessage());
             $ok = false;
         }
 
         return $ok;
+    }
+
+    private function reiniciarLecturasResueltas(int $idStock): void
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                'DELETE l
+                 FROM stock_alertas_leidas l
+                 INNER JOIN productos p ON p.id = l.id_producto
+                 INNER JOIN stock s ON s.id = p.id_stock
+                 WHERE s.id = ?
+                   AND (s.activo = 0 OR p.activo = 0 OR s.cantidad > s.stock_minimo)'
+            );
+            $statement->execute([$idStock]);
+        } catch (\Throwable $e) {
+            registrar_log('Stock::reiniciarLecturasResueltas', $e->getMessage());
+        }
     }
 
     public function listarFaltantes(bool $soloMinimo = true): array
@@ -603,7 +737,7 @@ final class MySQLStockRepository implements StockRepository
     {
         $stocks = [];
         $statement = $this->pdo->prepare(
-            "SELECT s.id,
+            'SELECT s.id,
                     s.nombre,
                     s.unidad,
                     s.tipo_stock,
@@ -619,7 +753,7 @@ final class MySQLStockRepository implements StockRepository
              FROM stock s
              LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
              WHERE s.activo = 1
-             ORDER BY s.nombre ASC, s.id ASC"
+             ORDER BY s.nombre ASC, s.id ASC'
         );
 
         $statement->execute();
@@ -673,23 +807,23 @@ final class MySQLStockRepository implements StockRepository
 
     public function inicializarEsquemaStock(): void
     {
-        if (!$this->esquemaStockInicializado) {
+        if (! $this->esquemaStockInicializado) {
             try {
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
                 $statement->execute(['stock_minimo']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec('ALTER TABLE stock ADD COLUMN stock_minimo DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER cantidad');
                 }
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
                 $statement->execute(['stock_maximo']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec('ALTER TABLE stock ADD COLUMN stock_maximo DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER stock_minimo');
                 }
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
                 $statement->execute(['tipo_stock']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec("ALTER TABLE stock ADD COLUMN tipo_stock VARCHAR(20) NOT NULL DEFAULT 'general' AFTER unidad");
                     $this->pdo->exec("UPDATE stock s
                             INNER JOIN productos p ON p.id_stock = s.id
@@ -705,13 +839,13 @@ final class MySQLStockRepository implements StockRepository
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
                 $statement->execute(['moneda_costo']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec("ALTER TABLE stock ADD COLUMN moneda_costo VARCHAR(3) NOT NULL DEFAULT 'ARS' AFTER precio_costo");
                 }
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
                 $statement->execute(['costo_origen']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec('ALTER TABLE stock ADD COLUMN costo_origen DECIMAL(14,4) NOT NULL DEFAULT 0 AFTER moneda_costo');
                     $this->pdo->exec('UPDATE stock SET costo_origen = precio_costo');
                 }
@@ -728,7 +862,7 @@ final class MySQLStockRepository implements StockRepository
 
     public function inicializarAlertasStock(): void
     {
-        if (!$this->alertasStockInicializadas) {
+        if (! $this->alertasStockInicializadas) {
             try {
                 $this->pdo->exec('CREATE TABLE IF NOT EXISTS stock_alertas_leidas (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -744,13 +878,13 @@ final class MySQLStockRepository implements StockRepository
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock_alertas_leidas LIKE ?');
                 $statement->execute(['cantidad_leida']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec('ALTER TABLE stock_alertas_leidas ADD COLUMN cantidad_leida DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER usuario');
                 }
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock_alertas_leidas LIKE ?');
                 $statement->execute(['stock_minimo_leido']);
-                if (!$statement->fetch()) {
+                if (! $statement->fetch()) {
                     $this->pdo->exec('ALTER TABLE stock_alertas_leidas ADD COLUMN stock_minimo_leido DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER cantidad_leida');
                 }
 
@@ -766,21 +900,23 @@ final class MySQLStockRepository implements StockRepository
         try {
             $statement = $this->pdo->prepare("SHOW INDEX FROM `{$tabla}` WHERE Key_name = ?");
             $statement->execute([$indice]);
-            if (!$statement->fetch()) {
+            if (! $statement->fetch()) {
                 $this->pdo->exec($sql);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::asegurar_indice', $tabla . '.' . $indice . ' ' . $e->getMessage());
+            registrar_log('Stock::asegurar_indice', $tabla.'.'.$indice.' '.$e->getMessage());
         }
     }
 
     /**
-     * @param array<string, mixed> $fila
+     * @param  array<string, mixed>  $fila
      */
     private function mapearStock(array $fila): Stock
     {
         $precioCosto = (float) $fila['precio_costo'];
         $costoOrigen = (float) $fila['costo_origen'];
+        $cantidadOriginal = (float) $fila['cantidad'];
+        $cantidad = max(0.0, $cantidadOriginal);
 
         if ($costoOrigen <= 0 && $precioCosto > 0) {
             $costoOrigen = $precioCosto;
@@ -791,7 +927,7 @@ final class MySQLStockRepository implements StockRepository
             (string) $fila['nombre'],
             (string) $fila['unidad'],
             (string) $fila['tipo_stock'],
-            (float) $fila['cantidad'],
+            $cantidad,
             (float) $fila['stock_minimo'],
             (float) $fila['stock_maximo'],
             $precioCosto,

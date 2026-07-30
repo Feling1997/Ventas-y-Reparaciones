@@ -150,6 +150,11 @@ final class MySQLVentaRepository implements VentaRepository
                     cc.observaciones AS financiacion_observaciones,
                     cc.tipo_interes,
                     cc.porcentaje_interes,
+                    cc.importe_interes,
+                    cc.modalidad_vencimiento,
+                    cc.intervalo_cantidad,
+                    cc.intervalo_unidad,
+                    cc.dia_fijo,
                     f.punto_venta,
                     f.numero_comprobante,
                     f.cae,
@@ -174,13 +179,49 @@ final class MySQLVentaRepository implements VentaRepository
         $venta = $statement->fetch();
 
         if (is_array($venta)) {
+            $venta['cuotas_financiacion'] = $this->obtenerCuotasFinanciacionComprobante($idVenta);
             $comprobante = [
                 'venta' => $venta,
                 'items' => $this->obtenerDetalleComprobante($idVenta),
+                'pagos' => $this->obtenerHistorialPagosVenta($idVenta),
             ];
         }
 
         return $comprobante;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function obtenerHistorialPagosVenta(int $idVenta): array
+    {
+        $pagos = [];
+        $statement = $this->pdo->prepare(
+            "SELECT vp.id,
+                    COALESCE(r.fecha, vp.fecha, vp.created_at) AS fecha,
+                    COALESCE(fp.nombre, r.forma_pago, 'No registrada') AS forma_pago,
+                    COALESCE(r.monto, vp.importe) AS importe,
+                    vp.importe AS importe_aplicado,
+                    COALESCE(r.saldo_favor_generado, 0) AS saldo_favor,
+                    COALESCE(u.usuario, 'Sistema') AS usuario,
+                    COALESCE(r.observacion, vp.observacion, '') AS observacion,
+                    r.id AS id_recibo
+             FROM ventas_pagos vp
+             LEFT JOIN cuentas_corrientes_recibos r ON r.id_pago = vp.id
+             LEFT JOIN formas_pago fp ON fp.id = vp.id_forma_pago
+             LEFT JOIN usuarios u ON u.id = vp.id_usuario
+             WHERE vp.id_venta = ?
+               AND vp.id_cuenta IS NOT NULL
+             ORDER BY COALESCE(r.fecha, vp.fecha, vp.created_at) DESC, vp.id DESC"
+        );
+        $statement->execute([$idVenta]);
+        $filas = $statement->fetchAll();
+
+        if (is_array($filas)) {
+            $pagos = $filas;
+        }
+
+        return $pagos;
     }
 
     public function listarPeriodo(string $fechaDesde, string $fechaHasta, string $ordenCampo, string $ordenDireccion): array
@@ -242,6 +283,10 @@ final class MySQLVentaRepository implements VentaRepository
         $total = is_array($filaTotal) ? (int) ($filaTotal['total'] ?? 0) : 0;
         $limite = max(1, min(100, $limite));
         $offset = max(0, $offset);
+        $orden = $this->ordenVentasSql(
+            (string) ($filtros['sort'] ?? 'fecha'),
+            (string) ($filtros['direction'] ?? 'desc')
+        );
         $statement = $this->pdo->prepare(
             'SELECT v.id,
                     v.fecha,
@@ -254,9 +299,9 @@ final class MySQLVentaRepository implements VentaRepository
                     \'REGISTRADA\' AS estado
              FROM ventas v
              INNER JOIN clientes c ON c.id = v.id_cliente
-             LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago'
+            LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago'
             .$where
-            .' ORDER BY v.fecha DESC, v.id DESC LIMIT '.$limite.' OFFSET '.$offset
+            .' ORDER BY '.$orden.', v.id DESC LIMIT '.$limite.' OFFSET '.$offset
         );
         $statement->execute($parametros);
         $filas = $statement->fetchAll();
@@ -366,7 +411,11 @@ final class MySQLVentaRepository implements VentaRepository
             } else {
                 $idCliente = $idCliente > 0 ? $idCliente : 1;
                 $idUsuario = $this->asegurarUsuarioSistema($idUsuario);
-                $total = $this->calcularTotalCarrito($carrito);
+                $totalProductos = $this->calcularTotalCarrito($carrito);
+                $esCuentaCorriente = (string) ($condiciones['plan_pago'] ?? '') === 'CUENTA_CORRIENTE';
+                $total = $esCuentaCorriente
+                    ? (float) ($condiciones['financiacion']['total'] ?? $totalProductos)
+                    : $totalProductos;
                 $idFormaPago = $this->obtenerIdFormaPago((string) ($condiciones['medio_pago'] ?? ''));
                 $statementVenta = $this->pdo->prepare('INSERT INTO ventas (id_cliente, id_usuario, tipo_comprobante, plan_pago, id_forma_pago, id_lista_precio, total) VALUES (?, ?, ?, ?, ?, ?, ?)');
                 $ventaCreada = $statementVenta->execute([
@@ -460,6 +509,11 @@ final class MySQLVentaRepository implements VentaRepository
                 (string) ($condiciones['observaciones'] ?? ''),
                 (string) ($condiciones['tipo_interes'] ?? 'TOTAL'),
                 (float) ($condiciones['porcentaje_interes'] ?? 0),
+                (float) ($financiacion['interes'] ?? 0),
+                (string) ($condiciones['modalidad_vencimiento'] ?? 'INTERVALO'),
+                (int) ($condiciones['intervalo_cantidad'] ?? 1),
+                (string) ($condiciones['intervalo_unidad'] ?? 'MESES'),
+                isset($condiciones['dia_fijo']) ? (int) $condiciones['dia_fijo'] : null,
                 $idUsuario
             );
         } else {
@@ -580,6 +634,11 @@ final class MySQLVentaRepository implements VentaRepository
                     '',
                     'TOTAL',
                     0,
+                    0,
+                    'INTERVALO',
+                    1,
+                    'MESES',
+                    null,
                     0
                 );
                 $ok = true;
@@ -654,6 +713,25 @@ final class MySQLVentaRepository implements VentaRepository
         }
 
         return $items;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function obtenerCuotasFinanciacionComprobante(int $idVenta): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT q.numero, q.vencimiento, q.monto, q.saldo_pendiente, q.estado
+             FROM cuentas_corrientes_cuotas q
+             INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
+             WHERE cc.id_venta = ?
+             ORDER BY q.numero ASC'
+        );
+        $statement->execute([$idVenta]);
+        $filas = $statement->fetchAll();
+        $cuotas = is_array($filas) ? $filas : [];
+
+        return $cuotas;
     }
 
     private function insertarDetalleVenta(int $idVenta, array $carrito, bool $controlarStock): array
@@ -934,13 +1012,19 @@ final class MySQLVentaRepository implements VentaRepository
     private function ordenVentasSql(string $campo, string $direccion): string
     {
         $direccionNormalizada = strtoupper($direccion) === 'ASC' ? 'ASC' : 'DESC';
-        $orden = 'v.fecha '.$direccionNormalizada;
-
-        if ($campo === 'cliente' || $campo === 'nombre') {
-            $orden = 'c.nombre '.$direccionNormalizada;
-        } elseif ($campo === 'precio' || $campo === 'total') {
-            $orden = 'v.total '.$direccionNormalizada;
-        }
+        $columnas = [
+            'id' => 'v.id',
+            'fecha' => 'v.fecha',
+            'comprobante' => 'v.tipo_comprobante',
+            'cliente' => 'c.nombre',
+            'nombre' => 'c.nombre',
+            'plan' => 'v.plan_pago',
+            'forma_pago' => "COALESCE(NULLIF(fp.nombre, ''), 'No aplica')",
+            'precio' => 'v.total',
+            'total' => 'v.total',
+        ];
+        $columna = $columnas[$campo] ?? $columnas['fecha'];
+        $orden = $columna.' '.$direccionNormalizada;
 
         return $orden;
     }

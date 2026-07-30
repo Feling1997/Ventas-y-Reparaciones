@@ -203,20 +203,108 @@
         min-width: 180px;
         width: 100%;
     }
+
+    #panelProducto #listas-precios-producto {
+        display: grid;
+        gap: .5rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #panelProducto .lista-precio-item {
+        margin-bottom: 0;
+    }
+
+    #panelProducto hr {
+        margin: .15rem 0;
+    }
+
+    #panelProducto h5 {
+        font-size: .9rem;
+        margin: 0;
+    }
+
+    #form-producto > .acciones {
+        justify-content: flex-end;
+        margin-bottom: 0;
+    }
+
+    .productos-screen .filter-strip {
+        align-items: end;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .productos-screen .filtros-campos {
+        align-items: end;
+        display: flex;
+        flex: 1 1 auto;
+        gap: .5rem;
+        min-width: 0;
+    }
+
+    .productos-screen .filtros-campos > label,
+    .productos-screen .filtros-campos > .filtro-lista-precio {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .productos-screen .filtros-campos #lista-global {
+        min-width: 0;
+    }
+
+    .productos-screen .filtros-acciones {
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .productos-screen .filtros-acciones button {
+        min-width: 0;
+        white-space: nowrap;
+        width: auto;
+    }
+
+    .productos-screen th.acciones-columna,
+    .productos-screen td.acciones {
+        display: table-cell;
+        text-align: right;
+        vertical-align: middle;
+        white-space: nowrap;
+        width: 1%;
+    }
+
+    .productos-screen td.acciones {
+        margin: 0;
+    }
+
+    .productos-screen .acciones-contenido {
+        align-items: center;
+        border: 0;
+        display: inline-flex;
+        gap: .4rem;
+        justify-content: flex-end;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 900px) {
+        .productos-screen .filter-strip,
+        .productos-screen .filtros-campos {
+            flex-wrap: wrap;
+        }
+
+        .productos-screen .filtros-campos > label,
+        .productos-screen .filtros-campos > .filtro-lista-precio {
+            flex: 1 1 150px;
+        }
+    }
+
+    @media (max-width: 680px) {
+        #panelProducto #listas-precios-producto {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
 <div class="compact-screen productos-screen">
-<div class="module-header">
-    <div>
-        <h1>Productos</h1>
-        <p class="text-muted mb-0">Catalogo comercial, precios y stock asociado.</p>
-    </div>
-    <div class="module-toolbar">
-        <button type="button" data-bs-toggle="modal" data-bs-target="#panelProducto">Nuevo Producto</button>
-        <button type="submit" form="form-productos">Buscar</button>
-        <a class="btn btn-light-action btn-sm" href="{{ url('/exportaciones') }}">Importar</a>
-        <a class="btn btn-light-action btn-sm" href="{{ url('/exportaciones') }}">Exportar</a>
-    </div>
-</div>
 
         <section class="resumen">
             <div class="dato">Productos <strong>{{ method_exists($productos, 'total') ? $productos->total() : $productos->count() }}</strong></div>
@@ -226,6 +314,9 @@
         </section>
 
         <form class="filter-strip erp-card" id="form-productos" method="get" action="{{ url('/productos') }}">
+            <input class="d-none" name="sort" type="hidden" value="{{ $sort }}" hidden>
+            <input class="d-none" name="direction" type="hidden" value="{{ $direction }}" hidden>
+            <div class="filtros-campos">
             <label for="buscar-producto">Buscar
                 <input id="buscar-producto" name="q" type="search" value="{{ $q }}" autocomplete="off">
             </label>
@@ -258,23 +349,26 @@
                     @endforeach
                 </select>
             </div>
-            <button type="button" id="limpiar-productos">Limpiar</button>
+            </div>
+            <div class="filtros-acciones">
+                <button type="button" id="limpiar-productos">Limpiar</button>
+            </div>
         </form>
 
         <div class="fill-panel">
         <table>
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Codigo</th>
-                    <th>Nombre</th>
-                    <th>Costo</th>
-                    <th>Moneda</th>
-                    <th>Costo ARS</th>
-                    <th>Precios</th>
-                    <th>Stock</th>
-                    <th>Activo</th>
-                    <th>Acciones</th>
+                    <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="codigo" etiqueta="Codigo" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="nombre" etiqueta="Nombre" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="costo" etiqueta="Costo" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="moneda" etiqueta="Moneda" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="costo_ars" etiqueta="Costo ARS" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="precios" etiqueta="Precios" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="stock" etiqueta="Stock" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="activo" etiqueta="Activo" :sort="$sort" :direction="$direction" />
+                    <th class="acciones-columna">Acciones</th>
                 </tr>
             </thead>
             <tbody>
@@ -290,8 +384,24 @@
                             <div class="precio-lista-valor sin-precio">SIN PRECIO</div>
                         </td>
                         <td>{{ $producto['stock_cantidad'] ?? 0 }}</td>
-                        <td>{{ ($producto['activo'] ?? true) ? 'Si' : 'No' }}</td>
-                        <td><button type="button" data-editar-producto="{{ $producto['id'] ?? 0 }}">Editar</button></td>
+                        <td>
+                            <input
+                                class="erp-switch-control"
+                                type="checkbox"
+                                role="switch"
+                                data-activo-producto="{{ $producto['id'] ?? 0 }}"
+                                aria-label="Cambiar estado de {{ $producto['nombre'] ?? 'producto' }}"
+                                @checked((bool) ($producto['activo'] ?? true))
+                            >
+                        </td>
+                        <td class="acciones">
+                            <div class="acciones-contenido">
+                                <button type="button" data-editar-producto="{{ $producto['id'] ?? 0 }}">Editar</button>
+                                @if (($producto['puede_eliminar'] ?? false) === true)
+                                    <button type="button" class="btn-light-action" data-eliminar-producto="{{ $producto['id'] ?? 0 }}">Eliminar</button>
+                                @endif
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     <tr>
@@ -318,6 +428,7 @@
             <input id="producto-dolar-venta" name="dolar_venta" type="hidden" value="{{ $configuracionMonedas['dolar_venta'] ?? 1220 }}">
             <input id="producto-costo-ars" name="precio_costo_ars" type="hidden">
             <input id="producto-precio" name="precio" type="hidden">
+            <input id="producto-activo-form" name="activo" type="hidden" value="1">
 
             <div class="producto-form-grid">
                 <label>Codigo de barras <input id="producto-codigo" name="codigo_barras" type="text" required autocomplete="off"><span id="error-producto-codigo" class="form-error-inline" aria-live="polite"></span></label>
@@ -367,12 +478,6 @@
             <div id="listas-precios-producto">
             </div>
 
-            <label>Activo
-                <select id="producto-activo-form" name="activo">
-                    <option value="1">Si</option>
-                    <option value="0">No</option>
-                </select>
-            </label>
             <div class="acciones">
                 <button type="submit">Guardar</button>
                 <button type="button" class="btn-light-action" id="limpiar-form-producto">Cancelar</button>
@@ -678,8 +783,22 @@
                         <div class="precio-lista-valor sin-precio">SIN PRECIO</div>
                     </td>
                     <td>${item.stock || item.stock_cantidad || 0}</td>
-                    <td>${item.activo === false ? 'No' : 'Si'}</td>
-                    <td><button type="button" data-editar-producto="${item.id || 0}">Editar</button></td>
+                    <td>
+                        <input
+                            class="erp-switch-control"
+                            type="checkbox"
+                            role="switch"
+                            data-activo-producto="${item.id || 0}"
+                            aria-label="Cambiar estado de ${item.nombre || 'producto'}"
+                            ${item.activo === false ? '' : 'checked'}
+                        >
+                    </td>
+                    <td class="acciones">
+                        <div class="acciones-contenido">
+                            <button type="button" data-editar-producto="${item.id || 0}">Editar</button>
+                            ${item.puede_eliminar === true ? `<button type="button" class="btn-light-action" data-eliminar-producto="${item.id || 0}">Eliminar</button>` : ''}
+                        </div>
+                    </td>
                 `;
                 tablaProductos.appendChild(fila);
             });
@@ -741,8 +860,10 @@
             document.getElementById('producto-id').value = '';
             document.getElementById('producto-factor').value = '1';
             document.getElementById('producto-moneda').value = 'ARS';
+            document.getElementById('producto-activo-form').value = '1';
             document.getElementById('producto-dolar-venta').value = configuracionMonedas.dolar_venta || 1220;
             document.querySelector('input[name="tipo_stock_producto"][value="general"]').checked = true;
+            document.getElementById('panelProductoLabel').textContent = 'Nuevo Producto';
             limpiarErroresProducto();
             actualizarTipoStock('general');
             renderizarListasPrecios([]);
@@ -750,7 +871,7 @@
             recalcularPreciosListas();
         };
 
-        const abrirProducto = async (item) => {
+        const abrirProducto = async (item, mostrarModal = true) => {
             const id = Number(item.id || 0);
             let producto = item;
 
@@ -761,6 +882,7 @@
             }
 
             document.getElementById('producto-id').value = producto.id || '';
+            document.getElementById('panelProductoLabel').textContent = id > 0 ? 'Editar Producto' : 'Nuevo Producto';
             document.getElementById('producto-codigo').value = producto.codigo_barras || producto.cod_barras || '';
             document.getElementById('producto-nombre').value = producto.nombre || '';
             document.getElementById('producto-costo').value = producto.precio_costo || producto.stock_costo_origen || producto.stock_precio_costo || 0;
@@ -774,27 +896,24 @@
             document.getElementById('id_stock').value = tipoStock === 'general' ? (producto.id_stock || '') : '';
             stockBuscar.value = tipoStock === 'general' ? (producto.stock_nombre || '') : '';
             document.getElementById('producto-factor').value = producto.factor_conversion || 1;
-            document.getElementById('producto-activo-form').value = producto.activo === false ? '0' : '1';
+            document.getElementById('producto-activo-form').value = producto.activo === true
+                || Number(producto.activo) === 1 ? '1' : '0';
             recalcularPrecio();
             renderizarListasPrecios(producto.listas_precios || []);
             recalcularPreciosListas();
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('panelProducto')).show();
+
+            if (mostrarModal) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('panelProducto')).show();
+            }
+
+            return producto;
         };
 
         campo.addEventListener('input', () => {
             window.clearTimeout(espera);
             espera = window.setTimeout(async () => {
-                const q = campo.value.trim();
-
-                if (q === '') {
-                    renderizar([]);
-                    return;
-                }
-
-                const respuesta = await fetch(`{{ url('/productos/autocompletar') }}?q=${encodeURIComponent(q)}`);
-                const datos = await respuesta.json();
-                renderizar(datos);
-            }, 300);
+                await refrescarProductos();
+            }, 250);
         });
         document.getElementById('limpiar-productos').addEventListener('click', () => {
             campo.value = '';
@@ -877,8 +996,12 @@
                 recalcularPreciosListas();
             });
         });
-        document.querySelector('[data-bs-target="#panelProducto"]').addEventListener('click', () => abrirNuevoProducto());
-
+        const botonNuevoProducto = document.querySelector('[data-bs-target="#panelProducto"]');
+        if (botonNuevoProducto !== null) {
+            botonNuevoProducto.addEventListener('click', () => {
+                abrirNuevoProducto();
+            });
+        }
         document.addEventListener('click', (event) => {
             const enlaceNuevo = event.target.closest('a[href$="#nuevo"]');
 
@@ -901,11 +1024,83 @@
 
         abrirNuevoProductoDesdeHash();
         window.addEventListener('hashchange', abrirNuevoProductoDesdeHash);
+
+        const datosProductoFormulario = () => {
+            const datos = new FormData(formProducto);
+            const radioTipo = document.querySelector('input[name="tipo_stock_producto"]:checked');
+            const tipoProducto = radioTipo ? String(radioTipo.value).trim().toLowerCase() : '';
+            datos.set('tipo_stock_producto', tipoProducto);
+
+            return datos;
+        };
+
+        tablaProductos.addEventListener('change', async (event) => {
+            const control = event.target.closest('[data-activo-producto]');
+
+            if (control) {
+                const id = Number(control.dataset.activoProducto || 0);
+                const activoAnterior = ! control.checked;
+                control.disabled = true;
+
+                try {
+                    const datos = new FormData();
+                    datos.set('activo', control.checked ? '1' : '0');
+                    datos.set('_method', 'PATCH');
+                    const respuesta = await fetch(`{{ url('/productos') }}/${id}/activo`, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                        body: datos,
+                    });
+                    const payload = await respuesta.json();
+                    const mensaje = payload.mensaje || (respuesta.ok ? 'Producto actualizado.' : 'No se pudo actualizar.');
+
+                    if (respuesta.ok) {
+                        control.disabled = false;
+                        inactivos.textContent = String(
+                            document.querySelectorAll('[data-activo-producto]:not(:checked)').length
+                        );
+                    } else {
+                        control.checked = activoAnterior;
+                        control.disabled = false;
+                    }
+
+                    window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
+                } catch (error) {
+                    control.checked = activoAnterior;
+                    control.disabled = false;
+                    window.mostrarAlertaGlobal('No se pudo actualizar el producto.', 'error');
+                }
+            }
+        });
+
         tablaProductos.addEventListener('click', async (event) => {
             const boton = event.target.closest('[data-editar-producto]');
+            const eliminar = event.target.closest('[data-eliminar-producto]');
 
             if (boton) {
                 await abrirProducto({ id: boton.dataset.editarProducto });
+            }
+
+            if (eliminar && window.confirm('¿Eliminar este producto?')) {
+                const respuesta = await fetch(`{{ url('/productos') }}/${eliminar.dataset.eliminarProducto}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': token,
+                    },
+                });
+                const payload = await respuesta.json();
+                window.mostrarAlertaGlobal(
+                    payload.mensaje || (respuesta.ok ? 'Producto eliminado.' : 'No se pudo eliminar.'),
+                    respuesta.ok ? 'exito' : 'error'
+                );
+
+                if (respuesta.ok) {
+                    await refrescarProductos();
+                }
             }
         });
 
@@ -972,10 +1167,7 @@
             botonGuardar.disabled = true;
 
             try {
-                const datos = new FormData(formProducto);
-                const radioTipo = document.querySelector('input[name="tipo_stock_producto"]:checked');
-                const tipoProducto = radioTipo ? String(radioTipo.value).trim().toLowerCase() : '';
-                datos.set('tipo_stock_producto', tipoProducto);
+                const datos = datosProductoFormulario();
                 const url = id === '' ? '{{ url('/productos') }}' : `{{ url('/productos') }}/${id}`;
 
                 if (id !== '') {
@@ -1020,11 +1212,15 @@
 
                     estadoProducto.textContent = 'Producto guardado correctamente.';
 
-                    await refrescarProductos();
-
                     bootstrap.Modal.getOrCreateInstance(
                         document.getElementById('panelProducto')
                     ).hide();
+
+                    try {
+                        await refrescarProductos();
+                    } catch (errorRefresco) {
+                        window.location.reload();
+                    }
 
                 }
             } catch (error) {

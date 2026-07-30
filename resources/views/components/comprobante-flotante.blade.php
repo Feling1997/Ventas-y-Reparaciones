@@ -46,6 +46,7 @@
                 const estado = document.getElementById('estado-comprobante-flotante');
                 const titulo = document.getElementById('titulo-comprobante-flotante');
                 const botonImprimir = document.getElementById('imprimir-comprobante-flotante');
+                let imprimirAlCargar = false;
                 const ajustarVistaPrevia = () => {
                     const documento = iframe.contentDocument;
                     const cuerpo = documento?.body;
@@ -95,6 +96,7 @@
 
                     if (boton !== null) {
                         evento.preventDefault();
+                        imprimirAlCargar = boton.dataset.comprobanteImprimir === 'true';
                         titulo.textContent = boton.dataset.comprobanteTitulo || 'Comprobante';
                         estado.textContent = 'Cargando comprobante...';
                         estado.hidden = false;
@@ -120,6 +122,18 @@
                         marco.hidden = false;
                         botonImprimir.disabled = false;
                         requestAnimationFrame(ajustarVistaPrevia);
+
+                        if (imprimirAlCargar) {
+                            imprimirAlCargar = false;
+                            requestAnimationFrame(() => {
+                                const ventanaComprobante = iframe.contentWindow;
+
+                                if (ventanaComprobante !== null) {
+                                    ventanaComprobante.focus();
+                                    ventanaComprobante.print();
+                                }
+                            });
+                        }
                     }
                 });
 
@@ -138,6 +152,7 @@
                     marco.hidden = true;
                     estado.hidden = false;
                     botonImprimir.disabled = true;
+                    imprimirAlCargar = false;
                 });
             })();
         </script>

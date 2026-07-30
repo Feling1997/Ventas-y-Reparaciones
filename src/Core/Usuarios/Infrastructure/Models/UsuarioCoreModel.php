@@ -16,17 +16,21 @@ final class UsuarioCoreModel extends Model
 
     protected $fillable = [
         'usuario_legacy_id',
+        'creado_por_usuario_id',
         'nombre',
         'usuario',
         'email',
         'clave',
         'activo',
         'ultimo_acceso',
+        'permisos',
+        'rol',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
         'ultimo_acceso' => 'datetime',
+        'permisos' => 'array',
     ];
 
     public function roles(): BelongsToMany

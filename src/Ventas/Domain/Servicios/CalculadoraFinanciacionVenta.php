@@ -17,7 +17,11 @@ final class CalculadoraFinanciacionVenta
         int $cantidadCuotas,
         string $fechaInicio,
         TipoInteresVenta $tipoInteres,
-        float $porcentajeInteres
+        float $porcentajeInteres,
+        string $modalidadVencimiento = 'INTERVALO',
+        int $intervaloCantidad = 1,
+        string $intervaloUnidad = 'MESES',
+        ?int $diaFijo = null
     ): array {
         $capitalNormalizado = round(max(0.0, $capital), 2);
         $cuotasNormalizadas = max(1, $cantidadCuotas);
@@ -36,7 +40,14 @@ final class CalculadoraFinanciacionVenta
             $cuotas[] = [
                 'numero' => $numero,
                 'monto' => $monto,
-                'vencimiento' => $fecha->modify('+'.($numero - 1).' months')->format('Y-m-d'),
+                'vencimiento' => $this->vencimiento(
+                    $fecha,
+                    $numero,
+                    $modalidadVencimiento,
+                    $intervaloCantidad,
+                    $intervaloUnidad,
+                    $diaFijo
+                ),
                 'saldo_pendiente' => $monto,
                 'estado' => 'PENDIENTE',
             ];
@@ -48,5 +59,42 @@ final class CalculadoraFinanciacionVenta
             'total' => $total,
             'cuotas' => $cuotas,
         ];
+    }
+
+    private function vencimiento(
+        DateTimeImmutable $fechaInicio,
+        int $numero,
+        string $modalidad,
+        int $intervaloCantidad,
+        string $intervaloUnidad,
+        ?int $diaFijo
+    ): string {
+        $indice = max(0, $numero - 1);
+        $cantidad = max(1, $intervaloCantidad);
+        $unidad = strtoupper($intervaloUnidad);
+        $modalidadNormalizada = strtoupper($modalidad);
+        $fecha = $fechaInicio;
+
+        if ($indice > 0 && $modalidadNormalizada === 'DIA_FIJO') {
+            $fecha = $this->fechaMensual($fechaInicio, $indice, min(31, max(1, (int) $diaFijo)));
+        } elseif ($indice > 0 && $unidad === 'DIAS') {
+            $fecha = $fechaInicio->modify('+'.($indice * $cantidad).' days');
+        } elseif ($indice > 0 && $unidad === 'SEMANAS') {
+            $fecha = $fechaInicio->modify('+'.($indice * $cantidad).' weeks');
+        } elseif ($indice > 0) {
+            $fecha = $this->fechaMensual($fechaInicio, $indice * $cantidad, (int) $fechaInicio->format('j'));
+        }
+
+        return $fecha->format('Y-m-d');
+    }
+
+    private function fechaMensual(DateTimeImmutable $fechaInicio, int $meses, int $dia): DateTimeImmutable
+    {
+        $primerDia = $fechaInicio->modify('first day of this month')->modify('+'.$meses.' months');
+        $ultimoDia = (int) $primerDia->format('t');
+        $diaValido = min($ultimoDia, max(1, $dia));
+        $fecha = $primerDia->setDate((int) $primerDia->format('Y'), (int) $primerDia->format('n'), $diaValido);
+
+        return $fecha;
     }
 }

@@ -11,7 +11,7 @@ interface StockRepository
     /**
      * @return Stock[]
      */
-    public function listar(): array;
+    public function listar(string $orden = 'nombre', string $direccion = 'asc'): array;
 
     public function buscarPorId(int $id): ?Stock;
 
@@ -57,10 +57,16 @@ interface StockRepository
         float $stockMaximo = 0,
         string $tipoStock = '',
         string $monedaCosto = '',
-        float $costoOrigen = 0
+        float $costoOrigen = 0,
+        bool $activarProductosAsociados = false
     ): bool;
 
-    public function sumarCantidad(int $id, float $cantidad): bool;
+    public function sumarCantidad(
+        int $id,
+        float $cantidad,
+        int $idUsuario = 0,
+        string $motivo = ''
+    ): bool;
 
     public function contarProductosAsociados(int $idStock): int;
 

@@ -7,9 +7,9 @@
             <h1>Presupuesto #{{ $presupuesto['id'] ?? '' }}</h1>
             <p>Cliente: {{ $presupuesto['cliente'] ?? '' }}</p>
             <p>Fecha: {{ $presupuesto['fecha'] ?? '' }}</p>
-            <p>Subtotal: {{ $presupuesto['subtotal'] ?? 0 }}</p>
-            <p>Descuento: {{ $presupuesto['descuento'] ?? 0 }}</p>
-            <p>Total: {{ $presupuesto['total'] ?? 0 }}</p>
+            <p>Subtotal: $ {{ number_format((float) ($presupuesto['subtotal'] ?? 0), 2, ',', '.') }}</p>
+            <p>Descuento: $ {{ number_format((float) ($presupuesto['descuento'] ?? 0), 2, ',', '.') }}</p>
+            <p>Total: $ {{ number_format((float) ($presupuesto['total'] ?? 0), 2, ',', '.') }}</p>
 
             <p>
                 <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/ticket') }}">Ticket</a>
@@ -31,9 +31,9 @@
                         <tr>
                             <td>{{ $detalle['producto'] ?? '' }}</td>
                             <td>{{ $detalle['cantidad'] ?? 0 }}</td>
-                            <td>{{ $detalle['precio_unit'] ?? 0 }}</td>
+                            <td>$ {{ number_format((float) ($detalle['precio_unit'] ?? 0), 2, ',', '.') }}</td>
                             <td>{{ $detalle['descuento'] ?? 0 }}</td>
-                            <td>{{ $detalle['subtotal'] ?? 0 }}</td>
+                            <td>$ {{ number_format((float) ($detalle['subtotal'] ?? 0), 2, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>

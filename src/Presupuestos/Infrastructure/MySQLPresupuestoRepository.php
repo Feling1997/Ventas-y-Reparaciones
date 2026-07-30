@@ -113,6 +113,52 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
         return $presupuesto;
     }
 
+    public function listarParaVista(string $buscar = '', string $orden = 'id', string $direccion = 'desc'): array
+    {
+        $parametros = [];
+        $where = '';
+        $buscarLimpio = trim($buscar);
+        $ordenColumna = $this->columnaOrdenListado($orden);
+        $direccionSql = strtolower($direccion) === 'asc' ? 'ASC' : 'DESC';
+
+        if ($buscarLimpio !== '') {
+            $where = 'WHERE (
+                CAST(p.id AS CHAR) LIKE ?
+                OR c.nombre LIKE ?
+                OR EXISTS (
+                    SELECT 1
+                    FROM detalle_presupuesto dp_busqueda
+                    WHERE dp_busqueda.id_presupuesto = p.id
+                        AND dp_busqueda.producto_nombre LIKE ?
+                )
+            )';
+            $coincidencia = '%'.$buscarLimpio.'%';
+            $parametros[] = $coincidencia;
+            $parametros[] = $coincidencia;
+            $parametros[] = $coincidencia;
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT p.id,
+                    p.fecha,
+                    p.total,
+                    c.nombre AS cliente,
+                    COALESCE(SUM(dp.cantidad * dp.precio_unit), 0) AS subtotal,
+                    COALESCE(SUM((dp.cantidad * dp.precio_unit) - dp.subtotal), 0) AS descuento
+             FROM presupuestos p
+             INNER JOIN clientes c ON c.id = p.id_cliente
+             LEFT JOIN detalle_presupuesto dp ON dp.id_presupuesto = p.id
+             {$where}
+             GROUP BY p.id, p.fecha, p.total, c.nombre
+             ORDER BY {$ordenColumna} {$direccionSql}, p.id DESC"
+        );
+        $statement->execute($parametros);
+        $filas = $statement->fetchAll();
+        $presupuestos = is_array($filas) ? $filas : [];
+
+        return $presupuestos;
+    }
+
     public function obtenerDetalle(int $idPresupuesto): array
     {
         $detalles = [];
@@ -202,6 +248,21 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
         }
 
         return $id;
+    }
+
+    private function columnaOrdenListado(string $orden): string
+    {
+        $columnas = [
+            'id' => 'p.id',
+            'cliente' => 'c.nombre',
+            'fecha' => 'p.fecha',
+            'subtotal' => 'subtotal',
+            'descuento' => 'descuento',
+            'total' => 'p.total',
+        ];
+        $columna = $columnas[$orden] ?? $columnas['id'];
+
+        return $columna;
     }
 
     private function obtenerIdFormaPago(string $codigo): int

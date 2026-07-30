@@ -12,8 +12,10 @@ final class MarcarAlertasLeidas
     {
     }
 
-    public function ejecutar(int $idUsuario): void
+    public function ejecutar(int $idUsuario): int
     {
-        $this->cuentaCorrienteRepository->marcarAlertasLeidas($idUsuario);
+        $marcadas = $this->cuentaCorrienteRepository->marcarAlertasLeidas($idUsuario);
+
+        return $marcadas;
     }
 }

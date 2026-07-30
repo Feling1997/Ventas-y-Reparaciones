@@ -18,6 +18,7 @@ use App\Http\Controllers\Usuarios\UsuariosController;
 use App\Http\Controllers\Ventas\NuevaVentaController;
 use App\Http\Middleware\VerificarAutenticacionSistema;
 use App\Http\Middleware\VerificarPermisoSistema as VerificarPermisoSistemaMiddleware;
+use App\Http\Middleware\VerificarPermisoRutaSistema;
 use Illuminate\Support\Facades\Route;
 use Ventas\Backups\Infrastructure\RegistroBackups;
 use Ventas\Clientes\Infrastructure\RegistroClientes;
@@ -64,6 +65,7 @@ Route::get('/sistema/diagnostico', [SistemaController::class, 'diagnostico'])->n
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::post('/logout', LogoutController::class)->name('logout');
+Route::middleware([VerificarAutenticacionSistema::class, VerificarPermisoRutaSistema::class])->group(function (): void {
 Route::get('/usuarios', [UsuariosController::class, 'index'])
     ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.ver'])
     ->name('usuarios.index');
@@ -74,6 +76,14 @@ Route::put('/usuarios/{id}', [UsuariosController::class, 'update'])
     ->whereNumber('id')
     ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.update');
+Route::patch('/usuarios/{id}/estado', [UsuariosController::class, 'estado'])
+    ->whereNumber('id')
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
+    ->name('usuarios.estado');
+Route::put('/usuarios/{id}/clave', [UsuariosController::class, 'cambiarClave'])
+    ->whereNumber('id')
+    ->middleware(VerificarAutenticacionSistema::class)
+    ->name('usuarios.clave');
 Route::delete('/usuarios/{id}', [UsuariosController::class, 'destroy'])
     ->whereNumber('id')
     ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.eliminar'])
@@ -136,11 +146,22 @@ Route::get('/productos/{id}', [ProductosController::class, 'mostrar'])
 Route::put('/productos/{id}', [ProductosController::class, 'update'])
     ->whereNumber('id')
     ->name('productos.update');
+Route::patch('/productos/{id}/activo', [ProductosController::class, 'updateActivo'])
+    ->whereNumber('id')
+    ->name('productos.activo');
+Route::delete('/productos/{id}', [ProductosController::class, 'destroy'])
+    ->whereNumber('id')
+    ->name('productos.destroy');
 Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
 Route::get('/stock/buscar', [StockController::class, 'buscar'])->name('stock.buscar');
 Route::get('/stock/autocompletar', [StockController::class, 'autocompletar'])->name('stock.autocompletar');
 Route::get('/stock/faltantes', [StockController::class, 'faltantes'])->name('stock.faltantes');
 Route::get('/stock/alertas', [StockController::class, 'alertas'])->name('stock.alertas');
+Route::post('/stock/alertas/leidas', [StockController::class, 'marcarTodasAlertasLeidas'])
+    ->name('stock.alertas.leidas');
+Route::post('/stock/alertas/{idProducto}/leida', [StockController::class, 'marcarAlertaLeida'])
+    ->whereNumber('idProducto')
+    ->name('stock.alertas.leida');
 Route::post('/stock', [StockController::class, 'store'])->name('stock.store');
 Route::get('/stock/{id}', [StockController::class, 'mostrar'])
     ->whereNumber('id')
@@ -178,6 +199,16 @@ Route::get('/cuentas-corrientes/cuenta', [CuentasCorrientesController::class, 'b
 Route::get('/cuentas-corrientes/saldo', [CuentasCorrientesController::class, 'saldo'])->name('cuentas-corrientes.saldo');
 Route::get('/cuentas-corrientes/cuotas', [CuentasCorrientesController::class, 'cuotas'])->name('cuentas-corrientes.cuotas');
 Route::get('/cuentas-corrientes/resumen', [CuentasCorrientesController::class, 'resumen'])->name('cuentas-corrientes.resumen');
+Route::get('/cuentas-corrientes/vencidas', [CuentasCorrientesController::class, 'vencidas'])
+    ->name('cuentas-corrientes.vencidas');
+Route::post('/cuentas-corrientes/vencidas/leidas', [CuentasCorrientesController::class, 'marcarTodasVencidasLeidas'])
+    ->name('cuentas-corrientes.vencidas.leidas');
+Route::post('/cuentas-corrientes/vencidas/{idCuota}/leida', [CuentasCorrientesController::class, 'marcarVencidaLeida'])
+    ->whereNumber('idCuota')
+    ->name('cuentas-corrientes.vencidas.leida');
+Route::get('/cuentas-corrientes/recibos/{id}', [CuentasCorrientesController::class, 'recibo'])
+    ->whereNumber('id')
+    ->name('cuentas-corrientes.recibo');
 Route::post('/cuentas-corrientes/pago', [CuentasCorrientesController::class, 'registrarPago'])->name('cuentas-corrientes.pago');
 Route::get('/presupuestos', [PresupuestosController::class, 'index'])->name('presupuestos.index');
 Route::get('/presupuestos/buscar', [PresupuestosController::class, 'buscar'])->name('presupuestos.buscar');
@@ -200,6 +231,11 @@ Route::get('/presupuestos/{id}/ticket', [PresupuestosController::class, 'ticket'
     ->whereNumber('id')
     ->name('presupuestos.ticket');
 Route::get('/exportaciones', [ExportacionesController::class, 'index'])->name('exportaciones.index');
+Route::get('/exportaciones/reportes/{reporte}', [ExportacionesController::class, 'reporte'])
+    ->where('reporte', '[a-z0-9-]+')
+    ->name('exportaciones.reportes.mostrar');
+Route::get('/exportaciones/balanza-systel', [ExportacionesController::class, 'balanzaSystel'])
+    ->name('exportaciones.balanza-systel');
 Route::post('/exportaciones/productos', [ExportacionesController::class, 'exportarProductos'])->name('exportaciones.productos');
 Route::post('/exportaciones/stock', [ExportacionesController::class, 'exportarStock'])->name('exportaciones.stock');
 Route::post('/exportaciones/clientes', [ExportacionesController::class, 'exportarClientes'])->name('exportaciones.clientes');
@@ -222,11 +258,20 @@ Route::get('/reparaciones/salud', [ReparacionesController::class, 'salud'])->nam
 Route::get('/reparaciones/configuracion', [ReparacionesController::class, 'configuracion'])->name('reparaciones.configuracion');
 Route::get('/reparaciones/configuracion/imagen', [ReparacionesController::class, 'imagenConfiguracion'])->name('reparaciones.configuracion.imagen');
 Route::post('/reparaciones/configuracion', [ReparacionesController::class, 'guardarConfiguracion'])->name('reparaciones.configuracion.guardar');
+Route::get('/configuracion/ventas', [ConfiguracionController::class, 'ventas'])
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.negocio')
+    ->name('configuracion.ventas');
+Route::get('/configuracion/ventas/imagen', [ConfiguracionController::class, 'imagenVentas'])
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.negocio')
+    ->name('configuracion.ventas.imagen');
+Route::post('/configuracion/ventas', [ConfiguracionController::class, 'guardarVentas'])
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.negocio')
+    ->name('configuracion.ventas.guardar');
 Route::get('/configuracion', [ConfiguracionController::class, 'index'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.ver')
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
     ->name('configuracion.index');
 Route::post('/configuracion', [ConfiguracionController::class, 'guardar'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.editar')
+    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
     ->name('configuracion.guardar');
 Route::get('/reparaciones/contactos', [ReparacionesController::class, 'contactos'])->name('reparaciones.contactos');
 Route::delete('/reparaciones/contactos/{id}/sugerencia', [ReparacionesController::class, 'ocultarContacto'])
@@ -254,3 +299,4 @@ Route::post('/reparaciones/{id}/entregar', [ReparacionesController::class, 'entr
 Route::delete('/reparaciones/{id}', [ReparacionesController::class, 'destroy'])
     ->whereNumber('id')
     ->name('reparaciones.destroy');
+});

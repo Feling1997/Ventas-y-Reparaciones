@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ventas\Ventas\Infrastructure;
 
 use PDO;
+use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
+use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
@@ -61,8 +63,8 @@ use Ventas\Ventas\Domain\Repositorios\TipoComprobanteVentaRepository;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
 use Ventas\Ventas\Domain\Servicios\CalculadoraFinanciacionVenta;
 use Ventas\Ventas\Infrastructure\NuevaVenta\ArchivoMenuVentasRepository;
+use Ventas\Ventas\Infrastructure\NuevaVenta\ConfiguracionSistemaVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLClienteVentaRepository;
-use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLConfiguracionVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\MySQLSaldoFavorClienteRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\SesionCarritoVentaRepository;
 use Ventas\Ventas\Infrastructure\NuevaVenta\SesionFormularioVentaRepository;
@@ -111,7 +113,7 @@ final class RegistroVentas
         }
 
         if (! $container->has(ConfiguracionVentaRepository::class)) {
-            $container->singleton(ConfiguracionVentaRepository::class, fn (Container $container): ConfiguracionVentaRepository => new MySQLConfiguracionVentaRepository($container->get(PDO::class)));
+            $container->singleton(ConfiguracionVentaRepository::class, fn (Container $container): ConfiguracionVentaRepository => new ConfiguracionSistemaVentaRepository($container->get(ConfiguracionRepository::class)));
         }
 
         $container->singleton(CarritoVentaRepository::class, fn (): CarritoVentaRepository => new SesionCarritoVentaRepository);
@@ -126,7 +128,10 @@ final class RegistroVentas
 
         $container->singleton(SaldoFavorClienteRepository::class, fn (Container $container): SaldoFavorClienteRepository => new MySQLSaldoFavorClienteRepository($container->get(PDO::class)));
 
-        $container->singleton(ComprobanteVentaRepository::class, fn (Container $container): ComprobanteVentaRepository => new HtmlPdfComprobanteVentaRepository($container->get(ConfiguracionVentaRepository::class)));
+        $container->singleton(ComprobanteVentaRepository::class, fn (Container $container): ComprobanteVentaRepository => new HtmlPdfComprobanteVentaRepository(
+            $container->get(ConfiguracionVentaRepository::class),
+            new FormatoImpresionComprobante
+        ));
 
         $container->singleton(TipoComprobanteVentaRepository::class, fn (): TipoComprobanteVentaRepository => new MemoriaTipoComprobanteVentaRepository);
 

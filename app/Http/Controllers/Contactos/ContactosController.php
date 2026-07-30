@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Contactos;
 
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Contactos\Application\ActualizarContacto;
 use Ventas\Core\Contactos\Application\AutocompletarContactos;
 use Ventas\Core\Contactos\Application\BuscarContacto;
 use Ventas\Core\Contactos\Application\CrearContacto;
 use Ventas\Core\Contactos\Application\DesactivarContacto;
-use App\Http\Controllers\Controller;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 final class ContactosController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $vista = view('contactos.index');
+        $ordenamiento = $this->ordenamiento($request);
+        $vista = view('contactos.index', $ordenamiento);
 
         return $vista;
     }
@@ -35,10 +37,29 @@ final class ContactosController extends Controller
 
     public function autocompletar(Request $request, AutocompletarContactos $autocompletarContactos): JsonResponse
     {
-        $resultados = $autocompletarContactos->ejecutar((string) $request->query('q', ''));
+        $ordenamiento = $this->ordenamiento($request);
+        $resultados = $autocompletarContactos->ejecutar(
+            (string) $request->query('q', ''),
+            $ordenamiento['sort'],
+            $ordenamiento['direction']
+        );
         $respuesta = response()->json($resultados);
 
         return $respuesta;
+    }
+
+    /** @return array{sort: string, direction: string} */
+    private function ordenamiento(Request $request): array
+    {
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'nombre'),
+            (string) $request->query('direction', 'asc'),
+            ['id', 'nombre', 'telefono', 'documento', 'correo', 'direccion'],
+            'nombre',
+            'asc'
+        );
+
+        return $ordenamiento;
     }
 
     public function store(Request $request, CrearContacto $crearContacto): JsonResponse

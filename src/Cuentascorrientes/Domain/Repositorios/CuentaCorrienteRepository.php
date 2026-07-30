@@ -22,13 +22,17 @@ interface CuentaCorrienteRepository
 
     public function cantidadVencidasNoLeidas(int $idUsuario): int;
 
+    public function cuentasVencidas(int $idUsuario): array;
+
+    public function marcarAlertaLeida(int $idCuota, int $idUsuario): bool;
+
     public function marcarCuotaPagada(int $idCuota): bool;
 
     public function cancelarCuenta(int $idCuenta): bool;
 
-    public function marcarAlertasLeidas(int $idUsuario): void;
+    public function marcarAlertasLeidas(int $idUsuario): int;
 
     public function registrarAnticipo(int $idCliente, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array;
 
-    public function registrarPago(int $idCuenta, array $cuotas, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array;
+    public function registrarPago(int $idCuenta, int $idCuota, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array;
 }

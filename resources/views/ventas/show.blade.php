@@ -67,6 +67,51 @@
                 </tfoot>
             </table>
         </div>
+
+        @if ($venta['plan_pago'] === 'CUENTA_CORRIENTE')
+            <section class="erp-card p-3 mt-3">
+                <h2 class="h5 mb-3">Historial de pagos</h2>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Forma de pago</th>
+                                <th>Importe</th>
+                                <th>Usuario</th>
+                                <th>Observación</th>
+                                <th>Recibo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse (($comprobante['pagos'] ?? []) as $pago)
+                                <tr>
+                                    <td>{{ $pago['fecha'] ?? '' }}</td>
+                                    <td>{{ $pago['forma_pago'] ?? '' }}</td>
+                                    <td>$ {{ number_format((float) ($pago['importe'] ?? 0), 2, ',', '.') }}</td>
+                                    <td>{{ $pago['usuario'] ?? 'Sistema' }}</td>
+                                    <td>{{ $pago['observacion'] ?: 'Sin observación' }}</td>
+                                    <td>
+                                        @if ((int) ($pago['id_recibo'] ?? 0) > 0)
+                                            <a
+                                                class="btn btn-light-action btn-sm"
+                                                href="{{ route('cuentas-corrientes.recibo', ['id' => (int) $pago['id_recibo']]) }}"
+                                            >Ver recibo</a>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6">Todavía no se registraron pagos.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
     @else
         <div class="erp-card p-4">No se encontró la venta solicitada.</div>
     @endif

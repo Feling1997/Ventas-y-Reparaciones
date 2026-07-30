@@ -6,6 +6,7 @@ namespace Ventas\Reparaciones\Application;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;
 
@@ -22,9 +23,7 @@ final class ListarReparaciones
         $query = ReparacionModel::query()
             ->with(['contacto', 'equipo', 'estadoRelacion', 'ticket'])
             ->withCount('adjuntos');
-        $query = $this->aplicarFiltros($query, $filtros)
-            ->orderByDesc('fecha_ingreso')
-            ->orderByDesc('id');
+        $query = $this->aplicarOrden($this->aplicarFiltros($query, $filtros), $filtros);
 
         $paginador = $query->paginate(max(1, min(20, $limite)), ['*'], 'page', max(1, $pagina));
         $reparaciones = $this->serializarPaginador($paginador);
@@ -103,6 +102,31 @@ final class ListarReparaciones
         if ((int) ($filtros['contacto_id'] ?? 0) > 0) {
             $query->where('contacto_id', (int) $filtros['contacto_id']);
         }
+
+        return $query;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filtros
+     */
+    private function aplicarOrden(Builder $query, array $filtros): Builder
+    {
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) ($filtros['sort'] ?? 'ingreso'),
+            (string) ($filtros['direction'] ?? 'desc'),
+            ['cliente', 'equipo', 'estado', 'ingreso', 'precio'],
+            'ingreso',
+            'desc'
+        );
+        $columnas = [
+            'cliente' => 'cliente_nombre',
+            'equipo' => 'equipo_id',
+            'estado' => 'estado_id',
+            'ingreso' => 'fecha_ingreso',
+            'precio' => 'precio',
+        ];
+        $query->orderBy($columnas[$ordenamiento['sort']], $ordenamiento['direction'])
+            ->orderBy('id', $ordenamiento['direction']);
 
         return $query;
     }

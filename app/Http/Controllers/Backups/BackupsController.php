@@ -9,11 +9,13 @@ use App\Jobs\CrearBackupJob;
 use App\Jobs\SubirBackblazeJob;
 use App\Support\Jobs\EstadoJobStore;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Ventas\Backups\Application\GenerarEstructuraRespaldo;
 use Ventas\Backups\Application\GenerarResumenRespaldo;
 use Ventas\Backups\Application\GenerarTextoResumenRespaldo;
+use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 
 final class BackupsController extends Controller
@@ -23,16 +25,35 @@ final class BackupsController extends Controller
     public function __construct(
         private readonly Container $container,
         private readonly EstadoJobStore $estadoJobStore
-    ) {
-    }
+    ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         Storage::disk('local')->makeDirectory(self::DIRECTORIO);
+        $ordenJobs = OrdenamientoListado::resolver(
+            (string) $request->query('jobs_sort', 'fecha'),
+            (string) $request->query('jobs_direction', 'desc'),
+            ['id', 'estado', 'progreso', 'mensaje', 'fecha'],
+            'fecha',
+            'desc'
+        );
+        $ordenArchivos = OrdenamientoListado::resolver(
+            (string) $request->query('archivos_sort', 'nombre'),
+            (string) $request->query('archivos_direction', 'asc'),
+            ['nombre', 'tamano', 'modificado'],
+            'nombre',
+            'asc'
+        );
 
         return view('backups.index', [
             'resumen' => $this->resumen(),
             'estructura' => $this->estructura(),
+            'jobsIniciales' => $this->estadoJobStore->listar($ordenJobs['sort'], $ordenJobs['direction']),
+            'archivosIniciales' => $this->archivos($ordenArchivos['sort'], $ordenArchivos['direction']),
+            'jobsSort' => $ordenJobs['sort'],
+            'jobsDirection' => $ordenJobs['direction'],
+            'archivosSort' => $ordenArchivos['sort'],
+            'archivosDirection' => $ordenArchivos['direction'],
         ]);
     }
 
@@ -52,10 +73,18 @@ final class BackupsController extends Controller
         return response()->json($this->estadoJobStore->obtener($estado['id']));
     }
 
-    public function listarBackups(): JsonResponse
+    public function listarBackups(Request $request): JsonResponse
     {
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'nombre'),
+            (string) $request->query('direction', 'asc'),
+            ['nombre', 'tamano', 'modificado'],
+            'nombre',
+            'asc'
+        );
+
         return response()->json([
-            'backups' => $this->archivos(),
+            'backups' => $this->archivos($ordenamiento['sort'], $ordenamiento['direction']),
         ]);
     }
 
@@ -102,7 +131,7 @@ final class BackupsController extends Controller
         return $generarEstructura->ejecutar();
     }
 
-    private function archivos(): array
+    private function archivos(string $sort = 'nombre', string $direction = 'asc'): array
     {
         Storage::disk('local')->makeDirectory(self::DIRECTORIO);
         $archivos = array_map(
@@ -116,6 +145,14 @@ final class BackupsController extends Controller
             Storage::disk('local')->files(self::DIRECTORIO)
         );
 
-        return array_slice($archivos, 0, 20);
+        $columnas = [
+            'nombre' => static fn (array $archivo): string => (string) ($archivo['nombre'] ?? ''),
+            'tamano' => static fn (array $archivo): int => (int) ($archivo['tamano'] ?? 0),
+            'modificado' => static fn (array $archivo): int => (int) ($archivo['modificado'] ?? 0),
+        ];
+        $archivos = OrdenamientoListado::ordenar($archivos, $columnas, $sort, $direction);
+        $archivos = array_slice($archivos, 0, 20);
+
+        return $archivos;
     }
 }

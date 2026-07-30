@@ -7,11 +7,15 @@ namespace Ventas\Presupuestos\Infrastructure;
 use Dompdf\Dompdf;
 use Throwable;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
+use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Presupuestos\Domain\Repositorios\ComprobantePresupuestoRepository;
 
 final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoRepository
 {
-    public function __construct(private readonly ConfiguracionRepository $configuracionRepository) {}
+    public function __construct(
+        private readonly ConfiguracionRepository $configuracionRepository,
+        private readonly FormatoImpresionComprobante $formatoImpresionComprobante
+    ) {}
 
     public function renderizarTicket(array $presupuesto, array $items, bool $paraPdf, bool $autoPrint): string
     {
@@ -26,22 +30,16 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
         $formaPago = htmlspecialchars((string) ($presupuesto['forma_pago_nombre'] ?? 'No aplica'));
         $config = $this->configuracionRepository->obtenerFiscal();
         $empresa = is_array($config['empresa'] ?? null) ? $config['empresa'] : [];
-        $nombreComercio = htmlspecialchars((string) ($empresa['nombre_comercio'] ?? ''));
-        $razon = htmlspecialchars((string) ($empresa['razon_social'] ?? ''));
-        $cuit = htmlspecialchars((string) ($empresa['cuit'] ?? ''));
-        $domicilio = htmlspecialchars((string) ($empresa['domicilio'] ?? ''));
-        $telefonos = htmlspecialchars((string) ($empresa['telefonos'] ?? ''));
         $pieTicket = nl2br(htmlspecialchars((string) ($empresa['texto_pie_ticket'] ?? '')));
-        $logoHtml = $this->ticketLogoHtml($empresa);
-        $ticketImagenCompleta = (string) ($empresa['ticket_imagen_completa'] ?? '0') === '1';
+        $medidas = $this->medidasImpresionTicket();
+        $encabezadoHtml = view('components.encabezado-comercio-ventas', [
+            'configuracion' => $empresa,
+            'medidas' => $medidas,
+        ])->render();
         $ticketFuenteRaw = in_array((string) ($empresa['ticket_fuente'] ?? 'Arial'), ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true) ? (string) $empresa['ticket_fuente'] : 'Arial';
         $ticketFuente = $ticketFuenteRaw === 'Courier New' ? "'Courier New'" : htmlspecialchars($ticketFuenteRaw);
         $ticketTamano = max(10, min(18, (int) ($empresa['ticket_tamano_fuente'] ?? 12)));
-        $marcaPresupuesto = $ticketImagenCompleta
-            ? $logoHtml
-            : $logoHtml."<div class='center brand'>$nombreComercio</div>".($razon !== '' && $razon !== $nombreComercio ? "<div class='center'>$razon</div>" : '')."<div class='center'>CUIT $cuit</div>"
-                .($domicilio !== '' ? "<div class='center'>$domicilio</div>" : '')
-                .($telefonos !== '' ? "<div class='center'>Tel: $telefonos</div>" : '');
+        $marcaPresupuesto = $encabezadoHtml;
         $filas = '';
 
         foreach ($items as $item) {
@@ -53,7 +51,6 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
             $filas .= "<tr><td>$producto<br><span>$cantidad x $precioUnitario Desc $descuento%</span></td><td class='num'>$subtotal</td></tr>";
         }
 
-        $medidas = $this->medidasImpresionTicket();
         $accionesHtml = $paraPdf ? '' : "<div class='actions'><button type='button' onclick='window.print()'>Imprimir</button><button type='button' onclick='window.close()'>Cerrar</button></div>";
         $autoPrintHtml = (! $paraPdf && $autoPrint) ? "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" : '';
         $html = "<!doctype html>
@@ -110,7 +107,7 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
             $html = $this->renderizarTicket($presupuesto, $items, true, false);
             $dompdf = new Dompdf;
             $dompdf->loadHtml($html, 'UTF-8');
-            $dompdf->setPaper([0, 0, 226.77, 900], 'portrait');
+            $dompdf->setPaper($this->formatoImpresionComprobante->papelPdf($this->formatoImpresionTicket()), 'portrait');
             $dompdf->render();
             $carpeta = $this->raizProyecto().DIRECTORY_SEPARATOR.'almacenamiento'.DIRECTORY_SEPARATOR.'pdf';
 
@@ -157,64 +154,20 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
 
     private function medidasImpresionTicket(): array
     {
-        $config = $this->configuracionRepository->obtenerFiscal();
-        $empresa = is_array($config['empresa'] ?? null) ? $config['empresa'] : [];
-        $formato = (string) ($empresa['formato_impresion_ticket'] ?? '80');
-        $formato = in_array($formato, ['a4', '80', '58'], true) ? $formato : '80';
-        $medidas = [
-            'page_size' => '80mm auto',
-            'page_margin' => '0',
-            'ticket_width' => '80mm',
-            'ticket_padding' => '3mm 3mm 4mm',
-            'body_width' => 'auto',
-            'actions_width' => '80mm',
-        ];
-
-        if ($formato === 'a4') {
-            $medidas = [
-                'page_size' => 'A4 portrait',
-                'page_margin' => '8mm',
-                'ticket_width' => '190mm',
-                'ticket_padding' => '0',
-                'body_width' => 'auto',
-                'actions_width' => '190mm',
-            ];
-        }
-
-        if ($formato === '58') {
-            $medidas = [
-                'page_size' => '58mm auto',
-                'page_margin' => '0',
-                'ticket_width' => '58mm',
-                'ticket_padding' => '3mm 3mm 4mm',
-                'body_width' => 'auto',
-                'actions_width' => '58mm',
-            ];
-        }
+        $medidas = $this->formatoImpresionComprobante->medidas($this->formatoImpresionTicket());
 
         return $medidas;
     }
 
-    private function ticketLogoHtml(array $empresa): string
+    private function formatoImpresionTicket(): string
     {
-        $html = '';
-        $logoRelativo = trim((string) ($empresa['logo_ticket'] ?? ''));
-        $base = $this->raizProyecto();
-        $logoPath = realpath($base.DIRECTORY_SEPARATOR.$logoRelativo);
-        $basePath = realpath($base);
+        $configuracion = $this->configuracionRepository->obtenerFiscal();
+        $empresa = is_array($configuracion['empresa'] ?? null) ? $configuracion['empresa'] : [];
+        $formato = $this->formatoImpresionComprobante->normalizar(
+            (string) ($empresa['formato_impresion_ticket'] ?? '80')
+        );
 
-        if ($logoRelativo !== '' && is_string($logoPath) && is_string($basePath) && str_starts_with($logoPath, $basePath) && is_file($logoPath)) {
-            $extension = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
-            $mimes = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
-            $mime = $mimes[$extension] ?? 'image/png';
-            $bytesLogo = @file_get_contents($logoPath);
-
-            if (is_string($bytesLogo) && $bytesLogo !== '') {
-                $html = "<div class='center logo-wrap'><img class='logo' src='data:$mime;base64,".base64_encode($bytesLogo)."'></div>";
-            }
-        }
-
-        return $html;
+        return $formato;
     }
 
     private function formatearImporte(mixed $valor): string

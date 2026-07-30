@@ -12,8 +12,21 @@ final class EliminarStock
     {
     }
 
-    public function ejecutar(int $id): bool
+    /**
+     * @return array{eliminado: bool, protegido: bool}
+     */
+    public function ejecutar(int $id): array
     {
-        return $this->stockRepository->eliminar($id);
+        $protegido = $this->stockRepository->estaAsociadoAProductos($id);
+        $eliminado = false;
+
+        if (! $protegido) {
+            $eliminado = $this->stockRepository->eliminar($id);
+        }
+
+        return [
+            'eliminado' => $eliminado,
+            'protegido' => $protegido,
+        ];
     }
 }

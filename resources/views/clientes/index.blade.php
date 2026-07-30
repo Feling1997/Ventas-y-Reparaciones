@@ -3,17 +3,77 @@
 @section('titulo', 'Clientes comerciales')
 
 @section('contenido')
+<style>
+    .clientes-screen .filter-strip {
+        align-items: end;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .clientes-screen .filtros-campos {
+        align-items: end;
+        display: flex;
+        flex: 1 1 auto;
+        gap: .5rem;
+        min-width: 0;
+    }
+
+    .clientes-screen .filtros-campos > label {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .clientes-screen .filtros-acciones {
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .clientes-screen .filtros-acciones button {
+        min-width: 0;
+        white-space: nowrap;
+        width: auto;
+    }
+
+    .clientes-screen th.acciones-columna,
+    .clientes-screen td.acciones {
+        display: table-cell;
+        text-align: right;
+        vertical-align: middle;
+        white-space: nowrap;
+        width: 1%;
+    }
+
+    .clientes-screen td.acciones {
+        margin: 0;
+    }
+
+    .clientes-screen .acciones-contenido {
+        align-items: center;
+        border: 0;
+        display: inline-flex;
+        gap: .4rem;
+        justify-content: flex-end;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    #form-cliente > .acciones {
+        justify-content: flex-end;
+        margin-bottom: 0;
+    }
+
+    @media (max-width: 680px) {
+        .clientes-screen .filter-strip,
+        .clientes-screen .filtros-campos {
+            flex-wrap: wrap;
+        }
+
+        .clientes-screen .filtros-campos > label {
+            flex: 1 1 160px;
+        }
+    }
+</style>
 <div class="compact-screen clientes-screen">
-    <div class="module-header">
-        <div>
-            <h1>Clientes comerciales</h1>
-            <p class="text-muted mb-0">Dominio comercial independiente de contactos de Reparaciones.</p>
-        </div>
-        <div class="module-toolbar">
-            <button type="button" data-bs-toggle="modal" data-bs-target="#panelCliente" id="nuevo-cliente">Nuevo Cliente</button>
-            <a class="btn btn-light-action btn-sm" href="{{ url('/exportaciones') }}">Exportar</a>
-        </div>
-    </div>
 
     <section class="resumen">
         <div class="dato">Total <strong id="clientes-total">0</strong></div>
@@ -22,31 +82,35 @@
     </section>
 
     <section class="filter-strip erp-card">
+        <div class="filtros-campos">
         <label for="buscar-cliente">Buscar
-            <input id="buscar-cliente" type="search" autocomplete="off" placeholder="Nombre, documento, teléfono o email">
+            <input id="buscar-cliente" name="q" type="search" value="{{ $q }}" data-orden-filtro autocomplete="off" placeholder="Nombre, documento, teléfono o email">
         </label>
         <label for="estado-cliente">Estado
-            <select id="estado-cliente">
+            <select id="estado-cliente" name="estado" data-orden-filtro>
                 <option value="">Todos</option>
-                <option value="1">Activos</option>
-                <option value="0">Inactivos</option>
+                <option value="1" @selected($estado === '1')>Activos</option>
+                <option value="0" @selected($estado === '0')>Inactivos</option>
             </select>
         </label>
-        <button type="button" id="limpiar-clientes">Limpiar</button>
+        </div>
+        <div class="filtros-acciones">
+            <button type="button" id="limpiar-clientes">Limpiar</button>
+        </div>
     </section>
 
     <div class="fill-panel table-responsive">
         <table>
             <thead>
                 <tr>
-                    <th>Cliente</th>
-                    <th>Documento</th>
-                    <th>Contacto</th>
-                    <th>Ubicación</th>
-                    <th>Lista</th>
-                    <th>Condición</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
+                    <x-tabla-encabezado-ordenable campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="documento" etiqueta="Documento" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="contacto" etiqueta="Contacto" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="ubicacion" etiqueta="Ubicación" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="lista" etiqueta="Lista" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="condicion" etiqueta="Condición" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="estado" etiqueta="Estado" :sort="$sort" :direction="$direction" />
+                    <th class="acciones-columna">Acciones</th>
                 </tr>
             </thead>
             <tbody id="resultados-clientes"></tbody>
@@ -64,36 +128,33 @@
             <div class="modal-body">
         <form id="form-cliente" class="erp-abm-form">
             <input id="cliente-id" type="hidden">
+            <input id="cliente-activo-form" name="activo" type="hidden" value="1">
             <div class="erp-abm-form-grid">
-                <label>Nombre <input name="nombre" id="cliente-nombre" required></label>
-                <label>Apellido <input name="apellido" id="cliente-apellido" required></label>
-                <label class="erp-abm-form-full">Razón social (opcional) <input name="razon_social" id="cliente-razon-social"></label>
-                <label>Tipo de documento
+                <input name="nombre" id="cliente-nombre" type="hidden">
+                <input name="apellido" id="cliente-apellido" type="hidden">
+                <input name="celular" id="cliente-celular" type="hidden">
+                <input name="condicion_comercial" id="cliente-condicion-comercial" type="hidden" value="Contado">
+                <label>Nombre completo (*) <input name="nombre_completo" id="cliente-nombre-completo" required></label>
+                <label>Razón social (opcional) <input name="razon_social" id="cliente-razon-social"></label>
+                <label>Tipo de documento (*)
                     <select name="tipo_documento" id="cliente-tipo-documento" required>
                         <option value="DNI">DNI</option>
                         <option value="CUIT">CUIT</option>
                     </select>
                 </label>
-                <label>Número de documento <input name="numero_documento" id="cliente-numero-documento" required></label>
-                <label>Teléfono <input name="telefono" id="cliente-telefono"></label>
-                <label>Celular <input name="celular" id="cliente-celular"></label>
-                <label class="erp-abm-form-full">Email <input name="email" id="cliente-email" type="email"></label>
-                <label class="erp-abm-form-full">Dirección <input name="direccion" id="cliente-direccion"></label>
-                <label>Ciudad <input name="ciudad" id="cliente-ciudad"></label>
-                <label>Provincia <input name="provincia" id="cliente-provincia"></label>
-                <label>Código postal <input name="codigo_postal" id="cliente-codigo-postal"></label>
-                <label>Lista de precios
+                <label>Número de documento (*) <input name="numero_documento" id="cliente-numero-documento" required></label>
+                <label>Teléfono (opcional) <input name="telefono" id="cliente-telefono"></label>
+                <label>Email (opcional) <input name="email" id="cliente-email" type="email"></label>
+                <label class="erp-abm-form-full">Dirección (opcional) <input name="direccion" id="cliente-direccion"></label>
+                <label>Ciudad (opcional) <input name="ciudad" id="cliente-ciudad"></label>
+                <label>Provincia (opcional) <input name="provincia" id="cliente-provincia"></label>
+                <label>Código postal (opcional) <input name="codigo_postal" id="cliente-codigo-postal"></label>
+                <label>Lista de precios (opcional)
                     <select name="id_lista_precio" id="cliente-lista-precio">
                         <option value="">Seleccionar</option>
                         @foreach ($listasPrecios as $lista)
                             <option value="{{ $lista['id'] }}">{{ $lista['nombre'] }}</option>
                         @endforeach
-                    </select>
-                </label>
-                <label>Condición comercial
-                    <select name="condicion_comercial" id="cliente-condicion-comercial">
-                        <option value="Contado">Contado</option>
-                        <option value="Cuenta Corriente">Cuenta Corriente</option>
                     </select>
                 </label>
                 <label hidden>Condición IVA
@@ -105,13 +166,7 @@
                     </select>
                 </label>
                 <label hidden>Límite de crédito <input name="limite_credito" id="cliente-limite-credito" type="number" min="0" step="0.01" value="0"></label>
-                <label>Estado
-                    <select name="activo" id="cliente-activo">
-                        <option value="1">Activo</option>
-                        <option value="0">Inactivo</option>
-                    </select>
-                </label>
-                <label class="erp-abm-form-full">Observaciones <textarea name="observaciones" id="cliente-observaciones" rows="3"></textarea></label>
+                <label class="erp-abm-form-full">Observaciones (opcional) <textarea name="observaciones" id="cliente-observaciones" rows="2"></textarea></label>
             </div>
             <div class="acciones">
                 <button type="submit" id="guardar-cliente">Guardar</button>
@@ -169,29 +224,46 @@
 
             fila.append(nombre);
             fila.append(celda([cliente.tipo_documento, cliente.numero_documento].filter(Boolean).join(' ')));
-            fila.append(celda([cliente.telefono, cliente.celular, cliente.email].filter(Boolean).join(' · ')));
+            fila.append(celda([cliente.telefono, cliente.celular].filter(Boolean).join(' · ')));
             fila.append(celda([cliente.direccion, cliente.ciudad, cliente.provincia].filter(Boolean).join(', ')));
             fila.append(celda(cliente.lista_precio || 'Sin asignar'));
             fila.append(celda(cliente.condicion_comercial || ''));
 
-            fila.append(celda(cliente.activo ? 'Si' : 'No'));
+            const estado = document.createElement('td');
+            const switchActivo = document.createElement('input');
+            switchActivo.className = 'erp-switch-control';
+            switchActivo.type = 'checkbox';
+            switchActivo.role = 'switch';
+            switchActivo.checked = cliente.activo === true;
+            switchActivo.disabled = cliente.es_sistema === true;
+            switchActivo.dataset.activoCliente = String(cliente.id);
+            switchActivo.setAttribute('aria-label', `Cambiar estado de ${cliente.nombre_completo || cliente.razon_social || 'cliente'}`);
+            estado.append(switchActivo);
+            fila.append(estado);
 
             const acciones = document.createElement('td');
             acciones.className = 'acciones';
+            const accionesContenido = document.createElement('div');
+            accionesContenido.className = 'acciones-contenido';
 
             if (!cliente.es_sistema) {
                 const editar = document.createElement('button');
                 editar.type = 'button';
                 editar.dataset.editarCliente = String(cliente.id);
                 editar.append(texto('Editar'));
-                const eliminar = document.createElement('button');
-                eliminar.type = 'button';
-                eliminar.className = 'btn-light-action';
-                eliminar.dataset.eliminarCliente = String(cliente.id);
-                eliminar.append(texto('Eliminar'));
-                acciones.append(editar, eliminar);
+                accionesContenido.append(editar);
+
+                if (cliente.puede_eliminar === true) {
+                    const eliminar = document.createElement('button');
+                    eliminar.type = 'button';
+                    eliminar.className = 'btn-light-action';
+                    eliminar.dataset.eliminarCliente = String(cliente.id);
+                    eliminar.append(texto('Eliminar'));
+                    accionesContenido.append(eliminar);
+                }
             }
 
+            acciones.append(accionesContenido);
             fila.append(acciones);
             tabla.append(fila);
         });
@@ -205,13 +277,20 @@
         formulario.reset();
         document.getElementById('cliente-id').value = '';
         document.getElementById('cliente-limite-credito').value = '0';
+        document.getElementById('cliente-activo-form').value = '1';
         document.getElementById('panelClienteLabel').textContent = 'Nuevo Cliente';
         estadoGuardado.textContent = '';
+    };
+
+    const abrirNuevoCliente = () => {
+        limpiarFormulario();
+        bootstrap.Modal.getOrCreateInstance(panel).show();
     };
 
     const cargarFormulario = (cliente) => {
         const campos = {
             'cliente-id': cliente.id,
+            'cliente-nombre-completo': cliente.nombre_completo,
             'cliente-nombre': cliente.nombre,
             'cliente-apellido': cliente.apellido,
             'cliente-razon-social': cliente.razon_social,
@@ -228,19 +307,19 @@
             'cliente-condicion-comercial': cliente.condicion_comercial,
             'cliente-condicion-iva': cliente.condicion_iva,
             'cliente-limite-credito': cliente.limite_credito,
-            'cliente-activo': cliente.activo ? 1 : 0,
             'cliente-observaciones': cliente.observaciones,
         };
 
         Object.entries(campos).forEach(([id, valor]) => {
             document.getElementById(id).value = valor ?? '';
         });
+        document.getElementById('cliente-activo-form').value = cliente.activo === true ? '1' : '0';
         document.getElementById('panelClienteLabel').textContent = 'Editar Cliente';
         estadoGuardado.textContent = '';
     };
 
     const buscar = async () => {
-        const respuesta = await fetch(`{{ route('clientes.buscar') }}?q=${encodeURIComponent(buscador.value.trim())}`, {
+        const respuesta = await fetch(`{{ route('clientes.buscar') }}?q=${encodeURIComponent(buscador.value.trim())}&sort={{ $sort }}&direction={{ $direction }}`, {
             headers: { 'Accept': 'application/json' },
         });
         const payload = await respuesta.json();
@@ -259,10 +338,78 @@
         clientes = clientesIniciales;
         renderizar();
     });
-    document.getElementById('nuevo-cliente').addEventListener('click', limpiarFormulario);
     document.getElementById('limpiar-form-cliente').addEventListener('click', () => {
         limpiarFormulario();
         bootstrap.Modal.getOrCreateInstance(panel).hide();
+    });
+    document.querySelectorAll('a[href$="/clientes#nuevo"]').forEach((enlace) => {
+        enlace.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            window.history.replaceState(null, '', '#nuevo');
+            abrirNuevoCliente();
+        });
+    });
+    panel.addEventListener('hidden.bs.modal', () => {
+        if (window.location.hash === '#nuevo') {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+    });
+
+    tabla.addEventListener('change', async (evento) => {
+        const control = evento.target.closest('[data-activo-cliente]');
+
+        if (control) {
+            const cliente = clientes.find((item) => String(item.id) === control.dataset.activoCliente);
+            const activoAnterior = cliente?.activo === true;
+            control.disabled = true;
+
+            if (cliente) {
+                const datos = new FormData();
+                const campos = {
+                    nombre: cliente.nombre,
+                    apellido: cliente.apellido,
+                    razon_social: cliente.razon_social,
+                    tipo_documento: cliente.tipo_documento,
+                    numero_documento: cliente.numero_documento,
+                    telefono: cliente.telefono,
+                    celular: cliente.celular,
+                    email: cliente.email,
+                    direccion: cliente.direccion,
+                    ciudad: cliente.ciudad,
+                    provincia: cliente.provincia,
+                    codigo_postal: cliente.codigo_postal,
+                    id_lista_precio: cliente.id_lista_precio,
+                    condicion_comercial: cliente.condicion_comercial,
+                    condicion_iva: cliente.condicion_iva,
+                    limite_credito: cliente.limite_credito,
+                    observaciones: cliente.observaciones,
+                };
+
+                Object.entries(campos).forEach(([nombre, valor]) => {
+                    datos.set(nombre, valor ?? '');
+                });
+                datos.set('activo', control.checked ? '1' : '0');
+                datos.set('_method', 'PUT');
+
+                const respuesta = await fetch(`{{ url('/clientes') }}/${cliente.id}`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+                    body: datos,
+                });
+                const payload = await respuesta.json();
+                const mensaje = payload.mensaje || (respuesta.ok ? 'Cliente actualizado.' : 'No se pudo actualizar.');
+
+                if (respuesta.ok) {
+                    cliente.activo = control.checked;
+                    renderizar();
+                } else {
+                    control.checked = activoAnterior;
+                    control.disabled = false;
+                }
+
+                window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
+            }
+        }
     });
 
     tabla.addEventListener('click', async (evento) => {
@@ -299,6 +446,17 @@
         evento.preventDefault();
         const id = document.getElementById('cliente-id').value;
         const datos = new FormData(formulario);
+        const nombreCompleto = String(datos.get('nombre_completo') ?? '').trim().replace(/\s+/g, ' ');
+        const nombreOriginal = `${datos.get('nombre') ?? ''} ${datos.get('apellido') ?? ''}`.trim().replace(/\s+/g, ' ');
+
+        if (nombreCompleto !== nombreOriginal) {
+            const partesNombre = nombreCompleto.split(' ').filter(Boolean);
+            const apellido = partesNombre.length > 1 ? partesNombre.pop() : '';
+            datos.set('nombre', partesNombre.join(' '));
+            datos.set('apellido', apellido);
+        }
+
+        datos.delete('nombre_completo');
 
         if (id !== '') {
             datos.append('_method', 'PUT');
@@ -321,6 +479,10 @@
     });
 
     renderizar();
+
+    if (window.location.hash === '#nuevo') {
+        abrirNuevoCliente();
+    }
 
 })();
 </script>

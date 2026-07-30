@@ -16,6 +16,7 @@ use Ventas\Productos\Application\BuscarProductosParaVenta;
 use Ventas\Productos\Application\CalcularPrecioFinalProducto;
 use Ventas\Productos\Application\CrearProducto;
 use Ventas\Productos\Application\CrearProductoRetornandoId;
+use Ventas\Productos\Application\EliminarProducto;
 use Ventas\Productos\Application\EliminarProductoNoVendido;
 use Ventas\Productos\Application\EliminarProductosNoVendidos;
 use Ventas\Productos\Application\ListarProductos;
@@ -25,6 +26,7 @@ use Ventas\Productos\Application\ListarProductosVista;
 use Ventas\Productos\Application\ObtenerPrecioCostoStockProducto;
 use Ventas\Productos\Application\ObtenerPreciosProducto;
 use Ventas\Productos\Application\ObtenerProductoParaVenta;
+use Ventas\Productos\Application\PuedeEliminarProducto;
 use Ventas\Productos\Application\VerificarStockProducto;
 use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 
@@ -77,6 +79,10 @@ final class RegistroProductos
         $container->bind(CrearProductoRetornandoId::class, fn (Container $container): CrearProductoRetornandoId => new CrearProductoRetornandoId($container->get(ProductoRepository::class)));
 
         $container->bind(ActualizarProducto::class, fn (Container $container): ActualizarProducto => new ActualizarProducto($container->get(ProductoRepository::class)));
+
+        $container->bind(PuedeEliminarProducto::class, fn (Container $container): PuedeEliminarProducto => new PuedeEliminarProducto($container->get(ProductoRepository::class)));
+
+        $container->bind(EliminarProducto::class, fn (Container $container): EliminarProducto => new EliminarProducto($container->get(ProductoRepository::class)));
 
         $container->bind(EliminarProductoNoVendido::class, fn (Container $container): EliminarProductoNoVendido => new EliminarProductoNoVendido($container->get(ProductoRepository::class)));
 

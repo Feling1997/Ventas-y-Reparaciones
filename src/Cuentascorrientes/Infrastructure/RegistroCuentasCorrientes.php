@@ -10,9 +10,11 @@ use Ventas\CuentasCorrientes\Application\BuscarReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\CancelarCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientes;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientesDetalle;
+use Ventas\CuentasCorrientes\Application\ListarCuentasVencidas;
 use Ventas\CuentasCorrientes\Application\ListarRecibosCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarSaldosFavorClientes;
 use Ventas\CuentasCorrientes\Application\MarcarAlertasLeidas;
+use Ventas\CuentasCorrientes\Application\MarcarCuentaVencidaLeida;
 use Ventas\CuentasCorrientes\Application\MarcarCuotaPagada;
 use Ventas\CuentasCorrientes\Application\ObtenerCantidadVencidasNoLeidas;
 use Ventas\CuentasCorrientes\Application\ObtenerResumenGeneralCuentaCorriente;
@@ -52,6 +54,8 @@ final class RegistroCuentasCorrientes
 
         $container->bind(ListarCuotasPendientesDetalle::class, fn (Container $container): ListarCuotasPendientesDetalle => new ListarCuotasPendientesDetalle($container->get(CuentaCorrienteRepository::class)));
 
+        $container->bind(ListarCuentasVencidas::class, fn (Container $container): ListarCuentasVencidas => new ListarCuentasVencidas($container->get(CuentaCorrienteRepository::class)));
+
         $container->bind(ObtenerResumenGeneralCuentaCorriente::class, fn (Container $container): ObtenerResumenGeneralCuentaCorriente => new ObtenerResumenGeneralCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
 
         $container->bind(ListarRecibosCuentaCorriente::class, fn (Container $container): ListarRecibosCuentaCorriente => new ListarRecibosCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
@@ -71,6 +75,8 @@ final class RegistroCuentasCorrientes
         $container->bind(CancelarCuentaCorriente::class, fn (Container $container): CancelarCuentaCorriente => new CancelarCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
 
         $container->bind(MarcarAlertasLeidas::class, fn (Container $container): MarcarAlertasLeidas => new MarcarAlertasLeidas($container->get(CuentaCorrienteRepository::class)));
+
+        $container->bind(MarcarCuentaVencidaLeida::class, fn (Container $container): MarcarCuentaVencidaLeida => new MarcarCuentaVencidaLeida($container->get(CuentaCorrienteRepository::class)));
 
         $container->bind(RegistrarAnticipoCuentaCorriente::class, fn (Container $container): RegistrarAnticipoCuentaCorriente => new RegistrarAnticipoCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
 

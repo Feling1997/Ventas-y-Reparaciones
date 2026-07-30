@@ -14,6 +14,11 @@ interface PresupuestoRepository
     public function buscarPorId(int $id): ?Presupuesto;
 
     /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listarParaVista(string $buscar = '', string $orden = 'id', string $direccion = 'desc'): array;
+
+    /**
      * @return array<int, DetallePresupuesto>
      */
     public function obtenerDetalle(int $idPresupuesto): array;

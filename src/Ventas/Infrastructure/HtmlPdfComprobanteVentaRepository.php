@@ -6,175 +6,200 @@ namespace Ventas\Ventas\Infrastructure;
 
 use Dompdf\Dompdf;
 use Throwable;
+use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 use Ventas\Ventas\Domain\Repositorios\ComprobanteVentaRepository;
 
 final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaRepository
 {
-    public function __construct(private readonly ConfiguracionVentaRepository $configuracionVentaRepository) {}
+    public function __construct(
+        private readonly ConfiguracionVentaRepository $configuracionVentaRepository,
+        private readonly FormatoImpresionComprobante $formatoImpresionComprobante
+    ) {}
 
     public function renderizarTicket(array $venta, array $items, bool $paraPdf, bool $autoPrint): string
     {
-        $id = (int) $venta['id'];
         $fecha = htmlspecialchars((string) $venta['fecha']);
         $cliente = htmlspecialchars((string) $venta['cliente_nombre']);
         $clienteDoc = htmlspecialchars(trim((string) ($venta['tipo_documento'] ?? '').' '.(string) ($venta['cliente_documento'] ?? '')));
-        $usuario = htmlspecialchars((string) $venta['usuario_nombre']);
         $total = htmlspecialchars($this->formatearImporte($venta['total'] ?? 0));
-        $listaPrecio = htmlspecialchars((string) ($venta['lista_precio_nombre'] ?? 'No registrada'));
         $planPagoRaw = (string) ($venta['plan_pago'] ?? 'CONTADO');
-        $planPago = htmlspecialchars($planPagoRaw === 'CUENTA_CORRIENTE' ? 'Cuenta corriente' : 'Contado');
         $formaPago = htmlspecialchars((string) ($venta['forma_pago_nombre'] ?? ''));
         $tipoTarjeta = htmlspecialchars((string) ($venta['tipo_tarjeta'] ?? ''));
         $cuotasTarjeta = (int) ($venta['cuotas_tarjeta'] ?? 0);
         $tipoComprobante = (int) ($venta['tipo_comprobante'] ?? 98);
         $tipoInfo = $this->tipoComprobante($tipoComprobante);
-        $letra = htmlspecialchars((string) $tipoInfo['letra']);
-        $esFacturaX = $tipoComprobante === 98;
-        $titulo = htmlspecialchars($esFacturaX ? 'Ticket' : (string) $tipoInfo['texto']);
-        $esFiscal = (($tipoInfo['fiscal'] ?? true) === true);
+        $tituloDocumento = htmlspecialchars($tipoComprobante === 97 ? 'Comprobante de venta' : (string) $tipoInfo['texto']);
         $config = $this->configuracionVentaRepository->configuracionFiscal();
         $empresa = is_array($config['empresa'] ?? null) ? $config['empresa'] : [];
-        $nombreComercio = htmlspecialchars((string) ($empresa['nombre_comercio'] ?? 'Comercio'));
-        $razon = htmlspecialchars((string) ($empresa['razon_social'] ?? 'Comercio'));
-        $cuit = htmlspecialchars((string) ($empresa['cuit'] ?? ''));
-        $domicilio = htmlspecialchars((string) ($empresa['domicilio'] ?? ''));
-        $telefonos = htmlspecialchars((string) ($empresa['telefonos'] ?? ''));
-        $email = htmlspecialchars((string) ($empresa['email'] ?? ''));
         $pieTicket = nl2br(htmlspecialchars((string) ($empresa['texto_pie_ticket'] ?? '')));
-        $logoHtml = $this->ticketLogoHtml($empresa);
-        $ticketImagenCompleta = (string) ($empresa['ticket_imagen_completa'] ?? '0') === '1';
+        $medidas = $this->medidasImpresionTicket();
+        $encabezadoHtml = view('components.encabezado-comercio-ventas', [
+            'configuracion' => $empresa,
+            'medidas' => $medidas,
+        ])->render();
         $ticketFuenteRaw = in_array((string) ($empresa['ticket_fuente'] ?? 'Arial'), ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true) ? (string) $empresa['ticket_fuente'] : 'Arial';
         $ticketFuente = $ticketFuenteRaw === 'Courier New' ? "'Courier New'" : htmlspecialchars($ticketFuenteRaw);
         $ticketTamano = max(10, min(18, (int) ($empresa['ticket_tamano_fuente'] ?? 12)));
-        $pv = (int) ($venta['punto_venta'] ?? ($empresa['punto_venta'] ?? 1));
-        $numero = (int) ($venta['numero_comprobante'] ?? 0);
-        $cae = htmlspecialchars((string) ($venta['cae'] ?? ''));
-        $numeroTxt = '';
-
-        if (! $esFacturaX && ! $esFiscal) {
-            $numeroTxt = 'INTERNO-'.str_pad((string) $id, 8, '0', STR_PAD_LEFT);
-        }
-
-        if (! $esFacturaX && $esFiscal) {
-            $numeroTxt = $numero > 0 ? str_pad((string) $pv, 5, '0', STR_PAD_LEFT).'-'.str_pad((string) $numero, 8, '0', STR_PAD_LEFT) : 'PENDIENTE';
-        }
-
         $filasHtml = '';
+        $subtotalBruto = 0.0;
+        $descuentoTotal = 0.0;
+
         foreach ($items as $item) {
             $producto = htmlspecialchars((string) $item['producto_nombre']);
+            $cantidadRaw = (float) ($item['cantidad'] ?? 0);
             $cantidad = htmlspecialchars((string) $item['cantidad']);
+            $precioUnitarioRaw = (float) ($item['precio_unit'] ?? 0);
             $precioUnitario = htmlspecialchars($this->formatearImporte($item['precio_unit'] ?? 0));
             $descuentoRaw = (float) ($item['descuento'] ?? 0);
+            $subtotalItemRaw = (float) ($item['subtotal'] ?? 0);
+            $brutoItem = $cantidadRaw * $precioUnitarioRaw;
+            $subtotalBruto += $brutoItem;
+            $descuentoTotal += max(0, $brutoItem - $subtotalItemRaw);
             $descuentoTexto = (abs($descuentoRaw - round($descuentoRaw)) < 0.00001)
                 ? (string) ((int) round($descuentoRaw))
                 : rtrim(rtrim(number_format($descuentoRaw, 2, '.', ''), '0'), '.');
             $descuento = htmlspecialchars($descuentoTexto);
             $subtotal = htmlspecialchars($this->formatearImporte($item['subtotal'] ?? 0));
-            $filasHtml .= "<div class='item-row'><div class='item-desc'><strong>$producto</strong><br><span class='item-detail'>$cantidad x $precioUnitario</span></div><div class='item-price'>$subtotal</div></div>";
-
-            if ($descuentoRaw > 0) {
-                $filasHtml .= "<div class='item-desc small'>Desc: $descuento%</div>";
-            }
+            $detalleDescuento = $descuentoRaw > 0 ? " · Desc. $descuento%" : '';
+            $filasHtml .= "<div class='item-row'><div class='item-desc'><strong>$producto</strong><span class='item-detail'>$cantidad x $precioUnitario$detalleDescuento</span></div><div class='item-price'>$subtotal</div></div>";
         }
 
-        $medidas = $this->medidasImpresionTicket();
+        $subtotalBrutoHtml = htmlspecialchars($this->formatearImporte($subtotalBruto));
+        $descuentoTotalHtml = htmlspecialchars($this->formatearImporte($descuentoTotal));
+        $importeInteresRaw = (float) ($venta['importe_interes'] ?? 0);
+        $importeInteresHtml = htmlspecialchars($this->formatearImporte($importeInteresRaw));
+
         $accionesHtml = $paraPdf ? '' : "<div class='actions'><button type='button' onclick='window.print()'>Imprimir</button><button type='button' onclick='window.close()'>Cerrar</button></div>";
         $autoPrintHtml = (! $paraPdf && $autoPrint) ? "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" : '';
-        $empresaExtraHtml = '';
         $formaPagoHtml = $planPagoRaw === 'CUENTA_CORRIENTE' || $formaPago === ''
             ? ''
-            : "<div class='row'><span>Forma de pago</span><strong>$formaPago</strong></div>";
+            : "<div class='data-row'><span>Forma de pago</span><strong>$formaPago</strong></div>";
         $tarjetaHtml = $tipoTarjeta === ''
             ? ''
-            : "<div class='row'><span>Tarjeta</span><strong>$tipoTarjeta".($cuotasTarjeta > 0 ? " - $cuotasTarjeta cuota(s)" : '').'</strong></div>';
+            : "<div class='data-row'><span>Tarjeta</span><strong>$tipoTarjeta".($cuotasTarjeta > 0 ? " - $cuotasTarjeta cuota(s)" : '').'</strong></div>';
+        $clienteDocHtml = $clienteDoc === '' ? '' : "<div class='data-row'><span>Documento</span><strong>$clienteDoc</strong></div>";
+        $marcaHtml = $encabezadoHtml;
+        $interesResumenHtml = $importeInteresRaw > 0
+            ? "<div class='summary-row'><span>Interés</span><strong>$importeInteresHtml</strong></div>"
+            : '';
         $financiacionHtml = '';
 
         if ($planPagoRaw === 'CUENTA_CORRIENTE') {
-            $importeFinanciado = htmlspecialchars($this->formatearImporte($venta['importe_financiado'] ?? $venta['total'] ?? 0));
+            $importeOriginal = htmlspecialchars($this->formatearImporte($venta['importe_financiado'] ?? 0));
             $fechaInicio = htmlspecialchars((string) ($venta['fecha_inicio'] ?? ''));
-            $tipoInteres = htmlspecialchars((string) ($venta['tipo_interes'] ?? 'TOTAL'));
-            $porcentajeInteres = htmlspecialchars((string) ($venta['porcentaje_interes'] ?? 0));
-            $financiacionHtml = "<div class='row'><span>Financiado</span><strong>$importeFinanciado</strong></div>"
-                ."<div class='row'><span>Primer vencimiento</span><strong>$fechaInicio</strong></div>"
-                ."<div class='row'><span>Interés</span><strong>$tipoInteres $porcentajeInteres%</strong></div>";
+            $tipoInteresRaw = (string) ($venta['tipo_interes'] ?? 'TOTAL');
+            $tipoInteres = $tipoInteresRaw === 'MENSUAL' ? 'Mensual' : 'Total';
+            $porcentajeInteresRaw = (float) ($venta['porcentaje_interes'] ?? 0);
+            $porcentajeInteresTexto = rtrim(rtrim(number_format($porcentajeInteresRaw, 2, '.', ''), '0'), '.');
+            $porcentajeInteres = htmlspecialchars($porcentajeInteresTexto);
+            $modalidad = (string) ($venta['modalidad_vencimiento'] ?? 'INTERVALO');
+            $intervaloCantidad = (int) ($venta['intervalo_cantidad'] ?? 1);
+            $intervaloUnidadRaw = strtoupper((string) ($venta['intervalo_unidad'] ?? 'MESES'));
+            $unidadesIntervalo = [
+                'DIAS' => ['día', 'días'],
+                'SEMANAS' => ['semana', 'semanas'],
+                'MESES' => ['mes', 'meses'],
+            ];
+            $unidadIntervalo = $unidadesIntervalo[$intervaloUnidadRaw] ?? $unidadesIntervalo['MESES'];
+            $intervaloUnidad = htmlspecialchars($intervaloCantidad === 1 ? $unidadIntervalo[0] : $unidadIntervalo[1]);
+            $diaFijo = (int) ($venta['dia_fijo'] ?? 0);
+            $periodicidad = $modalidad === 'DIA_FIJO'
+                ? 'Día fijo '.$diaFijo
+                : 'Cada '.$intervaloCantidad.' '.$intervaloUnidad;
+            $cuotasHtml = '';
+
+            foreach ((array) ($venta['cuotas_financiacion'] ?? []) as $cuota) {
+                $numeroCuota = (int) ($cuota['numero'] ?? 0);
+                $fechaCuota = htmlspecialchars((string) ($cuota['vencimiento'] ?? ''));
+                $montoCuota = htmlspecialchars($this->formatearImporte($cuota['monto'] ?? 0));
+                $cuotasHtml .= "<div class='installment-row'><span>Cuota $numeroCuota · $fechaCuota</span><strong>$montoCuota</strong></div>";
+            }
+
+            $financiacionHtml = "<section class='financing'>"
+                ."<div class='section-title'>Financiación</div>"
+                ."<div class='data-row'><span>Capital</span><strong>$importeOriginal</strong></div>"
+                ."<div class='data-row'><span>Condición</span><strong>$tipoInteres $porcentajeInteres%</strong></div>"
+                ."<div class='data-row'><span>Primer vencimiento</span><strong>$fechaInicio</strong></div>"
+                ."<div class='data-row'><span>Periodicidad</span><strong>$periodicidad</strong></div>"
+                .$cuotasHtml
+                .'</section>';
         }
 
-        if (! $ticketImagenCompleta) {
-            $empresaExtraHtml .= $razon !== '' && $razon !== $nombreComercio ? "<div class='center small'>$razon</div>" : '';
-            $empresaExtraHtml .= $cuit !== '' && ! $esFacturaX ? "<div class='center small'>CUIT: $cuit</div>" : '';
-            $empresaExtraHtml .= $domicilio !== '' ? "<div class='center small'>$domicilio</div>" : '';
-            $empresaExtraHtml .= $telefonos !== '' ? "<div class='center small'>Tel: $telefonos</div>" : '';
-            $empresaExtraHtml .= $email !== '' ? "<div class='center small'>$email</div>" : '';
-        }
-
-        $marcaHtml = $ticketImagenCompleta ? $logoHtml : $logoHtml."<div class='center brand'>".strtoupper($nombreComercio).'</div>'.$empresaExtraHtml;
-        $ticketStatus = $esFiscal && $cae === '' ? "<div class='center warning'>CAE PENDIENTE</div>" : '';
-        $ticketStatus = ! $esFiscal ? "<div class='center warning'>DOCUMENTO INTERNO</div>" : $ticketStatus;
-        $ticketStatus = $esFacturaX ? '' : $ticketStatus;
-        $numeroHtml = $esFacturaX ? '' : "<div class='row'><span>Nro.</span><strong>$numeroTxt</strong></div>";
-        $clienteDocHtml = ($esFacturaX || $clienteDoc === '') ? '' : "<div class='row'><span>Doc.</span><strong>$clienteDoc</strong></div>";
-        $cabeceraDocumentoHtml = "
-    <div class='line'></div>
-    <div class='center title'>$titulo</div>
-    <div class='line'></div>
-    $numeroHtml
-    <div class='row'><span>Fecha</span><strong>$fecha</strong></div>
-    <div class='row'><span>Cliente</span><strong>$cliente</strong></div>
-    $clienteDocHtml
-    <div class='row'><span>Vendedor</span><strong>$usuario</strong></div>
-    <div class='row'><span>Lista de precios</span><strong>$listaPrecio</strong></div>
-    <div class='row'><span>Plan de pago</span><strong>$planPago</strong></div>
-    $formaPagoHtml
-    $tarjetaHtml
-    $financiacionHtml";
+        $pageSize = (string) $medidas['page_size'];
+        $pageMargin = (string) $medidas['page_margin'];
+        $ticketWidth = (string) $medidas['ticket_width'];
+        $ticketPadding = (string) $medidas['ticket_padding'];
+        $bodyWidth = (string) $medidas['body_width'];
+        $actionsWidth = (string) $medidas['actions_width'];
+        $pieHtml = $pieTicket !== '' ? "<footer class='footer'>$pieTicket</footer>" : '';
         $html = "<!doctype html>
 <html lang='es'>
 <head>
   <meta charset='utf-8'>
-  <title>$titulo".($numeroTxt !== '' ? " - $numeroTxt" : '').'</title>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>$tituloDocumento</title>
   <style>
-    @page { size: '.$medidas['page_size'].'; margin: '.$medidas['page_margin']."; }
+    @page { size: $pageSize; margin: $pageMargin; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #fff; font-family: $ticketFuente, Arial, sans-serif; font-size: {$ticketTamano}px; color: #000; }
-    .ticket { width: ".$medidas['ticket_width'].'; max-width: 100%; padding: '.$medidas['ticket_padding'].'; margin: 0 auto; }
+    html, body { background: #fff; margin: 0; padding: 0; }
+    body { color: #000; font-family: $ticketFuente, Arial, sans-serif; font-size: {$ticketTamano}px; line-height: 1.3; }
+    .ticket { width: $ticketWidth; max-width: 100%; padding: $ticketPadding; margin: 0 auto; }
     .center { text-align: center; }
-    .logo-wrap { margin: 0 0 4px; padding: 0; background: #fff; line-height: 0; }
+    .logo-wrap { background: #fff; line-height: 0; margin: 0 0 5px; padding: 0; }
     .logo { display: block; width: auto; max-width: 100%; max-height: 90px; object-fit: contain; margin: 0 auto; background: #fff; }
-    .brand { font-weight: 800; font-size: 13px; line-height: 1.05; margin-bottom: 2px; }
-    .title { font-weight: 800; font-size: 12px; margin: 5px 0; }
-    .small { font-size: 9px; line-height: 1.2; }
-    .line { border-top: 1px dashed #000; margin: 4px 0; }
-    .row { display: flex; justify-content: space-between; gap: 4px; font-size: 10px; line-height: 1.3; }
-    .row span { flex: 0 0 auto; font-weight: 600; }
-    .row strong { flex: 1 1 auto; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .item-row { display: flex; justify-content: space-between; gap: 4px; font-size: 10px; line-height: 1.25; }
-    .item-desc { flex: 1 1 auto; }
-    .item-detail { font-size: 9px; color: #666; display: block; }
-    .item-price { flex: 0 0 auto; text-align: right; font-weight: 600; white-space: nowrap; }
-    .item-desc.small { font-size: 9px; color: #666; }
-    .block-title { font-weight: 800; font-size: 10px; margin-top: 4px; }
-    .total-row { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 800; margin: 4px 0; }
-    .total-row strong { text-align: right; }
-    .warning { border: 1px solid #000; padding: 2px; font-weight: 600; font-size: 9px; }
-    .actions { width: '.$medidas['actions_width'].'; max-width: 100%; padding: 6px; display: flex; gap: 6px; margin: 0 auto 6px; }
+    .commerce { text-align: center; }
+    .brand { font-size: 1.18em; font-weight: 800; line-height: 1.1; margin-bottom: 3px; overflow-wrap: anywhere; }
+    .commerce-data { font-size: .82em; line-height: 1.25; overflow-wrap: anywhere; }
+    .divider { border-top: 1px dashed #000; margin: 7px 0; }
+    .section-title { font-size: .9em; font-weight: 800; letter-spacing: .02em; margin-bottom: 4px; text-transform: uppercase; }
+    .data-row, .summary-row, .installment-row { display: flex; gap: 5px; justify-content: space-between; width: 100%; }
+    .data-row { font-size: .86em; padding: 1px 0; }
+    .data-row span, .summary-row span, .installment-row span { min-width: 0; overflow-wrap: anywhere; }
+    .data-row strong, .summary-row strong, .installment-row strong { text-align: right; }
+    .customer .data-row strong { max-width: 68%; overflow-wrap: anywhere; }
+    .items { margin-top: 7px; }
+    .item-row { border-bottom: 1px dotted #999; display: flex; gap: 5px; justify-content: space-between; padding: 4px 0; }
+    .item-desc { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .item-desc strong { display: block; font-size: .9em; }
+    .item-detail { color: #333; display: block; font-size: .78em; margin-top: 1px; }
+    .item-price { flex: 0 0 auto; font-size: .88em; font-weight: 700; text-align: right; white-space: nowrap; }
+    .summary { margin-top: 6px; }
+    .summary-row { font-size: .88em; padding: 1px 0; }
+    .summary-row.total { border-top: 2px solid #000; font-size: 1.08em; font-weight: 800; margin-top: 4px; padding-top: 5px; }
+    .financing { border-top: 1px dashed #000; margin-top: 8px; padding-top: 7px; }
+    .installment-row { border-top: 1px dotted #aaa; font-size: .78em; margin-top: 3px; padding-top: 3px; }
+    .footer { border-top: 1px dashed #000; font-size: .82em; margin-top: 9px; padding-top: 7px; text-align: center; }
+    .actions { width: $actionsWidth; max-width: 100%; padding: 6px; display: flex; gap: 6px; margin: 0 auto 6px; }
     button, .actions a { border: 0; border-radius: 6px; padding: 6px 8px; background: #0e7490; color: white; font-weight: 600; cursor: pointer; font-size: 9px; text-decoration: none; display: inline-flex; align-items: center; }
-    @media print { .actions { display: none; } body { width: '.$medidas['body_width'].'; } .ticket { margin: 0 auto; } }
+    @media print { .actions { display: none; } body { width: $bodyWidth; } .ticket { margin: 0 auto; } }
   </style>
 </head>
 <body>
-  '.$accionesHtml."
-  <div class='ticket'>
+  $accionesHtml
+  <main class='ticket'>
     $marcaHtml
-    $cabeceraDocumentoHtml
-    <div class='line'></div>
-    <div class='block-title'>Detalle</div>
-    $filasHtml
-    <div class='line'></div>
-    <div class='total-row'><span>Total</span><strong>$total</strong></div>
-    $ticketStatus
-    ".($pieTicket !== '' ? "<div class='line'></div><div class='center small'>$pieTicket</div>" : '')."
-  </div>
+    <div class='divider'></div>
+    <section class='customer'>
+      <div class='data-row'><span>Fecha</span><strong>$fecha</strong></div>
+      <div class='data-row'><span>Cliente</span><strong>$cliente</strong></div>
+      $clienteDocHtml
+      $formaPagoHtml
+      $tarjetaHtml
+    </section>
+    <section class='items'>
+      <div class='section-title'>Productos</div>
+      $filasHtml
+    </section>
+    <section class='summary'>
+      <div class='summary-row'><span>Subtotal</span><strong>$subtotalBrutoHtml</strong></div>
+      <div class='summary-row'><span>Descuento</span><strong>$descuentoTotalHtml</strong></div>
+      $interesResumenHtml
+      <div class='summary-row total'><span>Total</span><strong>$total</strong></div>
+    </section>
+    $financiacionHtml
+    $pieHtml
+  </main>
   $autoPrintHtml
 </body>
 </html>";
@@ -191,18 +216,7 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             $dompdf = new Dompdf;
             $dompdf->loadHtml($html, 'UTF-8');
             $formatoImpresion = $this->formatoImpresionTicket();
-
-            if ($formatoImpresion === 'a4') {
-                $dompdf->setPaper('A4', 'portrait');
-            }
-
-            if ($formatoImpresion === '58') {
-                $dompdf->setPaper([0, 0, 164.41, 900], 'portrait');
-            }
-
-            if ($formatoImpresion !== 'a4' && $formatoImpresion !== '58') {
-                $dompdf->setPaper([0, 0, 226.77, 900], 'portrait');
-            }
+            $dompdf->setPaper($this->formatoImpresionComprobante->papelPdf($formatoImpresion), 'portrait');
 
             $dompdf->render();
             $carpeta = $this->raizProyecto().DIRECTORY_SEPARATOR.'almacenamiento'.DIRECTORY_SEPARATOR.'pdf';
@@ -277,69 +291,18 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     {
         $config = $this->configuracionVentaRepository->configuracionFiscal();
         $empresa = is_array($config['empresa'] ?? null) ? $config['empresa'] : [];
-        $formato = (string) ($empresa['formato_impresion_ticket'] ?? '80');
-        $formato = in_array($formato, ['a4', '80', '58'], true) ? $formato : '80';
+        $formato = $this->formatoImpresionComprobante->normalizar(
+            (string) ($empresa['formato_impresion_ticket'] ?? '80')
+        );
 
         return $formato;
     }
 
     private function medidasImpresionTicket(): array
     {
-        $formato = $this->formatoImpresionTicket();
-        $medidas = [
-            'page_size' => '80mm auto',
-            'page_margin' => '0',
-            'ticket_width' => '80mm',
-            'ticket_padding' => '3mm 3mm 4mm',
-            'body_width' => 'auto',
-            'actions_width' => '80mm',
-        ];
-
-        if ($formato === 'a4') {
-            $medidas = [
-                'page_size' => 'A4 portrait',
-                'page_margin' => '8mm',
-                'ticket_width' => '190mm',
-                'ticket_padding' => '0',
-                'body_width' => 'auto',
-                'actions_width' => '190mm',
-            ];
-        }
-
-        if ($formato === '58') {
-            $medidas = [
-                'page_size' => '58mm auto',
-                'page_margin' => '0',
-                'ticket_width' => '58mm',
-                'ticket_padding' => '3mm 3mm 4mm',
-                'body_width' => 'auto',
-                'actions_width' => '58mm',
-            ];
-        }
+        $medidas = $this->formatoImpresionComprobante->medidas($this->formatoImpresionTicket());
 
         return $medidas;
-    }
-
-    private function ticketLogoHtml(array $empresa): string
-    {
-        $html = '';
-        $logoRelativo = trim((string) ($empresa['logo_ticket'] ?? ''));
-        $base = $this->raizProyecto();
-        $logoPath = realpath($base.DIRECTORY_SEPARATOR.$logoRelativo);
-        $basePath = realpath($base);
-
-        if ($logoRelativo !== '' && is_string($logoPath) && is_string($basePath) && str_starts_with($logoPath, $basePath) && is_file($logoPath)) {
-            $extension = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
-            $mimes = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp'];
-            $mime = $mimes[$extension] ?? 'image/png';
-            $bytesLogo = @file_get_contents($logoPath);
-
-            if (is_string($bytesLogo) && $bytesLogo !== '') {
-                $html = "<div class='center logo-wrap'><img class='logo' src='data:$mime;base64,".base64_encode($bytesLogo)."'></div>";
-            }
-        }
-
-        return $html;
     }
 
     private function formatearImporte(mixed $valor): string
