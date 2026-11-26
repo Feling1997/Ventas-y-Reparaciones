@@ -25,21 +25,36 @@ interface ListaPrecioRepository
 
     public function eliminar(int $id): bool;
 
-    public function precioProducto(int $idProducto, int $idLista): ?float;
+    public function precioProducto(int $idProducto, int $idLista): ?string;
 
     /**
-     * @return array{porcentaje: float, precio: float}|null
+     * @return array{porcentaje: string, precio: string}|null
      */
     public function precioProductoCargado(int $idProducto, int $idLista): ?array;
 
     /**
-     * @return array{porcentaje: float, precio: float}|null
+     * @return array{porcentaje: string, precio: string}|null
      */
     public function precioProductoCompleto(int $idProducto, int $idLista): ?array;
 
-    public function guardarPrecioProducto(int $idProducto, int $idLista, float $porcentaje, float $precio): bool;
+    /** @param array<string, int|string|null> $contextoMonetario */
+    public function guardarPrecioProducto(
+        int $idProducto,
+        int $idLista,
+        string $porcentaje,
+        string $precio,
+        array $contextoMonetario
+    ): bool;
 
-    public function guardarPrecioProductoOrigen(int $idProducto, int $idLista, float $porcentaje, float $precio, string $origen = 'manual'): bool;
+    /** @param array<string, int|string|null> $contextoMonetario */
+    public function guardarPrecioProductoOrigen(
+        int $idProducto,
+        int $idLista,
+        string $porcentaje,
+        string $precio,
+        string $origen,
+        array $contextoMonetario
+    ): bool;
 
     /**
      * @return array<int, array<string, mixed>>

@@ -119,7 +119,7 @@ final class EloquentPermisoRepository implements PermisoRepository
                 : null;
 
             foreach ($usuario->roles as $rol) {
-                if ((bool) $rol->activo && in_array($rol->nombre, ['Dueno', 'Administrador', 'Tecnico del sistema'], true)) {
+                if ((bool) $rol->activo && $rol->nombre === 'Tecnico del sistema') {
                     $tiene = true;
                 }
 
@@ -186,6 +186,7 @@ final class EloquentPermisoRepository implements PermisoRepository
             'exportaciones.imprimir' => ['modulo' => 'exportaciones', 'accion' => 'imprimir', 'descripcion' => 'Imprimir reportes'],
             'exportaciones.excel' => ['modulo' => 'exportaciones', 'accion' => 'excel', 'descripcion' => 'Exportar a Excel'],
             'exportaciones.csv' => ['modulo' => 'exportaciones', 'accion' => 'csv', 'descripcion' => 'Exportar a CSV'],
+            'estadisticas.ver' => ['modulo' => 'estadisticas', 'accion' => 'ver', 'descripcion' => 'Ver estadísticas'],
             'importaciones.ver' => ['modulo' => 'importaciones', 'accion' => 'ver', 'descripcion' => 'Ver importaciones'],
             'importaciones.ejecutar' => ['modulo' => 'importaciones', 'accion' => 'ejecutar', 'descripcion' => 'Ejecutar importaciones'],
             'configuracion.ver' => ['modulo' => 'configuracion', 'accion' => 'ver', 'descripcion' => 'Ver configuracion'],
@@ -221,7 +222,7 @@ final class EloquentPermisoRepository implements PermisoRepository
     private function asignarPermisosAdministrador(): void
     {
         $permisos = PermisoModel::query()->pluck('id')->all();
-        $roles = RolModel::query()->whereIn('nombre', ['Dueno', 'Administrador', 'Tecnico del sistema'])->get();
+        $roles = RolModel::query()->where('nombre', 'Tecnico del sistema')->get();
 
         foreach ($roles as $rol) {
             $rol->permisos()->syncWithoutDetaching($permisos);

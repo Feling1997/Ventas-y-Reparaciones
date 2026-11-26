@@ -6,7 +6,7 @@ namespace Ventas\Importacion\Domain\Repositorios;
 
 interface ImportacionPreciosRepository
 {
-    public function obtenerPrecioActual(int $idProducto, int $idLista): float;
+    public function obtenerPrecioActual(int $idProducto, int $idLista): string;
 
-    public function guardarPrecio(int $idProducto, int $idLista, float $precio): void;
+    public function guardarPrecio(int $idProducto, int $idLista, string $precio): void;
 }

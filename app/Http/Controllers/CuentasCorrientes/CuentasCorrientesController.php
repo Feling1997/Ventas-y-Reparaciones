@@ -16,22 +16,26 @@ use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\CuentasCorrientes\Application\AnularReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\BuscarCuentaCorrientePorId;
 use Ventas\CuentasCorrientes\Application\BuscarReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarCuentasVencidas;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientes;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientesDetalle;
+use Ventas\CuentasCorrientes\Application\ListarRecibosCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\MarcarAlertasLeidas;
 use Ventas\CuentasCorrientes\Application\MarcarCuentaVencidaLeida;
 use Ventas\CuentasCorrientes\Application\ObtenerCantidadVencidasNoLeidas;
 use Ventas\CuentasCorrientes\Application\ObtenerResumenGeneralCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\RegistrarPagoCuentaCorriente;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 
 final class CuentasCorrientesController extends Controller
 {
     private const LIMITE = 20;
 
-    public function index(Request $request, Container $container): View
+    public function index(Request $request, Container $container): View|Response
     {
         $buscar = trim((string) $request->query('q', ''));
         $ordenamiento = OrdenamientoListado::resolver(
@@ -41,7 +45,11 @@ final class CuentasCorrientesController extends Controller
             'vencimiento',
             'asc'
         );
-        $cuotas = $this->cuotasDetalle($container, $buscar, $ordenamiento['sort'], $ordenamiento['direction']);
+        $cuotas = $this->formatearColeccionMonetaria(
+            $this->cuotasDetalle($container, $buscar, $ordenamiento['sort'], $ordenamiento['direction']),
+            $container,
+            ['monto', 'pendiente']
+        );
         $vista = view('cuentas-corrientes.index', [
             'q' => $buscar,
             'cuotas' => $this->paginar($cuotas, $request, [
@@ -54,7 +62,11 @@ final class CuentasCorrientesController extends Controller
             'direction' => $ordenamiento['direction'],
         ]);
 
-        return $vista;
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
     }
 
     public function buscarCliente(Request $request, Container $container): JsonResponse
@@ -78,7 +90,7 @@ final class CuentasCorrientesController extends Controller
         $respuesta = response()->json([
             'id' => (int) ($cuenta['id'] ?? 0),
             'cliente' => (string) ($cuenta['cliente_nombre'] ?? ''),
-            'saldo' => (float) ($cuenta['saldo'] ?? 0),
+            'saldo' => (string) ($cuenta['saldo'] ?? '0'),
             'estado' => (string) ($cuenta['estado'] ?? ''),
         ], $cuenta !== null ? 200 : 404);
 
@@ -105,7 +117,7 @@ final class CuentasCorrientesController extends Controller
         $resultado = $registrarPagoCuentaCorriente->ejecutar(
             (int) $request->input('id_cuenta', 0),
             (int) $request->input('id_cuota', 0),
-            (float) $request->input('importe', 0),
+            trim((string) $request->input('importe', '0')),
             trim((string) $request->input('observacion', '')),
             $this->idUsuario($request),
             (string) $request->input('forma_pago', 'EFECTIVO'),
@@ -115,7 +127,96 @@ final class CuentasCorrientesController extends Controller
         $resultado['url_recibo'] = ($resultado['ok'] ?? false) === true
             ? route('cuentas-corrientes.recibo', ['id' => (int) ($resultado['id_recibo'] ?? 0)])
             : '';
+
+        if (($resultado['ok'] ?? false) === true) {
+            /** @var BuscarReciboCuentaCorriente $buscarReciboCuentaCorriente */
+            $buscarReciboCuentaCorriente = $container->get(BuscarReciboCuentaCorriente::class);
+            $recibo = $buscarReciboCuentaCorriente->ejecutar((int) ($resultado['id_recibo'] ?? 0));
+
+            if (is_array($recibo)) {
+                $reciboFormateado = $this->formatearRegistroMonetario(
+                    $recibo,
+                    $container,
+                    ['saldo_favor_generado']
+                );
+                $resultado['saldo_favor_formateado'] = (string) ($reciboFormateado['saldo_favor_generado_formateado'] ?? '');
+                $resultado['saldo_favor_generado'] = bccomp(
+                    (string) ($resultado['saldo_favor'] ?? '0'),
+                    '0',
+                    30
+                ) === 1;
+            }
+        }
         $respuesta = response()->json($resultado, ($resultado['ok'] ?? false) === true ? 200 : 422);
+
+        return $respuesta;
+    }
+
+    public function recibos(Request $request, Container $container): View|Response
+    {
+        $filtros = [
+            'q' => trim((string) $request->query('q', '')),
+            'estado' => strtoupper(trim((string) $request->query('estado', ''))),
+            'desde' => trim((string) $request->query('desde', '')),
+            'hasta' => trim((string) $request->query('hasta', '')),
+            'moneda' => strtoupper(trim((string) $request->query('moneda', ''))),
+        ];
+        $ordenamiento = OrdenamientoListado::resolver(
+            (string) $request->query('sort', 'fecha'),
+            (string) $request->query('direction', 'desc'),
+            ['numero', 'fecha', 'cliente', 'venta', 'importe', 'moneda', 'forma_pago', 'estado'],
+            'fecha',
+            'desc'
+        );
+        /** @var ListarRecibosCuentaCorriente $listarRecibosCuentaCorriente */
+        $listarRecibosCuentaCorriente = $container->get(ListarRecibosCuentaCorriente::class);
+        $todos = $listarRecibosCuentaCorriente->ejecutar([], 'moneda', 'asc');
+        $recibos = $listarRecibosCuentaCorriente->ejecutar(
+            $filtros,
+            $ordenamiento['sort'],
+            $ordenamiento['direction']
+        );
+        $recibos = $this->formatearColeccionMonetaria(
+            $recibos,
+            $container,
+            ['monto', 'saldo_favor_generado']
+        );
+        $vista = view('cuentas-corrientes.recibos', [
+            'recibos' => $this->paginar($recibos, $request, [
+                ...$filtros,
+                'sort' => $ordenamiento['sort'],
+                'direction' => $ordenamiento['direction'],
+            ]),
+            'monedasRecibos' => $this->monedasRecibos($todos),
+            'filtros' => $filtros,
+            'sort' => $ordenamiento['sort'],
+            'direction' => $ordenamiento['direction'],
+        ]);
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
+    }
+
+    public function anularRecibo(
+        int $id,
+        Request $request,
+        Container $container
+    ): JsonResponse {
+        /** @var AnularReciboCuentaCorriente $anularReciboCuentaCorriente */
+        $anularReciboCuentaCorriente = $container->get(AnularReciboCuentaCorriente::class);
+        $resultado = $anularReciboCuentaCorriente->ejecutar(
+            $id,
+            (string) $request->input('motivo', ''),
+            $this->idUsuario($request)
+        );
+        $respuesta = response()->json([
+            'ok' => $resultado['ok'],
+            'mensaje' => $resultado['ok']
+                ? 'Recibo anulado correctamente.'
+                : $resultado['error'],
+        ], $resultado['ok'] ? 200 : 422);
 
         return $respuesta;
     }
@@ -127,6 +228,13 @@ final class CuentasCorrientesController extends Controller
         /** @var ObtenerConfiguracionFiscal $obtenerConfiguracionFiscal */
         $obtenerConfiguracionFiscal = $container->get(ObtenerConfiguracionFiscal::class);
         $recibo = $buscarReciboCuentaCorriente->ejecutar($id);
+        $recibo = $recibo !== null
+            ? $this->formatearRegistroMonetario(
+                $recibo,
+                $container,
+                ['monto', 'monto_aplicado', 'saldo_anterior', 'saldo_nuevo', 'saldo_favor_generado']
+            )
+            : null;
         $configuracionFiscal = $obtenerConfiguracionFiscal->ejecutar();
         $empresa = is_array($configuracionFiscal['empresa'] ?? null) ? $configuracionFiscal['empresa'] : [];
         $formato = new FormatoImpresionComprobante;
@@ -163,7 +271,9 @@ final class CuentasCorrientesController extends Controller
                 'total' => count($cuentas),
                 'pendientes' => $this->cantidadVencidasNoLeidas($container, $idUsuario),
             ],
-            'data' => $this->cuentasVencidasJson($cuentas),
+            'data' => $this->cuentasVencidasJson(
+                $this->formatearColeccionMonetaria($cuentas, $container, ['importe'])
+            ),
         ]);
 
         return $respuesta;
@@ -232,6 +342,15 @@ final class CuentasCorrientesController extends Controller
         /** @var ObtenerResumenGeneralCuentaCorriente $obtenerResumenGeneralCuentaCorriente */
         $obtenerResumenGeneralCuentaCorriente = $container->get(ObtenerResumenGeneralCuentaCorriente::class);
         $resumen = $obtenerResumenGeneralCuentaCorriente->ejecutar();
+        $resumen['saldos_formateados'] = [];
+
+        foreach ((array) ($resumen['saldos'] ?? []) as $saldo) {
+            $formateado = $this->formatearRegistroMonetario((array) $saldo, $container, ['saldo']);
+            $resumen['saldos_formateados'][] = [
+                'codigo' => (string) ($saldo['moneda_codigo'] ?? ''),
+                'importe' => (string) ($formateado['saldo_formateado'] ?? ''),
+            ];
+        }
 
         return $resumen;
     }
@@ -260,12 +379,52 @@ final class CuentasCorrientesController extends Controller
                 'cliente' => (string) ($cuenta['cliente'] ?? ''),
                 'concepto' => (string) ($cuenta['concepto'] ?? ''),
                 'vencimiento' => (string) ($cuenta['vencimiento'] ?? ''),
-                'importe' => (float) ($cuenta['importe'] ?? 0),
+                'importe' => (string) ($cuenta['importe'] ?? '0'),
+                'importe_formateado' => (string) ($cuenta['importe_formateado'] ?? ''),
                 'leida' => (int) ($cuenta['leida'] ?? 0) === 1,
             ];
         }
 
         return $datos;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $registros
+     * @param string[] $campos
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatearColeccionMonetaria(array $registros, Container $container, array $campos): array
+    {
+        $formateados = [];
+
+        foreach ($registros as $registro) {
+            $formateados[] = $this->formatearRegistroMonetario($registro, $container, $campos);
+        }
+
+        return $formateados;
+    }
+
+    /**
+     * @param array<string, mixed> $registro
+     * @param string[] $campos
+     * @return array<string, mixed>
+     */
+    private function formatearRegistroMonetario(array $registro, Container $container, array $campos): array
+    {
+        /** @var FormateadorMoneda $formateadorMoneda */
+        $formateadorMoneda = $container->get(FormateadorMoneda::class);
+        $contexto = ContextoMonetario::desdeDatosPersistidos($registro);
+
+        foreach ($campos as $campo) {
+            $registro[$campo.'_formateado'] = $formateadorMoneda->formatearContexto(
+                (string) ($registro[$campo] ?? '0'),
+                $contexto
+            );
+        }
+
+        $registro['moneda_codigo'] = $contexto->codigo();
+
+        return $registro;
     }
 
     private function idUsuario(Request $request): int
@@ -281,6 +440,28 @@ final class CuentasCorrientesController extends Controller
         $idUsuario = is_array($usuario) ? (int) ($usuario['id'] ?? 0) : 0;
 
         return max(0, $idUsuario);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $recibos
+     * @return array<int, array{codigo: string, nombre: string}>
+     */
+    private function monedasRecibos(array $recibos): array
+    {
+        $monedas = [];
+
+        foreach ($recibos as $recibo) {
+            $codigo = (string) ($recibo['moneda_codigo'] ?? '');
+
+            if ($codigo !== '' && ! isset($monedas[$codigo])) {
+                $monedas[$codigo] = [
+                    'codigo' => $codigo,
+                    'nombre' => (string) ($recibo['moneda_nombre'] ?? $codigo),
+                ];
+            }
+        }
+
+        return array_values($monedas);
     }
 
     /**

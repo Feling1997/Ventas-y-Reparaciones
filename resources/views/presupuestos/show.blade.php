@@ -4,16 +4,16 @@
 
 @section('contenido')
 @if ($existe)
-            <h1>Presupuesto #{{ $presupuesto['id'] ?? '' }}</h1>
+            <h1>Presupuesto Nº {{ $presupuesto['id'] ?? '' }}</h1>
             <p>Cliente: {{ $presupuesto['cliente'] ?? '' }}</p>
             <p>Fecha: {{ $presupuesto['fecha'] ?? '' }}</p>
-            <p>Subtotal: $ {{ number_format((float) ($presupuesto['subtotal'] ?? 0), 2, ',', '.') }}</p>
-            <p>Descuento: $ {{ number_format((float) ($presupuesto['descuento'] ?? 0), 2, ',', '.') }}</p>
-            <p>Total: $ {{ number_format((float) ($presupuesto['total'] ?? 0), 2, ',', '.') }}</p>
+            <p>Moneda: {{ $presupuesto['moneda_codigo'] ?? '' }}</p>
+            <p>Subtotal: {{ $presupuesto['subtotal_formateado'] ?? '' }}</p>
+            <p>Descuento: {{ $presupuesto['descuento_formateado'] ?? '' }}</p>
+            <p>Total: {{ $presupuesto['total_formateado'] ?? '' }}</p>
 
             <p>
                 <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/ticket') }}">Ticket</a>
-                <a href="{{ url('/presupuestos/' . ($presupuesto['id'] ?? 0) . '/pdf') }}">PDF</a>
             </p>
 
             <table>
@@ -30,10 +30,10 @@
                     @foreach (($presupuesto['detalles'] ?? []) as $detalle)
                         <tr>
                             <td>{{ $detalle['producto'] ?? '' }}</td>
-                            <td>{{ $detalle['cantidad'] ?? 0 }}</td>
-                            <td>$ {{ number_format((float) ($detalle['precio_unit'] ?? 0), 2, ',', '.') }}</td>
-                            <td>{{ $detalle['descuento'] ?? 0 }}</td>
-                            <td>$ {{ number_format((float) ($detalle['subtotal'] ?? 0), 2, ',', '.') }}</td>
+                            <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) ($detalle['cantidad'] ?? 0)) }}</td>
+                            <td>{{ $detalle['precio_unit_formateado'] ?? '' }}</td>
+                            <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) ($detalle['descuento'] ?? 0)) }}</td>
+                            <td>{{ $detalle['subtotal_formateado'] ?? '' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

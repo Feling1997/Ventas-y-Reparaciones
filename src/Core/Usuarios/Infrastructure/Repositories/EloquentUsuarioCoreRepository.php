@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Ventas\Core\Usuarios\Infrastructure\Repositories;
 
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Ventas\Configuracion\Application\EstadoFuncionalidades;
+use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
 use Ventas\Core\Permisos\Infrastructure\Models\PermisoModel;
 use Ventas\Core\Roles\Infrastructure\Models\RolModel;
 use Ventas\Core\Usuarios\Domain\Entidades\UsuarioCore;
@@ -17,6 +20,12 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
     private const ROL_TECNICO = 'Tecnico del sistema';
 
     private const ROLES_ADMINISTRADORES = ['Dueno', 'Administrador', self::ROL_TECNICO];
+
+    public function __construct(
+        private readonly PermisoRepository $permisoRepository,
+        private readonly EstadoFuncionalidades $estadoFuncionalidades
+    ) {
+    }
 
     public function listar(): array
     {
@@ -37,7 +46,10 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
         $consulta = UsuarioCoreModel::query()->with('roles')->orderBy('usuario');
 
         if ($actor instanceof UsuarioCoreModel && !$this->esTecnico($actor)) {
-            if ($this->esAdministrador($actor)) {
+            $administraUsuarios = $this->esAdministrador($actor)
+                || $this->permisoRepository->usuarioTienePermiso((int) $actor->id, 'usuarios.ver');
+
+            if ($administraUsuarios) {
                 $consulta->where(static function ($query) use ($actor): void {
                     $query
                         ->where('id', (int) $actor->id)
@@ -83,7 +95,39 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
         return $usuario;
     }
 
+    public function autenticarSistema(string $usuario, string $clave): ?UsuarioCore
+    {
+        $usuarioAutenticado = null;
+        $modelo = UsuarioCoreModel::query()
+            ->with('roles')
+            ->where('usuario', trim($usuario))
+            ->where('activo', true)
+            ->whereHas('roles', static function ($consulta): void {
+                $consulta->where('nombre', self::ROL_TECNICO)->where('roles.activo', true);
+            })
+            ->first();
+        $credencialesValidas = $modelo instanceof UsuarioCoreModel
+            && (string) $modelo->usuario === 'sistema'
+            && $modelo->clave !== null
+            && Hash::check($clave, (string) $modelo->clave);
+
+        if ($credencialesValidas) {
+            $usuarioAutenticado = $this->mapear($modelo);
+        }
+
+        return $usuarioAutenticado;
+    }
+
     public function guardar(array $datos, int $actorId): UsuarioCore
+    {
+        $usuario = DB::connection('sistema_core')->transaction(
+            fn (): UsuarioCore => $this->guardarEnTransaccion($datos, $actorId)
+        );
+
+        return $usuario;
+    }
+
+    private function guardarEnTransaccion(array $datos, int $actorId): UsuarioCore
     {
         $id = (int) ($datos['id'] ?? 0);
         $modelo = $id > 0 ? UsuarioCoreModel::query()->where('id', $id)->first() : null;
@@ -101,6 +145,8 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
             throw new RuntimeException('No posee permisos para administrar usuarios.');
         }
 
+        $this->validarPermisosDelegados($actor, (array) ($datos['permisos'] ?? []));
+
         if ($modelo instanceof UsuarioCoreModel && !$this->actorPuedeGestionar($actor, $modelo)) {
             throw new RuntimeException('No puede modificar un usuario fuera de su jerarquia.');
         }
@@ -115,6 +161,10 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
 
         if ($clave !== $confirmacion) {
             throw new RuntimeException('La confirmacion de contrasena no coincide.');
+        }
+
+        if ($modelo instanceof UsuarioCoreModel && $this->esTecnico($modelo)) {
+            throw new RuntimeException('El usuario Sistema no puede modificarse desde la administración de usuarios.');
         }
 
         if (
@@ -388,8 +438,9 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
         $actor = $this->resolverActor($actorId);
 
         if ($actor instanceof UsuarioCoreModel) {
-            $puede = (string) $actor->rol === 'ADMIN'
-                || $actor->roles()->whereIn('nombre', self::ROLES_ADMINISTRADORES)->where('roles.activo', true)->exists();
+            $puede = $this->esTecnico($actor)
+                || $this->permisoRepository->usuarioTienePermiso((int) $actor->id, 'usuarios.crear')
+                || $this->permisoRepository->usuarioTienePermiso((int) $actor->id, 'usuarios.editar');
         }
 
         return $puede;
@@ -421,11 +472,17 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
 
         if ($this->esTecnico($actor)) {
             $puede = true;
-        } elseif ($this->esAdministrador($actor)) {
+        } elseif (
+            $this->esAdministrador($actor)
+            || $this->permisoRepository->usuarioTienePermiso((int) $actor->id, 'usuarios.editar')
+        ) {
+            $nivelActor = $this->nivelJerarquia($this->nombreRolPrincipal($actor));
+            $nivelObjetivo = $this->nivelJerarquia($this->nombreRolPrincipal($objetivo));
             $puede = (int) $objetivo->id === (int) $actor->id
                 || (
                     (int) $objetivo->creado_por_usuario_id === (int) $actor->id
                     && !$this->esTecnico($objetivo)
+                    && $nivelActor > $nivelObjetivo
                 );
         }
 
@@ -441,14 +498,58 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
 
     private function actorPuedeAsignarNombreRol(UsuarioCoreModel $actor, string $nombreRol): bool
     {
-        $puede = $this->esTecnico($actor);
-        $nombreNormalizado = mb_strtolower(trim($nombreRol));
-
-        if (!$puede && $this->esAdministrador($actor)) {
-            $puede = !in_array($nombreNormalizado, ['tecnico del sistema', 'dueno'], true);
-        }
+        $nivelActor = $this->nivelJerarquia($this->nombreRolPrincipal($actor));
+        $nivelObjetivo = $this->nivelJerarquia($nombreRol);
+        $puede = $this->esTecnico($actor) || $nivelActor > $nivelObjetivo;
 
         return $puede;
+    }
+
+    /** @param array<int, string> $permisos */
+    private function validarPermisosDelegados(UsuarioCoreModel $actor, array $permisos): void
+    {
+        $solicitados = array_values(array_diff($this->normalizarPermisos($permisos), ['__none']));
+        $permitidos = [];
+
+        foreach (PermisoModel::query()->where('activo', true)->pluck('codigo')->all() as $codigo) {
+            $codigoTexto = (string) $codigo;
+            $puedeDelegar = $this->esTecnico($actor)
+                || $this->permisoRepository->usuarioTienePermiso((int) $actor->id, $codigoTexto);
+
+            if ($puedeDelegar) {
+                $permitidos[] = $codigoTexto;
+            }
+        }
+
+        $permitidos = $this->estadoFuncionalidades->filtrarPermisos($permitidos);
+
+        if (array_diff($solicitados, $permitidos) !== []) {
+            throw new RuntimeException('No puede otorgar permisos que no posee o que pertenecen a módulos deshabilitados.');
+        }
+    }
+
+    private function nombreRolPrincipal(UsuarioCoreModel $usuario): string
+    {
+        $rol = $usuario->roles()->where('roles.activo', true)->first();
+        $nombre = $rol instanceof RolModel ? (string) $rol->nombre : '';
+
+        return $nombre;
+    }
+
+    private function nivelJerarquia(string $nombreRol): int
+    {
+        $nombre = mb_strtolower(trim($nombreRol));
+        $niveles = [
+            'tecnico del sistema' => 100,
+            'dueno' => 90,
+            'dueño' => 90,
+            'administrador' => 80,
+            'gerente' => 70,
+            'supervisor' => 60,
+        ];
+        $nivel = $niveles[$nombre] ?? 10;
+
+        return $nivel;
     }
 
     /**

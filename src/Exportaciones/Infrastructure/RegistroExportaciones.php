@@ -8,8 +8,11 @@ use PDO;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
 use Ventas\Exportaciones\Application\GenerarReporteExportacion;
+use Ventas\Exportaciones\Application\PrepararPresentacionMonetariaReporte;
 use Ventas\Exportaciones\Domain\Repositorios\ReporteExportacionRepository;
 use Ventas\Exportaciones\Domain\Servicios\GeneradorArchivoExcel;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Application\ObtenerContextoMonedaPrincipal;
 
 final class RegistroExportaciones
 {
@@ -22,9 +25,17 @@ final class RegistroExportaciones
             )
         );
         $container->bind(
+            PrepararPresentacionMonetariaReporte::class,
+            fn (Container $container): PrepararPresentacionMonetariaReporte => new PrepararPresentacionMonetariaReporte(
+                $container->get(ObtenerContextoMonedaPrincipal::class),
+                $container->get(FormateadorMoneda::class)
+            )
+        );
+        $container->bind(
             GenerarReporteExportacion::class,
             fn (Container $container): GenerarReporteExportacion => new GenerarReporteExportacion(
-                $container->get(ReporteExportacionRepository::class)
+                $container->get(ReporteExportacionRepository::class),
+                $container->get(PrepararPresentacionMonetariaReporte::class)
             )
         );
         $container->singleton(

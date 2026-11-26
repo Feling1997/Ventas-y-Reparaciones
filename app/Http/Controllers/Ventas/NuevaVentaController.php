@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Ventas;
 
 use App\Http\Controllers\Controller;
+use Ventas\Core\Domain\Servicios\PresentacionVisual;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -15,6 +16,9 @@ use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Application\ObtenerContextoMonedaPrincipal;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Application\CrearPresupuestoDesdeCarrito;
 use Ventas\Productos\Application\BuscarProductosParaVenta;
 use Ventas\Productos\Application\ObtenerProductoParaVenta;
@@ -32,6 +36,7 @@ use Ventas\Ventas\Application\NuevaVenta\VaciarCarritoVenta;
 use Ventas\Ventas\Application\ObtenerComprobanteVenta;
 use Ventas\Ventas\Application\ObtenerTiposComprobanteVenta;
 use Ventas\Ventas\Application\RenderizarTicketVenta;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class NuevaVentaController extends Controller
 {
@@ -45,11 +50,13 @@ final class NuevaVentaController extends Controller
         $obtenerConfiguracionVenta = $container->get(ObtenerConfiguracionVenta::class);
         /** @var ObtenerTiposComprobanteVenta $obtenerTiposComprobanteVenta */
         $obtenerTiposComprobanteVenta = $container->get(ObtenerTiposComprobanteVenta::class);
+        $contextoMonetario = $this->contextoMonetario($container);
         $tiposComprobante = $obtenerTiposComprobanteVenta->ejecutar();
         $vista = view('ventas.nueva', [
             'inicio' => $obtenerInicioVentas->ejecutar(),
             'configuracionVenta' => $obtenerConfiguracionVenta->ejecutar(),
-            'carrito' => $this->carritoPayload($container),
+            'carrito' => $this->carritoPayload($container, $contextoMonetario),
+            'contextoMonetario' => $contextoMonetario,
             'listasPrecios' => $this->listasPrecios($container),
             'idListaPredeterminada' => $this->idListaPrecio($container, 0),
             'tiposComprobante' => $tiposComprobante,
@@ -58,7 +65,7 @@ final class NuevaVentaController extends Controller
         return $vista;
     }
 
-    public function consultar(Request $request, Container $container): View
+    public function consultar(Request $request, Container $container): View|Response
     {
         $filtros = [
             'q' => trim((string) $request->query('q', '')),
@@ -98,7 +105,11 @@ final class NuevaVentaController extends Controller
             ],
         ]);
 
-        return $vista;
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
     }
 
     public function buscarProductos(Request $request, Container $container): JsonResponse
@@ -135,9 +146,9 @@ final class NuevaVentaController extends Controller
         $resultado = $agregarItemCarritoVenta->ejecutar(
             (int) $request->input('id_producto', 0),
             (float) $request->input('cantidad', 1),
-            (float) $request->input('descuento', 0),
+            $this->decimalEntrada((string) $request->input('descuento', '0')),
             trim((string) $request->input('precio_manual_raw', '')),
-            (float) $request->input('precio_manual', 0),
+            $this->decimalEntrada((string) $request->input('precio_manual', '0')),
             (bool) $request->boolean('aplicar_lista_existente', false),
             trim((string) $request->input('buscar_producto', '')),
             $this->idListaPrecio($container, (int) $request->input('id_lista_precio', 0))
@@ -154,8 +165,8 @@ final class NuevaVentaController extends Controller
         $resultado = $actualizarItemCarritoVenta->ejecutar(
             (int) $request->input('idx', 0),
             (float) $request->input('cantidad', 1),
-            (float) $request->input('precio_unit', 0),
-            (float) $request->input('descuento', 0)
+            $this->decimalEntrada((string) $request->input('precio_unit', '0')),
+            $this->decimalEntrada((string) $request->input('descuento', '0'))
         );
         $respuesta = response()->json($this->resultadoCarrito($container, $resultado), ($resultado['ok'] ?? false) === true ? 200 : 422);
 
@@ -200,6 +211,8 @@ final class NuevaVentaController extends Controller
                     'id_lista_precio' => (int) $request->input('id_lista_precio', 0),
                     'plan_pago' => (string) $request->input('plan_pago', 'CONTADO'),
                     'medio_pago' => (string) $request->input('medio_pago', 'EFECTIVO'),
+                    'moneda_id' => (int) $request->input('moneda_id', 0),
+                    'moneda_codigo' => strtoupper((string) $request->input('moneda_codigo', '')),
                 ]
             );
             $idPresupuesto = (int) ($resultado['id_presupuesto'] ?? 0);
@@ -227,11 +240,13 @@ final class NuevaVentaController extends Controller
                 'cc_fecha_inicio' => (string) $request->input('cc_fecha_inicio', ''),
                 'cc_observaciones' => trim((string) $request->input('cc_observaciones', '')),
                 'cc_tipo_interes' => (string) $request->input('cc_tipo_interes', 'TOTAL'),
-                'cc_interes' => (float) $request->input('cc_interes', 0),
+                'cc_interes' => $this->decimalEntrada((string) $request->input('cc_interes', '0')),
                 'cc_modalidad_vencimiento' => (string) $request->input('cc_modalidad_vencimiento', 'INTERVALO'),
                 'cc_intervalo_cantidad' => (int) $request->input('cc_intervalo_cantidad', 1),
                 'cc_intervalo_unidad' => (string) $request->input('cc_intervalo_unidad', 'MESES'),
                 'cc_dia_fijo' => $request->input('cc_dia_fijo'),
+                'moneda_id' => (int) $request->input('moneda_id', 0),
+                'moneda_codigo' => (string) $request->input('moneda_codigo', ''),
             ]);
             $idVenta = (int) ($resultado['id_venta'] ?? 0);
             $resultado['id_operacion'] = $idVenta;
@@ -287,7 +302,7 @@ final class NuevaVentaController extends Controller
             self::LIMITE_BUSQUEDA
         );
 
-        return $this->productosJson($container, $productos);
+        return $this->productosJson($container, $productos, $this->contextoMonetario($container));
     }
 
     /**
@@ -311,6 +326,10 @@ final class NuevaVentaController extends Controller
                         'id' => (int) ($cliente['id'] ?? 0),
                         'nombre' => (string) ($cliente['nombre'] ?? ''),
                         'documento' => (string) ($cliente['numero_documento'] ?? ''),
+                        'documento_visible' => PresentacionVisual::documento(
+                            (string) ($cliente['tipo_documento'] ?? ''),
+                            (string) ($cliente['numero_documento'] ?? '')
+                        ),
                         'telefono' => (string) ($cliente['telefono'] ?? ''),
                     ];
                 }
@@ -344,13 +363,18 @@ final class NuevaVentaController extends Controller
      * @param  array<int, array<string, mixed>>  $productos
      * @return array<int, array<string, mixed>>
      */
-    private function productosJson(Container $container, array $productos): array
+    private function productosJson(
+        Container $container,
+        array $productos,
+        ContextoMonetario $contextoMonetario
+    ): array
     {
         $datos = [];
 
         foreach ($productos as $producto) {
             $productoVenta = $this->productoParaVenta($container, (int) ($producto['id'] ?? 0));
-            $precio = (float) ($producto['precio'] ?? 0);
+            $precio = (string) ($producto['precio'] ?? '0');
+            $tienePrecio = ! (bool) ($producto['sin_precio'] ?? true);
             $datos[] = [
                 'id' => (int) ($producto['id'] ?? 0),
                 'codigo' => (string) ($producto['codigo'] ?? $productoVenta['codigo'] ?? $producto['id'] ?? ''),
@@ -362,8 +386,10 @@ final class NuevaVentaController extends Controller
                 'vendidos' => (float) ($producto['vendidos'] ?? $productoVenta['vendidos'] ?? 0),
                 'creado_en' => (string) ($producto['creado_en'] ?? $productoVenta['creado_en'] ?? ''),
                 'precio' => $precio,
-                'precio_texto' => (string) ($producto['precio_texto'] ?? ($precio > 0 ? (string) $precio : 'SIN PRECIO')),
-                'sin_precio' => $precio <= 0,
+                'precio_texto' => $tienePrecio
+                    ? $this->formatearImporte($container, $precio, $contextoMonetario)
+                    : 'SIN PRECIO',
+                'sin_precio' => ! $tienePrecio,
                 'stock' => (float) ($producto['stock_cantidad'] ?? 0),
                 'stock_minimo' => 0.0,
                 'stock_bajo' => false,
@@ -423,11 +449,12 @@ final class NuevaVentaController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function carritoPayload(Container $container): array
+    private function carritoPayload(Container $container, ?ContextoMonetario $contextoMonetario = null): array
     {
         /** @var ObtenerCarritoVenta $obtenerCarritoVenta */
         $obtenerCarritoVenta = $container->get(ObtenerCarritoVenta::class);
-        $payload = $this->carritoPayloadDesdeCarrito($container, $obtenerCarritoVenta->ejecutar());
+        $contexto = $contextoMonetario ?? $this->contextoMonetario($container);
+        $payload = $this->carritoPayloadDesdeCarrito($container, $obtenerCarritoVenta->ejecutar(), $contexto);
 
         return $payload;
     }
@@ -435,28 +462,46 @@ final class NuevaVentaController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function carritoPayloadDesdeCarrito(Container $container, array $carrito): array
+    private function carritoPayloadDesdeCarrito(
+        Container $container,
+        array $carrito,
+        ?ContextoMonetario $contextoMonetario = null
+    ): array
     {
+        $contexto = $contextoMonetario ?? $this->contextoMonetario($container);
+        /** @var CalculadoraImportesVenta $calculadora */
+        $calculadora = $container->get(CalculadoraImportesVenta::class);
         $items = [];
-        $subtotal = 0.0;
-        $descuento = 0.0;
+        $subtotal = $calculadora->redondear('0', $contexto->decimales());
+        $descuento = $calculadora->redondear('0', $contexto->decimales());
 
         foreach ($carrito as $idx => $item) {
             $cantidad = (float) ($item['cantidad'] ?? 0);
-            $precioUnit = (float) ($item['precio_unit'] ?? 0);
-            $descuentoItem = (float) ($item['descuento'] ?? 0);
-            $bruto = max(0.0, $cantidad * $precioUnit);
-            $descuentoMonto = max(0.0, ($bruto * min(100.0, max(0.0, $descuentoItem))) / 100);
-            $subtotal += $bruto;
-            $descuento += $descuentoMonto;
+            $precioUnit = (string) ($item['precio_unit'] ?? '0');
+            $descuentoItem = (string) ($item['descuento'] ?? '0');
+            $bruto = $calculadora->multiplicar((string) $cantidad, $precioUnit, $contexto->decimales());
+            $subtotalItem = $calculadora->subtotal(
+                (string) $cantidad,
+                $precioUnit,
+                $descuentoItem,
+                $contexto->decimales()
+            );
+            $descuentoMonto = $calculadora->sumar($bruto, '-'.$subtotalItem, $contexto->decimales());
+            $subtotal = $calculadora->sumar($subtotal, $bruto, $contexto->decimales());
+            $descuento = $calculadora->sumar($descuento, $descuentoMonto, $contexto->decimales());
             $items[] = [
                 'idx' => (int) $idx,
+                'clave_detalle' => (string) ($item['clave_detalle'] ?? ''),
                 'id_producto' => (int) ($item['id_producto'] ?? 0),
                 'nombre' => (string) ($item['nombre'] ?? ''),
                 'cantidad' => $cantidad,
                 'precio_unit' => $precioUnit,
                 'descuento' => $descuentoItem,
-                'subtotal' => max(0.0, $bruto - $descuentoMonto),
+                'precio_unit_formateado' => $this->formatearImporte($container, $precioUnit, $contexto),
+                'descuento_monto' => $descuentoMonto,
+                'descuento_monto_formateado' => $this->formatearImporte($container, $descuentoMonto, $contexto),
+                'subtotal' => $subtotalItem,
+                'subtotal_formateado' => $this->formatearImporte($container, $subtotalItem, $contexto),
             ];
         }
 
@@ -466,10 +511,52 @@ final class NuevaVentaController extends Controller
             'items' => $items,
             'subtotal' => $subtotal,
             'descuento' => $descuento,
-            'total' => $calcularTotalCarritoVenta->ejecutar($carrito),
+            'subtotal_formateado' => $this->formatearImporte($container, $subtotal, $contexto),
+            'descuento_formateado' => $this->formatearImporte($container, $descuento, $contexto),
+            'total' => $calcularTotalCarritoVenta->ejecutar($carrito, $contexto->decimales()),
             'cantidad_items' => count($items),
+            'contexto_moneda' => $contexto->aDatosPersistencia(),
         ];
+        $payload['total_formateado'] = $this->formatearImporte($container, (string) $payload['total'], $contexto);
 
         return $payload;
+    }
+
+    private function contextoMonetario(Container $container): ContextoMonetario
+    {
+        /** @var ObtenerContextoMonedaPrincipal $obtenerContexto */
+        $obtenerContexto = $container->get(ObtenerContextoMonedaPrincipal::class);
+        $contexto = $obtenerContexto->ejecutar();
+
+        return $contexto;
+    }
+
+    private function formatearImporte(
+        Container $container,
+        string $importe,
+        ContextoMonetario $contexto
+    ): string {
+        /** @var FormateadorMoneda $formateador */
+        $formateador = $container->get(FormateadorMoneda::class);
+        $resultado = $formateador->formatearContexto($importe, $contexto);
+
+        return $resultado;
+    }
+
+    private function compararImporte(Container $container, string $primero, string $segundo): int
+    {
+        /** @var CalculadoraImportesVenta $calculadora */
+        $calculadora = $container->get(CalculadoraImportesVenta::class);
+        $resultado = $calculadora->comparar($primero, $segundo);
+
+        return $resultado;
+    }
+
+    private function decimalEntrada(string $valor): string
+    {
+        $normalizado = trim(str_replace(',', '.', $valor));
+        $resultado = preg_match('/^\d+(?:\.\d+)?$/D', $normalizado) === 1 ? $normalizado : '0';
+
+        return $resultado;
     }
 }

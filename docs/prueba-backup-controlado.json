@@ -1,0 +1,53 @@
+{
+    "fecha": "2026-09-24T19:04:03+00:00",
+    "formato": "tar.gz",
+    "bytes": 267365,
+    "bases": {
+        "sistema_core": {
+            "archivo": "sistema_core.sql",
+            "tablas_detectadas": 47,
+            "exclusiones": [
+                "cache",
+                "cache_locks",
+                "configuraciones",
+                "failed_jobs",
+                "job_batches",
+                "jobs",
+                "sessions"
+            ],
+            "bytes": 201909
+        },
+        "sistema_ventas": {
+            "archivo": "sistema_ventas.sql",
+            "tablas_detectadas": 47,
+            "exclusiones": [
+                "cache",
+                "cache_locks",
+                "configuraciones",
+                "failed_jobs",
+                "job_batches",
+                "jobs",
+                "sessions"
+            ],
+            "bytes": 201909
+        },
+        "sistema_reparaciones": {
+            "archivo": "sistema_reparaciones.sql",
+            "tablas_detectadas": 47,
+            "exclusiones": [
+                "cache",
+                "cache_locks",
+                "configuraciones",
+                "failed_jobs",
+                "job_batches",
+                "jobs",
+                "sessions"
+            ],
+            "bytes": 201909
+        }
+    },
+    "archivos_incluidos": 4,
+    "catalogo_verificado": true,
+    "configuracion_real_modificada": false,
+    "backup_de_prueba_eliminado": true
+}

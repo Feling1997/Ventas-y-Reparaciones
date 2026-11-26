@@ -29,8 +29,10 @@ final class ConfiguracionSistemaVentaRepository implements ConfiguracionVentaRep
     public function configuracionFinanciacion(): array
     {
         $configuracion = $this->configuracionRepository->obtenerVenta();
+        $interesConfigurado = trim(str_replace(',', '.', (string) ($configuracion['ventas_interes_predeterminado'] ?? '0')));
+        $interes = preg_match('/^\d+(?:\.\d+)?$/D', $interesConfigurado) === 1 ? $interesConfigurado : '0';
         $financiacion = [
-            'interes' => max(0.0, (float) ($configuracion['ventas_interes_predeterminado'] ?? 0)),
+            'interes' => $interes,
             'tipo_interes' => (string) ($configuracion['ventas_tipo_interes_predeterminado'] ?? 'TOTAL'),
             'cuotas_maximas' => max(1, (int) ($configuracion['ventas_cuotas_maximas'] ?? 12)),
             'aviso_vencimiento_dias' => max(0, (int) ($configuracion['ventas_aviso_vencimiento_dias'] ?? 3)),

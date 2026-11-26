@@ -8,17 +8,18 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ventas\Auth\Application\ObtenerSesionActual;
+use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Permisos\Application\VerificarPermisoSistema as VerificarPermisoSistemaUseCase;
-use Ventas\Core\Permisos\Infrastructure\Models\PermisoModel;
-use Ventas\Core\Roles\Infrastructure\Models\RolModel;
-use Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel;
+use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
 
 final class VerificarPermisoSistema
 {
     public function __construct(
         private readonly Container $container,
-        private readonly VerificarPermisoSistemaUseCase $verificarPermisoSistema
+        private readonly VerificarPermisoSistemaUseCase $verificarPermisoSistema,
+        private readonly EstadoFuncionalidades $estadoFuncionalidades,
+        private readonly VerificarUsuarioSistema $verificarUsuarioSistema
     ) {
     }
 
@@ -31,15 +32,19 @@ final class VerificarPermisoSistema
         $obtenerSesionActual = $this->container->get(ObtenerSesionActual::class);
         $usuario = $obtenerSesionActual->ejecutar();
         $permitido = false;
+        $usuarioId = is_array($usuario) ? (int) ($usuario['id'] ?? 0) : 0;
+        $esSistema = $usuarioId > 0 && $this->verificarUsuarioSistema->ejecutar($usuarioId);
+        $modulo = $this->estadoFuncionalidades->moduloDePermiso($permiso);
+        $funcionalidadHabilitada = $modulo === null
+            || $this->estadoFuncionalidades->habilitada($modulo)
+            || ($esSistema && $modulo === 'configuracion');
 
         if (is_array($usuario)) {
-            $permitido = strtoupper((string) ($usuario['rol'] ?? '')) === 'ADMIN';
-            $permitido = $permitido || $this->verificarPermisoSistema->ejecutar((int) ($usuario['id'] ?? 0), $permiso);
+            $permitido = $funcionalidadHabilitada
+                && ($esSistema || $this->verificarPermisoSistema->ejecutar($usuarioId, $permiso));
         }
 
-        if ($this->modoLibre($usuario)) {
-            $respuesta = $next($request);
-        } elseif ($usuario === null) {
+        if ($usuario === null) {
             $respuesta = redirect()->route('login');
         } elseif ($permitido) {
             $respuesta = $next($request);
@@ -48,20 +53,5 @@ final class VerificarPermisoSistema
         }
 
         return $respuesta;
-    }
-
-    private function modoLibre(?array $usuario): bool
-    {
-        $libre = false;
-
-        try {
-            $libre = !UsuarioCoreModel::query()->where('activo', true)->exists()
-                || !RolModel::query()->where('activo', true)->exists()
-                || !PermisoModel::query()->where('activo', true)->exists();
-        } catch (\Throwable) {
-            $libre = true;
-        }
-
-        return $libre;
     }
 }

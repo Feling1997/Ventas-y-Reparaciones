@@ -8,14 +8,18 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ventas\Auth\Application\ObtenerSesionActual;
+use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Permisos\Application\VerificarPermisoSistema;
+use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
 
 final class VerificarPermisoRutaSistema
 {
     public function __construct(
         private readonly Container $container,
-        private readonly VerificarPermisoSistema $verificarPermiso
+        private readonly VerificarPermisoSistema $verificarPermiso,
+        private readonly EstadoFuncionalidades $estadoFuncionalidades,
+        private readonly VerificarUsuarioSistema $verificarUsuarioSistema
     ) {
     }
 
@@ -27,16 +31,24 @@ final class VerificarPermisoRutaSistema
         /** @var ObtenerSesionActual $obtenerSesion */
         $obtenerSesion = $this->container->get(ObtenerSesionActual::class);
         $usuario = $obtenerSesion->ejecutar();
-        $permiso = $this->permisoDeRuta((string) $request->route()?->getName());
-        $esAdministrador = is_array($usuario)
-            && in_array(strtoupper((string) ($usuario['rol'] ?? '')), ['ADMIN', 'ADMIN_INTERNO'], true);
-        $autorizado = $permiso === null
-            || $esAdministrador
-            || (is_array($usuario) && $this->verificarPermiso->ejecutar((int) ($usuario['id'] ?? 0), $permiso));
+        $ruta = (string) $request->route()?->getName();
+        $permiso = $this->permisoDeRuta($ruta);
+        $usuarioId = is_array($usuario) ? (int) ($usuario['id'] ?? 0) : 0;
+        $esSistema = $usuarioId > 0 && $this->verificarUsuarioSistema->ejecutar($usuarioId);
+        $modulo = $this->estadoFuncionalidades->moduloDeRuta($ruta);
+        $rutaCentral = str_starts_with($ruta, 'configuracion.funcionalidades');
+        $funcionalidadHabilitada = $modulo === null
+            || $this->estadoFuncionalidades->habilitada($modulo)
+            || ($esSistema && $modulo === 'configuracion');
+        $autorizado = $funcionalidadHabilitada
+            && (! $rutaCentral || $esSistema)
+            && ($permiso === null
+                || $esSistema
+                || ($usuarioId > 0 && $this->verificarPermiso->ejecutar($usuarioId, $permiso)));
 
         if ($autorizado) {
             $respuesta = $next($request);
-        } elseif ($request->expectsJson()) {
+        } elseif ($request->expectsJson() || $request->ajax()) {
             $respuesta = response()->json(['ok' => false, 'message' => 'Acceso denegado.'], 403);
         } else {
             $respuesta = response('Acceso denegado.', 403);
@@ -60,7 +72,9 @@ final class VerificarPermisoRutaSistema
                 ? 'ventas.imprimir'
                 : (in_array($accion, ['consultar', 'show'], true) ? 'ventas.ver' : 'ventas.crear');
         } elseif ($prefijo === 'cuentas-corrientes') {
-            $permiso = $accion === 'pago' ? 'cuentascorrientes.pagos' : 'cuentascorrientes.ver';
+            $permiso = in_array($accion, ['pago', 'recibos.anular'], true)
+                ? 'cuentascorrientes.pagos'
+                : 'cuentascorrientes.ver';
         } elseif ($prefijo === 'presupuestos') {
             $permiso = in_array($accion, ['pdf', 'ticket'], true)
                 ? 'presupuestos.imprimir'
@@ -70,13 +84,17 @@ final class VerificarPermisoRutaSistema
         } elseif ($prefijo === 'importaciones') {
             $permiso = 'importaciones.ejecutar';
         } elseif ($prefijo === 'backups' || $prefijo === 'jobs') {
-            $permiso = in_array($accion, ['crear', 'backblaze', 'eliminar'], true) ? 'backups.crear' : 'backups.ver';
+            $permiso = in_array($accion, ['crear', 'backblaze', 'eliminar', 'configuracion.guardar'], true) ? 'backups.crear' : 'backups.ver';
         } elseif ($prefijo === 'contactos') {
             $permiso = 'reparaciones.contactos';
         } elseif ($prefijo === 'reparaciones') {
             $permiso = $this->permisoReparaciones($accion);
         } elseif ($prefijo === 'configuracion') {
             $permiso = str_starts_with($accion, 'ventas') ? 'configuracion.negocio' : 'configuracion.monedas';
+        } elseif ($prefijo === 'estadisticas') {
+            $permiso = 'estadisticas.ver';
+        } elseif ($prefijo === 'usuarios') {
+            $permiso = $this->permisoCrud('usuarios', $accion);
         }
 
         return $permiso;

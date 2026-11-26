@@ -162,7 +162,6 @@
 
         <div class="acciones-config">
             <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
-                <span id="estado" class="small me-auto" role="status" aria-live="polite"></span>
                 <a class="btn btn-secondary" href="{{ url('/reparaciones') }}">Cancelar</a>
                 <button class="btn btn-primary" type="submit" id="guardar-configuracion"><i class="bi bi-check2 me-1"></i>Guardar configuración</button>
             </div>
@@ -176,7 +175,8 @@
 (() => {
     const form = document.getElementById('configuracion-form');
     const token = document.querySelector('meta[name="csrf-token"]').content;
-    const estado = document.getElementById('estado');
+    let guardando = false;
+    const mostrarEstado = (tipo, mensaje) => window.mostrarAlertaGlobal(mensaje, tipo);
     const inputImagen = document.getElementById('imagen_encabezado');
     const imagen = document.getElementById('preview-image');
     const marcadorImagen = document.getElementById('image-placeholder');
@@ -308,9 +308,14 @@
 
     form.addEventListener('submit', async (evento) => {
         evento.preventDefault();
-        estado.className = 'small text-muted me-auto';
-        estado.textContent = 'Guardando…';
+        if (guardando) return;
+        guardando = true;
+        mostrarEstado('guardando', 'Guardando configuración...');
         botonGuardar.disabled = true;
+        botonGuardar.setAttribute('aria-busy', 'true');
+        const textoBoton = botonGuardar.innerHTML;
+        botonGuardar.textContent = 'Guardando...';
+        let mensajeError = 'No se pudo guardar la configuración.';
         document.getElementById('imagen-error').textContent = '';
         document.getElementById('formato-error').textContent = '';
         horariosError.textContent = '';
@@ -320,10 +325,11 @@
             if (!form.checkValidity()) {
                 form.reportValidity();
                 horariosError.textContent = 'Completá las horas de todos los bloques.';
-                throw new Error('Revisá los horarios de atención.');
+                mensajeError = 'No se pudo guardar la configuración. Revisá los horarios de atención.';
+                throw new Error(mensajeError);
             }
 
-            const respuesta = await fetch('{{ url('/reparaciones/configuracion') }}', {
+            const respuesta = await window.operacionesERP.solicitar('{{ url('/reparaciones/configuracion') }}', {
                 method: 'POST',
                 headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'},
                 body: new FormData(form),
@@ -333,7 +339,8 @@
             if (!respuesta.ok || datos.ok !== true) {
                 document.getElementById('imagen-error').textContent = datos.errors?.imagen_encabezado ?? '';
                 document.getElementById('formato-error').textContent = datos.errors?.formato_impresion ?? '';
-                throw new Error(datos.mensaje ?? 'No se pudo guardar la configuración.');
+                mensajeError = window.operacionesERP.seguro(datos.mensaje, mensajeError);
+                throw new Error(mensajeError);
             }
 
             eliminarImagen.value = '0';
@@ -348,13 +355,14 @@
                 ocultarImagen();
             }
 
-            estado.className = 'small text-success me-auto';
-            estado.textContent = datos.mensaje;
+            mostrarEstado('exito', 'Configuración guardada correctamente');
         } catch (error) {
-            estado.className = 'small text-danger me-auto';
-            estado.textContent = error.message;
+            mostrarEstado('error', mensajeError);
         } finally {
+            guardando = false;
             botonGuardar.disabled = false;
+            botonGuardar.removeAttribute('aria-busy');
+            botonGuardar.innerHTML = textoBoton;
         }
     });
 

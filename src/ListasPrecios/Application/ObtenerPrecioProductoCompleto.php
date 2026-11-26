@@ -13,7 +13,7 @@ final class ObtenerPrecioProductoCompleto
     }
 
     /**
-     * @return array{porcentaje: float, precio: float}|null
+     * @return array{porcentaje: string, precio: string}|null
      */
     public function ejecutar(int $idProducto, int $idLista): ?array
     {

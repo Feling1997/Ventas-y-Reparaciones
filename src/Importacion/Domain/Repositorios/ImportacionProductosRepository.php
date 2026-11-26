@@ -14,5 +14,5 @@ interface ImportacionProductosRepository
 
     public function actualizarProducto(int $idProducto, string $nombre, string $codigo): void;
 
-    public function crearProducto(string $nombre, string $codigo, float $precioFinal): int;
+    public function crearProducto(string $nombre, string $codigo, string $precioFinal, string $monedaPrincipal): int;
 }

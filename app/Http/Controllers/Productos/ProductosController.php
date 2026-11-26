@@ -7,9 +7,12 @@ namespace App\Http\Controllers\Productos;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
-use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
+use PDO;
+use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
+use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\ListasPrecios\Application\GuardarPrecioProducto;
@@ -17,6 +20,11 @@ use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
 use Ventas\ListasPrecios\Application\ObtenerPrecioProductoCompleto;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
+use Ventas\Monedas\Application\ConversorMonedas;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Application\ListarMonedasActivas;
+use Ventas\Monedas\Domain\Entidades\Moneda;
+use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Productos\Application\ActualizarProducto;
 use Ventas\Productos\Application\BuscarProductoFormularioPorId;
 use Ventas\Productos\Application\BuscarProductoPorId;
@@ -25,27 +33,34 @@ use Ventas\Productos\Application\CrearProductoRetornandoId;
 use Ventas\Productos\Application\EliminarProducto;
 use Ventas\Productos\Application\ListarProductosVista;
 use Ventas\Productos\Application\PuedeEliminarProducto;
+use Ventas\Stock\Application\ActualizarStock;
 use Ventas\Stock\Application\BuscarStockPorId;
 use Ventas\Stock\Application\CrearStockRetornandoId;
+use Ventas\Stock\Application\ObtenerStockPorProducto;
 use Ventas\Stock\Domain\Entidades\Stock;
 
 final class ProductosController extends Controller
 {
     private const LIMITE_BUSQUEDA = 20;
 
-    public function index(Request $request, Container $container): View
+    public function index(Request $request, Container $container): View|Response
     {
         $q = trim((string) $request->query('q', ''));
         $codigo = trim((string) $request->query('codigo', ''));
         $stock = trim((string) $request->query('stock', ''));
         $activo = trim((string) $request->query('activo', ''));
-        $ordenamiento = $this->ordenamiento($request);
+        $stockGeneralHabilitado = $this->stockGeneralHabilitado($container);
+        $listasPreciosHabilitadas = $this->listasPreciosHabilitadas($container);
+        $ordenamiento = $this->ordenamiento($request, $stockGeneralHabilitado, $listasPreciosHabilitadas);
         $productos = $q !== ''
             ? $this->buscarProductos($container, $q, self::LIMITE_BUSQUEDA)
             : $this->listarProductos($container, $ordenamiento['sort'], $ordenamiento['direction']);
         $productos = $this->filtrarProductos($productos, $codigo, $stock, $activo);
-        $productos = $this->productosConListas($container, $productos);
+        $productos = $listasPreciosHabilitadas
+            ? $this->productosConListas($container, $productos)
+            : $productos;
         $productos = $this->productosConPermisoEliminar($container, $productos);
+        $productos = $this->productosConFormatoMoneda($container, $productos);
         $productos = $this->ordenarProductos($productos, $ordenamiento['sort'], $ordenamiento['direction']);
         $paginador = $this->paginar($productos, $request, [
             'q' => $q,
@@ -64,10 +79,16 @@ final class ProductosController extends Controller
             'direction' => $ordenamiento['direction'],
             'productos' => $paginador,
             'configuracionMonedas' => $this->configuracionMonedas($container),
-            'listasPrecios' => $this->listasPrecios($container),
+            'listasPrecios' => $listasPreciosHabilitadas ? $this->listasPrecios($container) : [],
+            'listasPreciosHabilitadas' => $listasPreciosHabilitadas,
+            'stockGeneralHabilitado' => $stockGeneralHabilitado,
         ]);
 
-        return $vista;
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
     }
 
     public function buscar(Request $request, Container $container): JsonResponse
@@ -76,11 +97,19 @@ final class ProductosController extends Controller
         $codigo = trim((string) $request->query('codigo', ''));
         $stock = trim((string) $request->query('stock', ''));
         $activo = trim((string) $request->query('activo', ''));
-        $ordenamiento = $this->ordenamiento($request);
+        $listasPreciosHabilitadas = $this->listasPreciosHabilitadas($container);
+        $ordenamiento = $this->ordenamiento(
+            $request,
+            $this->stockGeneralHabilitado($container),
+            $listasPreciosHabilitadas
+        );
         $productos = $q !== '' ? $this->buscarProductos($container, $q, self::LIMITE_BUSQUEDA) : $this->listarProductos($container);
         $productos = array_slice($this->filtrarProductos($productos, $codigo, $stock, $activo), 0, self::LIMITE_BUSQUEDA);
-        $productos = $this->productosConListas($container, $productos);
+        $productos = $listasPreciosHabilitadas
+            ? $this->productosConListas($container, $productos)
+            : $productos;
         $productos = $this->productosConPermisoEliminar($container, $productos);
+        $productos = $this->productosConFormatoMoneda($container, $productos);
         $productos = $this->ordenarProductos($productos, $ordenamiento['sort'], $ordenamiento['direction']);
         $respuesta = response()->json([
             'data' => $this->productosJson($container, $productos),
@@ -125,7 +154,9 @@ final class ProductosController extends Controller
         }
 
         if (is_array($datos)) {
-            $datos['listas_precios'] = $this->preciosProductoListas($container, $id);
+            $datos['listas_precios'] = $this->listasPreciosHabilitadas($container)
+                ? $this->preciosProductoListas($container, $id)
+                : [];
             /** @var PuedeEliminarProducto $puedeEliminarProducto */
             $puedeEliminarProducto = $container->get(PuedeEliminarProducto::class);
             $datos['puede_eliminar'] = $puedeEliminarProducto->ejecutar($id);
@@ -167,29 +198,62 @@ final class ProductosController extends Controller
     {
         /** @var CrearProductoRetornandoId $crearProductoRetornandoId */
         $crearProductoRetornandoId = $container->get(CrearProductoRetornandoId::class);
-        $datos = $this->datosProducto($request, $container);
-        $codigoDuplicado = $datos['valido'] && ! $this->codigoBarrasDisponible($container, (string) $datos['codigo_barras'], null);
-        $idProducto = ! $codigoDuplicado && $datos['valido'] ? $crearProductoRetornandoId->ejecutar(
-            (string) $datos['nombre'],
-            (string) $datos['codigo_barras'],
-            (int) $datos['id_stock'] > 0 ? (int) $datos['id_stock'] : null,
-            (float) $datos['factor_conversion'],
-            (float) $datos['ganancia'],
-            (float) $datos['precio_final'],
-            (int) $datos['activo']
-        ) : 0;
-        $ok = false;
-        $mensaje = '';
+        /** @var PDO $pdo */
+        $pdo = $container->get(PDO::class);
+        $datos = ['valido' => false, 'mensaje' => 'No se pudo validar el producto.'];
+        $codigoDuplicado = false;
+        $idProducto = 0;
+        $preciosGuardados = false;
+        $ok = $this->ejecutarTransaccionProducto(
+            $pdo,
+            'crear_producto_completo',
+            function () use (
+                $request,
+                $container,
+                $crearProductoRetornandoId,
+                &$datos,
+                &$codigoDuplicado,
+                &$idProducto,
+                &$preciosGuardados
+            ): bool {
+                $datos = $this->datosProducto($request, $container);
+                $codigoDuplicado = $datos['valido']
+                    && ! $this->codigoBarrasDisponible(
+                        $container,
+                        (string) $datos['codigo_barras'],
+                        null
+                    );
+                $idProducto = ! $codigoDuplicado && $datos['valido']
+                    ? $crearProductoRetornandoId->ejecutar(
+                        (string) $datos['nombre'],
+                        (string) $datos['codigo_barras'],
+                        (int) $datos['id_stock'] > 0 ? (int) $datos['id_stock'] : null,
+                        (float) $datos['factor_conversion'],
+                        (float) $datos['ganancia'],
+                        (float) $datos['precio_final'],
+                        (int) $datos['activo']
+                    )
+                    : 0;
+                $preciosGuardados = $idProducto > 0
+                    && $this->guardarPreciosListas($container, $idProducto, $datos);
+                $resultado = ! $codigoDuplicado
+                    && $datos['valido']
+                    && $idProducto > 0
+                    && $preciosGuardados;
+
+                return $resultado;
+            }
+        );
+        $mensaje = 'Producto guardado.';
 
         if (! $datos['valido']) {
             $mensaje = (string) $datos['mensaje'];
+        } elseif ($codigoDuplicado) {
+            $mensaje = 'El código de barras ya está en uso.';
         } elseif ($idProducto <= 0) {
             $mensaje = 'No se pudo crear el producto.';
-        } elseif (! $this->guardarPreciosListas($request, $container, $idProducto, $datos)) {
+        } elseif (! $preciosGuardados) {
             $mensaje = 'No se pudieron guardar las listas de precios.';
-        } else {
-            $ok = true;
-            $mensaje = 'Producto guardado.';
         }
         $respuesta = response()->json([
             'ok' => $ok,
@@ -204,19 +268,45 @@ final class ProductosController extends Controller
     {
         /** @var ActualizarProducto $actualizarProducto */
         $actualizarProducto = $container->get(ActualizarProducto::class);
-        $datos = $this->datosProducto($request, $container);
-        $codigoDuplicado = $datos['valido'] && ! $this->codigoBarrasDisponible($container, (string) $datos['codigo_barras'], $id);
-        $ok = ! $codigoDuplicado && $datos['valido'] && $actualizarProducto->ejecutar(
-            $id,
-            (string) $datos['nombre'],
-            (string) $datos['codigo_barras'],
-            (int) $datos['id_stock'] > 0 ? (int) $datos['id_stock'] : null,
-            (float) $datos['factor_conversion'],
-            (float) $datos['ganancia'],
-            (float) $datos['precio_final'],
-            (int) $datos['activo']
+        /** @var PDO $pdo */
+        $pdo = $container->get(PDO::class);
+        $datos = ['valido' => false, 'mensaje' => 'No se pudo validar el producto.'];
+        $codigoDuplicado = false;
+        $ok = $this->ejecutarTransaccionProducto(
+            $pdo,
+            'actualizar_producto_completo',
+            function () use (
+                $id,
+                $request,
+                $container,
+                $actualizarProducto,
+                &$datos,
+                &$codigoDuplicado
+            ): bool {
+                $datos = $this->datosProducto($request, $container, $id);
+                $codigoDuplicado = $datos['valido']
+                    && ! $this->codigoBarrasDisponible(
+                        $container,
+                        (string) $datos['codigo_barras'],
+                        $id
+                    );
+                $actualizado = ! $codigoDuplicado && $datos['valido']
+                    && $actualizarProducto->ejecutar(
+                        $id,
+                        (string) $datos['nombre'],
+                        (string) $datos['codigo_barras'],
+                        (int) $datos['id_stock'] > 0 ? (int) $datos['id_stock'] : null,
+                        (float) $datos['factor_conversion'],
+                        (float) $datos['ganancia'],
+                        (float) $datos['precio_final'],
+                        (int) $datos['activo']
+                    );
+                $resultado = $actualizado
+                    && $this->guardarPreciosListas($container, $id, $datos);
+
+                return $resultado;
+            }
         );
-        $ok = $ok && $this->guardarPreciosListas($request, $container, $id, $datos);
         $respuesta = response()->json([
             'ok' => $ok,
             'mensaje' => $codigoDuplicado ? 'El código de barras ya está en uso.' : ($ok ? 'Producto actualizado.' : (string) $datos['mensaje']),
@@ -329,8 +419,17 @@ final class ProductosController extends Controller
         return $listas;
     }
 
+    private function listasPreciosHabilitadas(Container $container): bool
+    {
+        /** @var EstadoFuncionalidades $estadoFuncionalidades */
+        $estadoFuncionalidades = $container->get(EstadoFuncionalidades::class);
+        $habilitadas = $estadoFuncionalidades->habilitada('listasprecios');
+
+        return $habilitadas;
+    }
+
     /**
-     * @return array<int, array{id: int, porcentaje: float|null, precio: float|null}>
+     * @return array<int, array{id: int, porcentaje: string|null, precio: string|null}>
      */
     private function preciosProductoListas(Container $container, int $idProducto): array
     {
@@ -342,8 +441,10 @@ final class ProductosController extends Controller
             $precioLista = $obtenerPrecioProductoCompleto->ejecutar($idProducto, (int) $lista['id']);
             $precios[] = [
                 'id' => (int) $lista['id'],
-                'porcentaje' => is_array($precioLista) ? (float) $precioLista['porcentaje'] : null,
-                'precio' => is_array($precioLista) ? (float) $precioLista['precio'] : null,
+                'porcentaje' => is_array($precioLista)
+                    ? $this->formatearPorcentajeFormulario((string) $precioLista['porcentaje'])
+                    : null,
+                'precio' => is_array($precioLista) ? (string) $precioLista['precio'] : null,
             ];
         }
 
@@ -387,6 +488,37 @@ final class ProductosController extends Controller
     }
 
     /**
+     * @param array<int, array<string, mixed>> $productos
+     * @return array<int, array<string, mixed>>
+     */
+    private function productosConFormatoMoneda(Container $container, array $productos): array
+    {
+        /** @var FormateadorMoneda $formateadorMoneda */
+        $formateadorMoneda = $container->get(FormateadorMoneda::class);
+        $resultado = [];
+
+        foreach ($productos as $producto) {
+            $sinCostoStock = ! array_key_exists('stock_precio_costo_decimal', $producto)
+                && ! array_key_exists('stock_precio_costo', $producto);
+            $datosStock = $sinCostoStock
+                ? $this->productoFormulario($container, (int) ($producto['id'] ?? 0))
+                : [];
+            $producto = array_replace($datosStock, $producto);
+            $costoPrincipal = $this->costoOperativoProducto($container, $producto);
+            $producto['costo_principal_valor'] = $costoPrincipal;
+            $producto['costo_principal_formateado'] = $formateadorMoneda->formatearPrincipal(
+                $costoPrincipal
+            );
+            $producto['tipo_stock_etiqueta'] = $this->usaStockGeneral($producto)
+                ? 'Asociado'
+                : 'Único';
+            $resultado[] = $producto;
+        }
+
+        return $resultado;
+    }
+
+    /**
      * @param  array<string, mixed>  $producto
      * @return array<int, array{nombre: string, precio: string}>
      */
@@ -394,7 +526,7 @@ final class ProductosController extends Controller
     {
         $listas = [];
 
-        foreach ($this->listasPrecios($container) as $lista) {
+        foreach ($this->listasPreciosHabilitadas($container) ? $this->listasPrecios($container) : [] as $lista) {
             $precioLista = $this->precioListaVista($container, (int) ($producto['id'] ?? 0), (int) $lista['id']);
             $listas[] = [
                 'nombre' => (string) $lista['nombre'],
@@ -409,10 +541,13 @@ final class ProductosController extends Controller
     {
         /** @var ObtenerPrecioProductoCompleto $obtenerPrecioProductoCompleto */
         $obtenerPrecioProductoCompleto = $container->get(ObtenerPrecioProductoCompleto::class);
+        /** @var FormateadorMoneda $formateadorMoneda */
+        $formateadorMoneda = $container->get(FormateadorMoneda::class);
         $precioLista = $obtenerPrecioProductoCompleto->ejecutar($idProducto, $idLista);
-        $precio = is_array($precioLista) ? (float) ($precioLista['precio'] ?? 0) : 0.0;
-
-        $texto = $precio > 0 ? '$ '.number_format($precio, 2, ',', '.') : 'SIN PRECIO EN ESTA LISTA';
+        $precio = is_array($precioLista) ? (string) ($precioLista['precio'] ?? '0') : '0';
+        $texto = is_array($precioLista)
+            ? $formateadorMoneda->formatearPrincipal($precio)
+            : 'SIN PRECIO EN ESTA LISTA';
 
         return $texto;
     }
@@ -432,12 +567,25 @@ final class ProductosController extends Controller
     /**
      * @return array{sort: string, direction: string}
      */
-    private function ordenamiento(Request $request): array
+    private function ordenamiento(
+        Request $request,
+        bool $stockGeneralHabilitado,
+        bool $listasPreciosHabilitadas
+    ): array
     {
+        $columnas = ['id', 'codigo', 'nombre', 'costo_principal', 'stock', 'activo'];
+
+        if ($listasPreciosHabilitadas) {
+            $columnas[] = 'precios';
+        }
+
+        if ($stockGeneralHabilitado) {
+            $columnas[] = 'tipo';
+        }
         $ordenamiento = OrdenamientoListado::resolver(
             (string) $request->query('sort', 'nombre'),
             (string) $request->query('direction', 'asc'),
-            ['id', 'codigo', 'nombre', 'costo', 'moneda', 'costo_ars', 'precios', 'stock', 'activo'],
+            $columnas,
             'nombre',
             'asc'
         );
@@ -455,11 +603,10 @@ final class ProductosController extends Controller
             'id' => static fn (array $producto): int => (int) ($producto['id'] ?? 0),
             'codigo' => static fn (array $producto): string => (string) ($producto['cod_barras'] ?? ''),
             'nombre' => static fn (array $producto): string => (string) ($producto['nombre'] ?? ''),
-            'costo' => static fn (array $producto): float => (float) ($producto['stock_costo_origen'] ?? $producto['stock_precio_costo'] ?? 0),
-            'moneda' => static fn (array $producto): string => (string) ($producto['stock_moneda_costo'] ?? 'ARS'),
-            'costo_ars' => static fn (array $producto): float => (float) ($producto['stock_precio_costo'] ?? 0),
+            'costo_principal' => static fn (array $producto): float => (float) ($producto['costo_principal_valor'] ?? $producto['stock_precio_costo'] ?? 0),
             'precios' => static fn (array $producto): float => (float) ($producto['precio_final'] ?? 0),
             'stock' => static fn (array $producto): float => (float) ($producto['stock_cantidad'] ?? 0),
+            'tipo' => static fn (array $producto): string => (string) ($producto['tipo_stock_etiqueta'] ?? ''),
             'activo' => static fn (array $producto): int => (bool) ($producto['activo'] ?? false) ? 1 : 0,
         ];
         $ordenados = OrdenamientoListado::ordenar($productos, $columnas, $sort, $direction);
@@ -487,7 +634,7 @@ final class ProductosController extends Controller
 
             $estaActivo = (bool) ($producto['activo'] ?? true);
 
-            $coincideCodigo = $codigo === '' || stripos($codigoProducto, $codigo) !== false;
+            $coincideCodigo = $codigo === '' || $codigoProducto === $codigo;
             $coincideStock = $stock === ''
                 || ($stock === 'con_stock' && $cantidad > 0)
                 || ($stock === 'sin_stock' && $cantidad <= 0);
@@ -499,6 +646,23 @@ final class ProductosController extends Controller
         }));
 
         return $filtrados;
+    }
+
+    private function formatearPorcentajeFormulario(string $porcentaje): string
+    {
+        $normalizado = trim(str_replace(',', '.', $porcentaje));
+        $resultado = $normalizado;
+        $decimalValido = preg_match('/^-?\d+(?:\.\d+)?$/D', $normalizado) === 1;
+
+        if ($decimalValido && str_contains($normalizado, '.')) {
+            $resultado = rtrim(rtrim($normalizado, '0'), '.');
+        }
+
+        if ($resultado === '-0') {
+            $resultado = '0';
+        }
+
+        return $resultado;
     }
 
     private function modoBusqueda(string $texto): string
@@ -519,29 +683,72 @@ final class ProductosController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function datosProducto(Request $request, Container $container): array
+    private function datosProducto(Request $request, Container $container, ?int $idProducto = null): array
     {
         $nombre = trim((string) $request->input('nombre', ''));
-        $precioCosto = (float) $request->input('precio_costo', 0);
-        $monedaCosto = strtoupper(trim((string) $request->input('moneda_costo', 'ARS')));
-        $ganancia = (float) $request->input('ganancia', 0);
-        $factorConversion = (float) $request->input('factor_conversion', 1);
-        $tipoStockProducto = strtolower(trim((string) $request->input('tipo_stock_producto', '')));
-        $dolarVenta = (float) $request->input('dolar_venta', $this->dolarVenta($container));
-        $precioCostoArs = $this->precioCostoArs($precioCosto, $monedaCosto, $dolarVenta);
+        $precioCostoTexto = trim(str_replace(',', '.', (string) $request->input('precio_costo', '0')));
+        $precioCostoValido = preg_match('/^\d+(?:\.\d+)?$/D', $precioCostoTexto) === 1;
+        $precioCosto = $precioCostoValido ? (float) $precioCostoTexto : -1.0;
+        $monedaPrincipal = $this->monedaPrincipal($container);
+        $monedaCosto = strtoupper(trim((string) $request->input('moneda_costo', $monedaPrincipal->codigo())));
+        $monedaCostoValida = $this->monedaCostoValida($container, $monedaCosto);
+        $gananciaTexto = trim(str_replace(',', '.', (string) $request->input('ganancia', '0')));
+        $gananciaValida = preg_match('/^\d+(?:\.\d+)?$/D', $gananciaTexto) === 1;
+        $ganancia = $gananciaValida ? (float) $gananciaTexto : -1.0;
+        $stockGeneralHabilitado = $this->stockGeneralHabilitado($container);
+        $tipoStockProducto = $stockGeneralHabilitado
+            ? strtolower(trim((string) $request->input('tipo_stock_producto', '')))
+            : 'unico';
+        $factorConversionTexto = $stockGeneralHabilitado
+            ? trim(str_replace(',', '.', (string) $request->input('factor_conversion', '1')))
+            : '1';
+        $factorConversionValido = preg_match('/^\d+(?:\.\d+)?$/D', $factorConversionTexto) === 1
+            && bccomp($factorConversionTexto, '0', CalculadorCambioBaseMonetaria::ESCALA) > 0;
+        $factorConversion = $factorConversionValido ? (float) $factorConversionTexto : 0.0;
+        $listasFormulario = $this->listasPreciosHabilitadas($container)
+            ? $this->listasFormulario($request)
+            : ['validas' => true, 'valores' => [], 'mensaje' => ''];
+        $precioCostoPrincipal = $precioCostoValido && $monedaCostoValida
+            ? $this->convertirCostoPrincipal($container, $precioCostoTexto, $monedaCosto)
+            : '0';
         $tipoStockValido = in_array($tipoStockProducto, ['general', 'unico'], true);
+        /** @var CalculadorCambioBaseMonetaria $calculador */
+        $calculador = $container->get(CalculadorCambioBaseMonetaria::class);
+        $costoProductoPrincipal = $precioCostoValido && $monedaCostoValida && $tipoStockValido && $factorConversionValido
+            ? $calculador->calcularCostoProducto(
+                $precioCostoPrincipal,
+                $factorConversionTexto,
+                $tipoStockProducto === 'general'
+            )
+            : '0';
+        $precioFinal = $gananciaValida
+            ? $calculador->aplicarPorcentaje($costoProductoPrincipal, $gananciaTexto)
+            : '0';
         $valido = $nombre !== ''
             && $precioCosto >= 0
-            && in_array($monedaCosto, ['ARS', 'USD'], true)
+            && $monedaCostoValida
             && $tipoStockValido
-            && $dolarVenta > 0
-            && $ganancia >= 0
-            && $factorConversion > 0;
-        $idStock = $valido ? $this->guardarStockProducto($request, $container, $nombre, $precioCosto, $monedaCosto, $precioCostoArs, $tipoStockProducto) : 0;
+            && $listasFormulario['validas']
+            && $gananciaValida
+            && $factorConversionValido;
+        $idStock = $valido ? $this->guardarStockProducto(
+            $request,
+            $container,
+            $nombre,
+            $precioCosto,
+            $monedaCosto,
+            (float) $precioCostoPrincipal,
+            $tipoStockProducto,
+            $idProducto
+        ) : 0;
         $valido = $valido && $idStock > 0;
         $datos = [
             'valido' => $valido,
-            'mensaje' => $valido ? 'Producto validado.' : ($tipoStockValido ? 'Revise nombre, costo, moneda, dolar, ganancia y factor.' : 'Seleccione el tipo de stock.'),
+            'mensaje' => $valido
+                ? 'Producto validado.'
+                : ($listasFormulario['validas']
+                    ? ($tipoStockValido ? 'Revise nombre, costo, moneda, ganancia y factor.' : 'Seleccione el tipo de stock.')
+                    : (string) $listasFormulario['mensaje']),
             'nombre' => $nombre,
             'codigo_barras' => trim((string) $request->input('codigo_barras', '')),
             'tipo_stock_producto' => $tipoStockProducto,
@@ -550,9 +757,12 @@ final class ProductosController extends Controller
             'ganancia' => $ganancia,
             'precio_costo' => $precioCosto,
             'moneda_costo' => $monedaCosto,
-            'dolar_venta' => $dolarVenta,
-            'precio_costo_ars' => $precioCostoArs,
-            'precio_final' => round(($precioCostoArs * $factorConversion) * (1 + ($ganancia / 100)), 2),
+            'precio_costo_principal' => (float) $precioCostoPrincipal,
+            'precio_costo_principal_decimal' => $precioCostoPrincipal,
+            'costo_producto_principal_decimal' => $costoProductoPrincipal,
+            'factor_conversion_decimal' => $factorConversionTexto,
+            'listas_precios' => $listasFormulario['valores'],
+            'precio_final' => $precioFinal,
             'activo' => (int) $request->input('activo', 1),
         ];
 
@@ -562,40 +772,56 @@ final class ProductosController extends Controller
     /**
      * @param  array<string, mixed>  $datos
      */
-    private function guardarPreciosListas(Request $request, Container $container, int $idProducto, array $datos): bool
+    private function guardarPreciosListas(Container $container, int $idProducto, array $datos): bool
     {
         /** @var GuardarPrecioProducto $guardarPrecioProducto */
         $guardarPrecioProducto = $container->get(GuardarPrecioProducto::class);
         $ok = true;
 
-        foreach ($this->listasFormulario($request) as $idLista => $porcentaje) {
-            if ($porcentaje > 0) {
-                $precio = $this->precioLista(
-                    (float) $datos['precio_costo_ars'],
-                    (float) $datos['factor_conversion'],
-                    $porcentaje
-                );
-                $ok = $ok && $guardarPrecioProducto->ejecutar($idProducto, $idLista, $porcentaje, $precio);
-            }
+        foreach ($this->listasPreciosHabilitadas($container) ? (array) $datos['listas_precios'] : [] as $idLista => $porcentaje) {
+            $precio = $this->precioLista(
+                $container,
+                (string) $datos['costo_producto_principal_decimal'],
+                (string) $porcentaje
+            );
+            $ok = $ok && $guardarPrecioProducto->ejecutar(
+                $idProducto,
+                (int) $idLista,
+                (string) $porcentaje,
+                $precio
+            );
         }
 
         return $ok;
     }
 
     /**
-     * @return array<int, float>
+     * @return array{validas: bool, valores: array<int, string>, mensaje: string}
      */
     private function listasFormulario(Request $request): array
     {
         $listasFormulario = $request->input('listas', []);
-        $listas = [];
+        $listas = [
+            'validas' => true,
+            'valores' => [],
+            'mensaje' => '',
+        ];
 
         if (is_array($listasFormulario)) {
             foreach ($listasFormulario as $idLista => $datosLista) {
                 $porcentaje = is_array($datosLista) ? trim((string) ($datosLista['porcentaje'] ?? '')) : '';
+                $porcentaje = str_replace(',', '.', $porcentaje);
+                $formatoValido = preg_match('/^-?\d+(?:\.\d+)?$/D', $porcentaje) === 1;
+                $minimoValido = $formatoValido
+                    && bccomp($porcentaje, '-100', CalculadorCambioBaseMonetaria::ESCALA) >= 0;
 
-                if ($porcentaje !== '') {
-                    $listas[(int) $idLista] = max(0.0, (float) str_replace(',', '.', $porcentaje));
+                if ($porcentaje === '') {
+                    unset($listas['valores'][(int) $idLista]);
+                } elseif ($formatoValido && $minimoValido) {
+                    $listas['valores'][(int) $idLista] = $porcentaje;
+                } else {
+                    $listas['validas'] = false;
+                    $listas['mensaje'] = 'El porcentaje debe ser un decimal mayor o igual que -100 %.';
                 }
             }
         }
@@ -603,9 +829,14 @@ final class ProductosController extends Controller
         return $listas;
     }
 
-    private function precioLista(float $precioCostoArs, float $factorConversion, float $porcentaje): float
-    {
-        $precio = round(($precioCostoArs * $factorConversion) * (1 + ($porcentaje / 100)), 2);
+    private function precioLista(
+        Container $container,
+        string $costoProductoPrincipal,
+        string $porcentaje
+    ): string {
+        /** @var CalculadorCambioBaseMonetaria $calculador */
+        $calculador = $container->get(CalculadorCambioBaseMonetaria::class);
+        $precio = $calculador->aplicarPorcentaje($costoProductoPrincipal, $porcentaje);
 
         return $precio;
     }
@@ -616,8 +847,9 @@ final class ProductosController extends Controller
         string $nombre,
         float $precioCosto,
         string $monedaCosto,
-        float $precioCostoArs,
-        string $tipoStockProducto
+        float $precioCostoPrincipal,
+        string $tipoStockProducto,
+        ?int $idProducto
     ): int {
         $idStock = (int) $request->input('id_stock', 0);
         $stock = $tipoStockProducto === 'general' && $idStock > 0 ? $this->stockPorId($container, $idStock) : null;
@@ -625,20 +857,43 @@ final class ProductosController extends Controller
         if ($tipoStockProducto === 'general' && $stock instanceof Stock) {
             $idStock = $stock->tipoStock() === 'general' ? $idStock : 0;
         } elseif ($tipoStockProducto === 'unico') {
-            /** @var CrearStockRetornandoId $crearStockRetornandoId */
-            $crearStockRetornandoId = $container->get(CrearStockRetornandoId::class);
-            $idStock = $crearStockRetornandoId->ejecutar(
-                $nombre,
-                'unidad',
-                0,
-                $precioCostoArs,
-                (int) $request->input('activo', 1),
-                0,
-                0,
-                'propio',
-                $monedaCosto,
-                $precioCosto
-            );
+            $stockProducto = $idProducto !== null
+                ? $this->stockPorProducto($container, $idProducto)
+                : null;
+
+            if ($stockProducto instanceof Stock && $stockProducto->esPropio()) {
+                /** @var ActualizarStock $actualizarStock */
+                $actualizarStock = $container->get(ActualizarStock::class);
+                $actualizado = $actualizarStock->ejecutar(
+                    (int) $stockProducto->id(),
+                    $nombre,
+                    $stockProducto->unidad(),
+                    $stockProducto->cantidad(),
+                    $precioCostoPrincipal,
+                    (int) $request->input('activo', 1),
+                    $stockProducto->stockMinimo(),
+                    $stockProducto->stockMaximo(),
+                    Stock::TIPO_PROPIO,
+                    $monedaCosto,
+                    $precioCosto
+                );
+                $idStock = $actualizado ? (int) $stockProducto->id() : 0;
+            } else {
+                /** @var CrearStockRetornandoId $crearStockRetornandoId */
+                $crearStockRetornandoId = $container->get(CrearStockRetornandoId::class);
+                $idStock = $crearStockRetornandoId->ejecutar(
+                    $nombre,
+                    'unidad',
+                    0,
+                    $precioCostoPrincipal,
+                    (int) $request->input('activo', 1),
+                    0,
+                    0,
+                    Stock::TIPO_PROPIO,
+                    $monedaCosto,
+                    $precioCosto
+                );
+            }
         } else {
             $idStock = 0;
         }
@@ -646,11 +901,62 @@ final class ProductosController extends Controller
         return $idStock;
     }
 
-    private function precioCostoArs(float $precioCosto, string $monedaCosto, float $dolarVenta): float
+    private function stockPorProducto(Container $container, int $idProducto): ?Stock
     {
-        $precioCostoArs = $monedaCosto === 'USD' ? $precioCosto * $dolarVenta : $precioCosto;
+        /** @var ObtenerStockPorProducto $obtenerStockPorProducto */
+        $obtenerStockPorProducto = $container->get(ObtenerStockPorProducto::class);
+        $stock = $obtenerStockPorProducto->ejecutar($idProducto);
 
-        return round($precioCostoArs, 2);
+        return $stock;
+    }
+
+    private function stockGeneralHabilitado(Container $container): bool
+    {
+        /** @var ConsultarStockGeneralHabilitado $consultarStockGeneralHabilitado */
+        $consultarStockGeneralHabilitado = $container->get(ConsultarStockGeneralHabilitado::class);
+        $habilitado = $consultarStockGeneralHabilitado->ejecutar();
+
+        return $habilitado;
+    }
+
+    private function ejecutarTransaccionProducto(PDO $pdo, string $savepoint, callable $operacion): bool
+    {
+        $transaccionPropia = ! $pdo->inTransaction();
+        $savepointCreado = false;
+        $resultado = false;
+
+        try {
+            if ($transaccionPropia) {
+                $pdo->beginTransaction();
+            } else {
+                $savepointCreado = $pdo->exec('SAVEPOINT ' . $savepoint) !== false;
+            }
+
+            $resultado = (bool) $operacion();
+
+            if ($resultado && $transaccionPropia) {
+                $pdo->commit();
+            } elseif ($resultado && $savepointCreado) {
+                $pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+            } elseif ($transaccionPropia && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            } elseif ($savepointCreado) {
+                $pdo->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+                $pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+            }
+        } catch (\Throwable $throwable) {
+            if ($transaccionPropia && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            } elseif ($savepointCreado) {
+                $pdo->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+                $pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+            }
+
+            report($throwable);
+            $resultado = false;
+        }
+
+        return $resultado;
     }
 
     private function stockPorId(Container $container, int $idStock): ?Stock
@@ -663,29 +969,85 @@ final class ProductosController extends Controller
         return $stockEncontrado;
     }
 
-    private function dolarVenta(Container $container): float
-    {
-        $configuracion = $this->configuracionMonedas($container);
-        $dolarVenta = (float) ($configuracion['dolar_venta'] ?? 1220);
-
-        return $dolarVenta;
-    }
-
     /**
      * @return array<string, mixed>
      */
     private function configuracionMonedas(Container $container): array
     {
-        /** @var ObtenerConfiguracionGeneral $obtenerConfiguracionGeneral */
-        $obtenerConfiguracionGeneral = $container->get(ObtenerConfiguracionGeneral::class);
-        $configuracion = $obtenerConfiguracionGeneral->ejecutar();
+        $principal = $this->monedaPrincipal($container);
+        /** @var FormateadorMoneda $formateadorMoneda */
+        $formateadorMoneda = $container->get(FormateadorMoneda::class);
+        $monedas = [];
+
+        foreach ($this->monedasActivas($container) as $moneda) {
+            $monedas[] = [
+                'id' => $moneda->id(),
+                'nombre' => $moneda->nombre(),
+                'codigo' => $moneda->codigo(),
+                'simbolo' => $moneda->simbolo(),
+                'decimales' => $moneda->decimales(),
+                'separador_decimal' => $moneda->separadorDecimal(),
+                'separador_miles' => $moneda->separadorMiles(),
+                'posicion_simbolo' => $moneda->posicionSimbolo(),
+                'valor_conversion' => $moneda->valorConversion(),
+                'es_base' => $moneda->esBase(),
+            ];
+        }
 
         return [
-            'moneda_principal' => (string) ($configuracion['moneda_principal'] ?? 'ARS'),
-            'dolar_compra' => (float) ($configuracion['dolar_compra'] ?? 1220),
-            'dolar_venta' => (float) ($configuracion['dolar_venta'] ?? ($configuracion['productos_cotizacion_dolar'] ?? 1220)),
-            'dolar_fecha_actualizacion' => (string) ($configuracion['dolar_fecha_actualizacion'] ?? ''),
+            'moneda_principal' => $principal->codigo(),
+            'simbolo_principal' => $principal->simbolo(),
+            'decimales_principal' => $principal->decimales(),
+            'separador_decimal_principal' => $principal->separadorDecimal(),
+            'separador_miles_principal' => $principal->separadorMiles(),
+            'posicion_simbolo_principal' => $principal->posicionSimbolo(),
+            'cero_formateado' => $formateadorMoneda->formatearPrincipal('0'),
+            'monedas' => $monedas,
         ];
+    }
+
+    /** @return Moneda[] */
+    private function monedasActivas(Container $container): array
+    {
+        /** @var ListarMonedasActivas $listarMonedasActivas */
+        $listarMonedasActivas = $container->get(ListarMonedasActivas::class);
+        $monedas = $listarMonedasActivas->ejecutar();
+
+        return $monedas;
+    }
+
+    private function monedaPrincipal(Container $container): Moneda
+    {
+        /** @var ConversorMonedas $conversorMonedas */
+        $conversorMonedas = $container->get(ConversorMonedas::class);
+        $principal = $conversorMonedas->principal();
+
+        return $principal;
+    }
+
+    private function monedaCostoValida(Container $container, string $codigo): bool
+    {
+        $valida = false;
+
+        foreach ($this->monedasActivas($container) as $moneda) {
+            if ($moneda->codigo() === $codigo) {
+                $valida = true;
+            }
+        }
+
+        return $valida;
+    }
+
+    private function convertirCostoPrincipal(
+        Container $container,
+        string $importe,
+        string $codigo
+    ): string {
+        /** @var ConversorMonedas $conversorMonedas */
+        $conversorMonedas = $container->get(ConversorMonedas::class);
+        $convertido = $conversorMonedas->convertirAPrincipal($importe, $codigo);
+
+        return $convertido;
     }
 
     /**
@@ -700,14 +1062,24 @@ final class ProductosController extends Controller
             $formulario = $this->productoFormulario($container, (int) ($producto['id'] ?? 0));
             $precio = (float) ($producto['precio'] ?? 0);
             $precio = $precio > 0 ? $precio : (float) ($formulario['precio_final'] ?? ($producto['precio_final'] ?? 0));
+            $codigoMoneda = (string) ($formulario['stock_moneda_costo'] ?? $this->monedaPrincipal($container)->codigo());
+            $costoPrincipal = $this->costoOperativoProducto($container, $formulario);
             $datos[] = [
                 'id' => (int) ($producto['id'] ?? 0),
                 'codigo_barras' => (string) ($producto['cod_barras'] ?? ''),
                 'nombre' => (string) ($producto['nombre'] ?? ''),
                 'precio' => $precio,
-                'precio_costo' => (float) ($formulario['stock_costo_origen'] ?? ($formulario['stock_precio_costo'] ?? 0)),
-                'moneda_costo' => (string) ($formulario['stock_moneda_costo'] ?? 'ARS'),
-                'precio_costo_ars' => (float) ($formulario['stock_precio_costo'] ?? 0),
+                'precio_costo' => (float) ($formulario['stock_costo_origen_decimal'] ?? ($formulario['stock_costo_origen'] ?? 0)),
+                'moneda_costo' => $codigoMoneda,
+                'precio_costo_principal' => (float) $costoPrincipal,
+                'costo_principal_formateado' => $this->formatearCostoPrincipal(
+                    $container,
+                    $costoPrincipal
+                ),
+                'tipo_stock' => (string) ($formulario['stock_tipo_stock'] ?? ''),
+                'tipo_stock_etiqueta' => $this->usaStockGeneral($formulario)
+                    ? 'Asociado'
+                    : 'Único',
                 'precio_final' => $precio,
                 'listas_producto' => (array) ($producto['listas_producto'] ?? []),
                 'stock' => (float) ($formulario['stock_cantidad'] ?? ($producto['stock_cantidad'] ?? 0)),
@@ -717,6 +1089,47 @@ final class ProductosController extends Controller
         }
 
         return $datos;
+    }
+
+    private function formatearCostoPrincipal(Container $container, string $importe): string
+    {
+        /** @var FormateadorMoneda $formateadorMoneda */
+        $formateadorMoneda = $container->get(FormateadorMoneda::class);
+        $resultado = $formateadorMoneda->formatearPrincipal($importe);
+
+        return $resultado;
+    }
+
+    /** @param array<string, mixed> $producto */
+    private function costoOperativoProducto(Container $container, array $producto): string
+    {
+        /** @var CalculadorCambioBaseMonetaria $calculador */
+        $calculador = $container->get(CalculadorCambioBaseMonetaria::class);
+        $costoStock = (string) (
+            $producto['stock_precio_costo_decimal']
+            ?? $producto['stock_precio_costo']
+            ?? '0'
+        );
+        $factor = (string) (
+            $producto['factor_conversion_decimal']
+            ?? $producto['factor_conversion']
+            ?? '1'
+        );
+        $resultado = $calculador->calcularCostoProducto(
+            $costoStock,
+            $factor,
+            $this->usaStockGeneral($producto)
+        );
+
+        return $resultado;
+    }
+
+    /** @param array<string, mixed> $producto */
+    private function usaStockGeneral(array $producto): bool
+    {
+        $resultado = (string) ($producto['stock_tipo_stock'] ?? $producto['tipo_stock'] ?? '') === Stock::TIPO_GENERAL;
+
+        return $resultado;
     }
 
     /**

@@ -15,6 +15,11 @@ final class SesionCarritoVentaRepository implements CarritoVentaRepository
 
         if (isset($_SESSION['carrito']) && is_array($_SESSION['carrito'])) {
             $carrito = $_SESSION['carrito'];
+            foreach ($carrito as &$item) {
+                $item['clave_detalle'] ??= bin2hex(random_bytes(16));
+            }
+            unset($item);
+            $_SESSION['carrito'] = $carrito;
         }
 
         return $carrito;

@@ -1,0 +1,39 @@
+# Acceso y usuarios
+
+## Propósito y fuentes
+
+Recuperar el acceso al sistema cuando se pierden las credenciales, sin depender de la interfaz web ni de conocer una contraseña anterior. Fuente: pedido del usuario del 2026-11-26 17:54 («perdí las credenciales de inicio de sesión; si podés crear una y dármela, o dejame crear una»). Se eligió que el usuario cree su propia contraseña: no pasa por el chat ni queda en el historial de la terminal.
+
+## Lenguaje y fronteras
+
+Contexto propietario: Core/Usuarios (usuarios, roles y permisos sobre la conexión `sistema_core`). El login web (`app/Http/Controllers/Auth/LoginController.php`) prueba primero la tabla legacy y luego los usuarios Core con `Hash::check`; esta área no lo modifica.
+
+## Reglas y recorridos
+
+- El comando `php artisan usuarios:restablecer-acceso [usuario]` crea el usuario o restablece su contraseña, lo activa y le asigna el rol Administrador con los permisos del rol.
+- La contraseña se pide dos veces sin mostrarla. Mínimo 8 caracteres, sin espacios al inicio ni al final.
+- El usuario técnico `sistema` queda excluido.
+- Un solo inicio y un solo final (DEC-2026-11-26-02): los errores vuelven como valores y el comando devuelve 0 o 1 en un único `return`.
+
+## Estado observado y límites
+
+Observado el 2026-11-26: no existía un comando de recuperación. Las pruebas del proyecto usan la base MySQL real dentro de transacciones que se revierten (`phpunit.xml`, `DB_DATABASE=sistema_ventas`).
+
+## Tareas
+
+### [PARCIAL] AUTH-001 — Comando para crear o restablecer un administrador
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-26 17:54
+- **Contexto propietario:** Core/Usuarios
+- **Dependencias:** ninguna
+- **Alcance:** caso de uso RestablecerAccesoAdministrador, puerto AccesoAdministradorRepository, adaptador Eloquent y comando de consola usuarios:restablecer-acceso, con pruebas unitarias y de integración
+- **Fuera de alcance:** cambiar el login, los providers, las tablas o la administración de usuarios existente; restablecer el usuario técnico sistema
+- **Invariantes:** la contraseña se guarda solo como hash (Hash::make); escritura en una transacción de sistema_core; no se duplica un usuario existente; sin cambios en el código que ya funciona; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Core/Usuarios/Domain/Repositorios/AccesoAdministradorRepository.php, src/Core/Usuarios/Application/RestablecerAccesoAdministrador.php, src/Core/Usuarios/Infrastructure/Repositories/EloquentAccesoAdministradorRepository.php, routes/console.php (comando agregado), tests/Unit/Core/Usuarios/RestablecerAccesoAdministradorTest.php, tests/Feature/Usuarios/RestablecerAccesoAdministradorTest.php
+- **Criterios de aceptación:** php -l sin errores; pruebas unitarias en verde; verificador de reglas sin hallazgos en los archivos nuevos; php artisan test --filter RestablecerAccesoAdministrador en verde contra la base del proyecto; php artisan test completo sin regresiones; el usuario inicia sesión en el navegador con el administrador creado
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** el usuario ejecuta php artisan test --filter RestablecerAccesoAdministrador, luego php artisan usuarios:restablecer-acceso, inicia sesión y ejecuta php artisan test completo; con esos resultados se cierra la tarea
+- **Evidencia actual:** archivos copiados al proyecto el 2026-11-26; respaldo previo de routes/console.php en .respaldos-kit/2026-11-26-auth-001/. En el espacio de trabajo del agente (PHP 8.3.6, sin vendor): php -l correcto en los 6 archivos; 8/8 comprobaciones de la lógica del caso de uso correctas con un repositorio falso; verificador de reglas sin hallazgos (validado antes con casos positivos y negativos). Faltan las pruebas de integración contra MySQL y el inicio de sesión real, que solo se pueden ejecutar en la computadora del usuario

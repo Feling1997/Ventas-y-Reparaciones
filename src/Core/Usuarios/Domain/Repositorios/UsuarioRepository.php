@@ -22,6 +22,8 @@ interface UsuarioRepository
 
     public function buscarPorLegacyId(int $legacyId): ?UsuarioCore;
 
+    public function autenticarSistema(string $usuario, string $clave): ?UsuarioCore;
+
     public function guardar(array $datos, int $actorId): UsuarioCore;
 
     public function cambiarEstado(int $id, bool $activo, int $actorId): bool;

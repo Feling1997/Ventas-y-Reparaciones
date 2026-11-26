@@ -7,22 +7,33 @@ namespace Ventas\Ventas\Infrastructure;
 use Dompdf\Dompdf;
 use Throwable;
 use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Core\Domain\Servicios\PresentacionVisual;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 use Ventas\Ventas\Domain\Repositorios\ComprobanteVentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaRepository
 {
     public function __construct(
         private readonly ConfiguracionVentaRepository $configuracionVentaRepository,
-        private readonly FormatoImpresionComprobante $formatoImpresionComprobante
+        private readonly FormatoImpresionComprobante $formatoImpresionComprobante,
+        private readonly FormateadorMoneda $formateadorMoneda,
+        private readonly CalculadoraImportesVenta $calculadoraImportes
     ) {}
 
     public function renderizarTicket(array $venta, array $items, bool $paraPdf, bool $autoPrint): string
     {
+        $contexto = ContextoMonetario::desdeDatosPersistidos($venta);
+        $monedaCodigo = htmlspecialchars($contexto->codigo());
         $fecha = htmlspecialchars((string) $venta['fecha']);
         $cliente = htmlspecialchars((string) $venta['cliente_nombre']);
-        $clienteDoc = htmlspecialchars(trim((string) ($venta['tipo_documento'] ?? '').' '.(string) ($venta['cliente_documento'] ?? '')));
-        $total = htmlspecialchars($this->formatearImporte($venta['total'] ?? 0));
+        $clienteDoc = htmlspecialchars(PresentacionVisual::documento(
+            (string) ($venta['tipo_documento'] ?? ''),
+            (string) ($venta['cliente_documento'] ?? '')
+        ));
+        $total = htmlspecialchars($this->formatearImporte($venta['total'] ?? '0', $contexto));
         $planPagoRaw = (string) ($venta['plan_pago'] ?? 'CONTADO');
         $formaPago = htmlspecialchars((string) ($venta['forma_pago_nombre'] ?? ''));
         $tipoTarjeta = htmlspecialchars((string) ($venta['tipo_tarjeta'] ?? ''));
@@ -38,55 +49,69 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             'configuracion' => $empresa,
             'medidas' => $medidas,
         ])->render();
-        $ticketFuenteRaw = in_array((string) ($empresa['ticket_fuente'] ?? 'Arial'), ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true) ? (string) $empresa['ticket_fuente'] : 'Arial';
+        $ticketFuenteConfigurada = (string) ($empresa['ticket_fuente'] ?? 'Arial');
+        $ticketFuenteRaw = in_array($ticketFuenteConfigurada, ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true)
+            ? $ticketFuenteConfigurada
+            : 'Arial';
         $ticketFuente = $ticketFuenteRaw === 'Courier New' ? "'Courier New'" : htmlspecialchars($ticketFuenteRaw);
         $ticketTamano = max(10, min(18, (int) ($empresa['ticket_tamano_fuente'] ?? 12)));
         $filasHtml = '';
-        $subtotalBruto = 0.0;
-        $descuentoTotal = 0.0;
+        $subtotalBruto = $this->calculadoraImportes->redondear('0', $contexto->decimales());
+        $descuentoTotal = $this->calculadoraImportes->redondear('0', $contexto->decimales());
 
         foreach ($items as $item) {
             $producto = htmlspecialchars((string) $item['producto_nombre']);
             $cantidadRaw = (float) ($item['cantidad'] ?? 0);
-            $cantidad = htmlspecialchars((string) $item['cantidad']);
-            $precioUnitarioRaw = (float) ($item['precio_unit'] ?? 0);
-            $precioUnitario = htmlspecialchars($this->formatearImporte($item['precio_unit'] ?? 0));
+            $cantidad = htmlspecialchars(PresentacionVisual::decimal((string) $item['cantidad']));
+            $precioUnitarioRaw = (string) ($item['precio_unit'] ?? '0');
+            $precioUnitario = htmlspecialchars($this->formatearImporte($precioUnitarioRaw, $contexto));
             $descuentoRaw = (float) ($item['descuento'] ?? 0);
-            $subtotalItemRaw = (float) ($item['subtotal'] ?? 0);
-            $brutoItem = $cantidadRaw * $precioUnitarioRaw;
-            $subtotalBruto += $brutoItem;
-            $descuentoTotal += max(0, $brutoItem - $subtotalItemRaw);
+            $subtotalItemRaw = (string) ($item['subtotal'] ?? '0');
+            $brutoItem = $this->calculadoraImportes->multiplicar(
+                (string) $cantidadRaw,
+                $precioUnitarioRaw,
+                $contexto->decimales()
+            );
+            $subtotalBruto = $this->calculadoraImportes->sumar($subtotalBruto, $brutoItem, $contexto->decimales());
+            $descuentoItemMonto = $this->calculadoraImportes->sumar($brutoItem, '-'.$subtotalItemRaw, $contexto->decimales());
+            $descuentoTotal = $this->calculadoraImportes->sumar($descuentoTotal, $descuentoItemMonto, $contexto->decimales());
             $descuentoTexto = (abs($descuentoRaw - round($descuentoRaw)) < 0.00001)
                 ? (string) ((int) round($descuentoRaw))
                 : rtrim(rtrim(number_format($descuentoRaw, 2, '.', ''), '0'), '.');
-            $descuento = htmlspecialchars($descuentoTexto);
-            $subtotal = htmlspecialchars($this->formatearImporte($item['subtotal'] ?? 0));
+            $descuento = htmlspecialchars(PresentacionVisual::decimal($descuentoTexto));
+            $subtotal = htmlspecialchars($this->formatearImporte($subtotalItemRaw, $contexto));
             $detalleDescuento = $descuentoRaw > 0 ? " · Desc. $descuento%" : '';
-            $filasHtml .= "<div class='item-row'><div class='item-desc'><strong>$producto</strong><span class='item-detail'>$cantidad x $precioUnitario$detalleDescuento</span></div><div class='item-price'>$subtotal</div></div>";
+            $filasHtml .= "<div class='item-row'><div class='item-desc'><strong>$producto</strong><span class='item-detail'>$cantidad x <span class='money'>$precioUnitario</span>$detalleDescuento</span></div><div class='item-price'>$subtotal</div></div>";
         }
 
-        $subtotalBrutoHtml = htmlspecialchars($this->formatearImporte($subtotalBruto));
-        $descuentoTotalHtml = htmlspecialchars($this->formatearImporte($descuentoTotal));
-        $importeInteresRaw = (float) ($venta['importe_interes'] ?? 0);
-        $importeInteresHtml = htmlspecialchars($this->formatearImporte($importeInteresRaw));
+        $subtotalBrutoHtml = htmlspecialchars($this->formatearImporte($subtotalBruto, $contexto));
+        $descuentoTotalHtml = htmlspecialchars($this->formatearImporte($descuentoTotal, $contexto));
+        $importeInteresRaw = (string) ($venta['importe_interes'] ?? '0');
+        $importeInteresHtml = htmlspecialchars($this->formatearImporte($importeInteresRaw, $contexto));
 
         $accionesHtml = $paraPdf ? '' : "<div class='actions'><button type='button' onclick='window.print()'>Imprimir</button><button type='button' onclick='window.close()'>Cerrar</button></div>";
         $autoPrintHtml = (! $paraPdf && $autoPrint) ? "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" : '';
         $formaPagoHtml = $planPagoRaw === 'CUENTA_CORRIENTE' || $formaPago === ''
             ? ''
             : "<div class='data-row'><span>Forma de pago</span><strong>$formaPago</strong></div>";
+        $pagoImporteHtml = $planPagoRaw === 'CUENTA_CORRIENTE'
+            ? ''
+            : "<div class='data-row money-row'><span>Importe pagado</span><strong>".htmlspecialchars($this->formatearImporte($venta['pago_importe'] ?? '0', $contexto)).'</strong></div>';
+        $pagoSaldoHtml = $planPagoRaw === 'CUENTA_CORRIENTE'
+            ? ''
+            : "<div class='data-row money-row'><span>Saldo</span><strong>".htmlspecialchars($this->formatearImporte($venta['pago_saldo'] ?? '0', $contexto)).'</strong></div>';
         $tarjetaHtml = $tipoTarjeta === ''
             ? ''
             : "<div class='data-row'><span>Tarjeta</span><strong>$tipoTarjeta".($cuotasTarjeta > 0 ? " - $cuotasTarjeta cuota(s)" : '').'</strong></div>';
         $clienteDocHtml = $clienteDoc === '' ? '' : "<div class='data-row'><span>Documento</span><strong>$clienteDoc</strong></div>";
         $marcaHtml = $encabezadoHtml;
-        $interesResumenHtml = $importeInteresRaw > 0
+        $interesResumenHtml = $this->calculadoraImportes->comparar($importeInteresRaw, '0') === 1
             ? "<div class='summary-row'><span>Interés</span><strong>$importeInteresHtml</strong></div>"
             : '';
         $financiacionHtml = '';
 
         if ($planPagoRaw === 'CUENTA_CORRIENTE') {
-            $importeOriginal = htmlspecialchars($this->formatearImporte($venta['importe_financiado'] ?? 0));
+            $importeOriginal = htmlspecialchars($this->formatearImporte($venta['importe_financiado'] ?? '0', $contexto));
             $fechaInicio = htmlspecialchars((string) ($venta['fecha_inicio'] ?? ''));
             $tipoInteresRaw = (string) ($venta['tipo_interes'] ?? 'TOTAL');
             $tipoInteres = $tipoInteresRaw === 'MENSUAL' ? 'Mensual' : 'Total';
@@ -112,13 +137,13 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
             foreach ((array) ($venta['cuotas_financiacion'] ?? []) as $cuota) {
                 $numeroCuota = (int) ($cuota['numero'] ?? 0);
                 $fechaCuota = htmlspecialchars((string) ($cuota['vencimiento'] ?? ''));
-                $montoCuota = htmlspecialchars($this->formatearImporte($cuota['monto'] ?? 0));
+                $montoCuota = htmlspecialchars($this->formatearImporte($cuota['monto'] ?? '0', $contexto));
                 $cuotasHtml .= "<div class='installment-row'><span>Cuota $numeroCuota · $fechaCuota</span><strong>$montoCuota</strong></div>";
             }
 
             $financiacionHtml = "<section class='financing'>"
                 ."<div class='section-title'>Financiación</div>"
-                ."<div class='data-row'><span>Capital</span><strong>$importeOriginal</strong></div>"
+                ."<div class='data-row money-row'><span>Capital</span><strong>$importeOriginal</strong></div>"
                 ."<div class='data-row'><span>Condición</span><strong>$tipoInteres $porcentajeInteres%</strong></div>"
                 ."<div class='data-row'><span>Primer vencimiento</span><strong>$fechaInicio</strong></div>"
                 ."<div class='data-row'><span>Periodicidad</span><strong>$periodicidad</strong></div>"
@@ -157,6 +182,8 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     .data-row { font-size: .86em; padding: 1px 0; }
     .data-row span, .summary-row span, .installment-row span { min-width: 0; overflow-wrap: anywhere; }
     .data-row strong, .summary-row strong, .installment-row strong { text-align: right; }
+    .summary-row strong, .installment-row strong { white-space: nowrap; }
+    .money, .money-row strong { white-space: nowrap; }
     .customer .data-row strong { max-width: 68%; overflow-wrap: anywhere; }
     .items { margin-top: 7px; }
     .item-row { border-bottom: 1px dotted #999; display: flex; gap: 5px; justify-content: space-between; padding: 4px 0; }
@@ -182,9 +209,12 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
     <div class='divider'></div>
     <section class='customer'>
       <div class='data-row'><span>Fecha</span><strong>$fecha</strong></div>
+      <div class='data-row'><span>Moneda</span><strong>$monedaCodigo</strong></div>
       <div class='data-row'><span>Cliente</span><strong>$cliente</strong></div>
       $clienteDocHtml
       $formaPagoHtml
+      $pagoImporteHtml
+      $pagoSaldoHtml
       $tarjetaHtml
     </section>
     <section class='items'>
@@ -305,11 +335,11 @@ final class HtmlPdfComprobanteVentaRepository implements ComprobanteVentaReposit
         return $medidas;
     }
 
-    private function formatearImporte(mixed $valor): string
+    private function formatearImporte(mixed $valor, ContextoMonetario $contexto): string
     {
-        $importe = number_format((float) $valor, 2, ',', '.');
+        $importe = $this->formateadorMoneda->formatearContexto((string) $valor, $contexto);
 
-        return '$ '.$importe;
+        return $importe;
     }
 
     private function raizProyecto(): string

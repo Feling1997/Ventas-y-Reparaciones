@@ -36,10 +36,16 @@ final class MySQLImportacionProductosRepository implements ImportacionProductosR
         $statement->execute([$nombre, $codigo, $idProducto]);
     }
 
-    public function crearProducto(string $nombre, string $codigo, float $precioFinal): int
+    public function crearProducto(string $nombre, string $codigo, string $precioFinal, string $monedaPrincipal): int
     {
-        $statement = $this->pdo->prepare("INSERT INTO productos (nombre, cod_barras, id_stock, id_asociado, factor_conversion, ganancia, precio_final, activo) VALUES (?, ?, NULL, NULL, 1, 0, ?, 1)");
-        $statement->execute([$nombre, $codigo, $precioFinal]);
+        $statementStock = $this->pdo->prepare(
+            "INSERT INTO stock (nombre, unidad, tipo_stock, cantidad, stock_minimo, stock_maximo, precio_costo, moneda_costo, costo_origen, activo)
+             VALUES (?, 'unidad', 'propio', 0, 0, 0, 0, ?, 0, 1)"
+        );
+        $statementStock->execute([$nombre, $monedaPrincipal]);
+        $idStock = (int) $this->pdo->lastInsertId();
+        $statement = $this->pdo->prepare("INSERT INTO productos (nombre, cod_barras, id_stock, id_asociado, factor_conversion, ganancia, precio_final, activo) VALUES (?, ?, ?, NULL, 1, 0, ?, 1)");
+        $statement->execute([$nombre, $codigo, $idStock, $precioFinal]);
         $resultado = (int) $this->pdo->lastInsertId();
 
         return $resultado;

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use InvalidArgumentException;
 use Throwable;
@@ -26,7 +27,7 @@ use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
 
 final class ClientesController extends Controller
 {
-    public function index(Request $request, Container $container): View
+    public function index(Request $request, Container $container): View|Response
     {
         $q = trim((string) $request->query('q', ''));
         $ordenamiento = $this->ordenamiento($request);
@@ -44,7 +45,11 @@ final class ClientesController extends Controller
             'direction' => $ordenamiento['direction'],
         ]);
 
-        return $vista;
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
     }
 
     public function buscar(Request $request, Container $container): JsonResponse

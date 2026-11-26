@@ -190,7 +190,7 @@ formEquipo.addEventListener('submit', async (event) => {
         datos.append('_method', 'PUT');
     }
 
-    const respuesta = await fetch(url, {
+    const respuesta = await window.operacionesERP.solicitar(url, {
         method: 'POST',
         headers: {
             'Accept': 'application/json',
@@ -199,7 +199,6 @@ formEquipo.addEventListener('submit', async (event) => {
         body: datos,
     });
     const payload = await respuesta.json();
-    estadoEquipo.textContent = payload.mensaje || (respuesta.ok ? 'Equipo guardado.' : 'No se pudo guardar.');
 
     if (respuesta.ok) {
         await cargarEquipos();

@@ -9,8 +9,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Ventas\Backups\Application\SubirRespaldoBackblaze;
-use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Backups\Application\GestionarBackups;
+use Throwable;
 
 final class SubirBackblazeJob
 {
@@ -23,10 +23,14 @@ final class SubirBackblazeJob
     {
     }
 
-    public function handle(Container $container, EstadoJobStore $estado): void
+    public function handle(GestionarBackups $backups, EstadoJobStore $estado): void
     {
-        $estado->actualizar($this->jobId, 'procesando', 50, 'Dependencias de Backblaze resueltas.');
-        $container->get(SubirRespaldoBackblaze::class);
-        $estado->actualizar($this->jobId, 'completado', 100, 'Subida real a Backblaze no ejecutada.');
+        $estado->actualizar($this->jobId, 'procesando', 10, 'Procesando backup...');
+        try {
+            $resultado = $backups->subir();
+            $estado->actualizar($this->jobId, 'completado', 100, 'Copia externa confirmada.', $resultado['nombre'] ?? $resultado['archivo'] ?? null);
+        } catch (Throwable) {
+            $estado->actualizar($this->jobId, 'error', 100, 'No se pudo completar la operación de backup. Revisá su configuración.');
+        }
     }
 }

@@ -7,6 +7,7 @@ namespace Ventas\CuentasCorrientes\Infrastructure;
 use PDO;
 use Ventas\CuentasCorrientes\Application\BuscarCuentaCorrientePorId;
 use Ventas\CuentasCorrientes\Application\BuscarReciboCuentaCorriente;
+use Ventas\CuentasCorrientes\Application\AnularReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\CancelarCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientes;
 use Ventas\CuentasCorrientes\Application\ListarCuotasPendientesDetalle;
@@ -67,6 +68,8 @@ final class RegistroCuentasCorrientes
         $container->bind(ListarCuotasPendientes::class, fn (Container $container): ListarCuotasPendientes => new ListarCuotasPendientes($container->get(CuentaCorrienteRepository::class)));
 
         $container->bind(BuscarReciboCuentaCorriente::class, fn (Container $container): BuscarReciboCuentaCorriente => new BuscarReciboCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
+
+        $container->bind(AnularReciboCuentaCorriente::class, fn (Container $container): AnularReciboCuentaCorriente => new AnularReciboCuentaCorriente($container->get(CuentaCorrienteRepository::class)));
 
         $container->bind(ObtenerCantidadVencidasNoLeidas::class, fn (Container $container): ObtenerCantidadVencidasNoLeidas => new ObtenerCantidadVencidasNoLeidas($container->get(CuentaCorrienteRepository::class)));
 

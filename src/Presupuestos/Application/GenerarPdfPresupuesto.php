@@ -36,12 +36,14 @@ final class GenerarPdfPresupuesto
 
     private function presupuestoComoArray(Presupuesto $presupuesto): array
     {
+        $contexto = $presupuesto->contextoMonetario();
         $datos = [
             'id' => $presupuesto->id(),
             'fecha' => $presupuesto->fecha(),
             'total' => $presupuesto->total(),
             'cliente_nombre' => $presupuesto->clienteNombre(),
             'usuario_nombre' => $presupuesto->usuarioNombre(),
+            ...$contexto->aDatosPersistencia(),
         ];
 
         return $datos;

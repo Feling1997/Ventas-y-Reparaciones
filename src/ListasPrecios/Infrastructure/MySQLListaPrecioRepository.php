@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\ListasPrecios\Infrastructure;
 
+use InvalidArgumentException;
 use PDO;
 use Throwable;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
@@ -148,13 +149,13 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
         return $resultado;
     }
 
-    public function precioProducto(int $idProducto, int $idLista): ?float
+    public function precioProducto(int $idProducto, int $idLista): ?string
     {
         $resultado = null;
         $precio = $this->precioProductoCargado($idProducto, $idLista);
 
         if ($precio !== null) {
-            $resultado = (float) $precio['precio'];
+            $resultado = (string) $precio['precio'];
         }
 
         return $resultado;
@@ -167,48 +168,23 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
         if ($idProducto > 0 && $idLista > 0) {
             try {
                 $statement = $this->pdo->prepare(
-                    "SELECT l.nombre AS lista_nombre, COALESCE(pp.porcentaje, 0) AS porcentaje,
-                            COALESCE(pp.precio, 0) AS precio,
-                            COALESCE(s.precio_costo, 0) AS costo_stock,
-                            COALESCE(pc.precio, 0) AS costo_lista
+                    "SELECT pp.id_producto AS precio_configurado, pp.porcentaje, pp.precio
                      FROM productos p
-                     INNER JOIN listas_precios l ON l.id = ?
-                     LEFT JOIN stock s ON s.id = p.id_stock
-                     LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = l.id
-                     LEFT JOIN listas_precios lc ON LOWER(lc.nombre) = 'costo' AND lc.activo = 1
-                     LEFT JOIN producto_precios pc ON pc.id_producto = p.id AND pc.id_lista = lc.id
+                     LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = ?
                      WHERE p.id = ?
                      LIMIT 1"
                 );
                 $statement->execute([$idLista, $idProducto]);
                 $fila = $statement->fetch(PDO::FETCH_ASSOC);
 
-                if (is_array($fila)) {
-                    if ($this->esNombreCosto((string) ($fila['lista_nombre'] ?? ''))) {
-                        $costo = (float) ($fila['precio'] ?? 0);
-
-                        if ($costo <= 0) {
-                            $costo = (float) ($fila['costo_stock'] ?? 0);
-                        }
-
-                        $resultado = ['porcentaje' => 0.0, 'precio' => $costo];
-                    } elseif ((float) ($fila['precio'] ?? 0) > 0) {
-                        $porcentaje = (float) ($fila['porcentaje'] ?? 0);
-                        $costoBase = (float) ($fila['costo_lista'] ?? 0);
-
-                        if ($costoBase <= 0) {
-                            $costoBase = (float) ($fila['costo_stock'] ?? 0);
-                        }
-
-                        if ($porcentaje <= 0 && $costoBase > 0) {
-                            $porcentaje = (((float) $fila['precio'] / $costoBase) - 1) * 100;
-                        }
-
-                        $resultado = ['porcentaje' => $porcentaje, 'precio' => (float) $fila['precio']];
-                    }
+                if (is_array($fila) && $fila['precio_configurado'] !== null) {
+                    $resultado = [
+                        'porcentaje' => (string) $fila['porcentaje'],
+                        'precio' => (string) $fila['precio'],
+                    ];
                 }
             } catch (Throwable $throwable) {
-                registrar_log('ListaPrecio::precio_producto_cargado', $throwable->getMessage());
+                $this->registrarError('ListaPrecio::precio_producto_cargado', $throwable);
             }
         }
 
@@ -222,14 +198,8 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
         if ($idProducto > 0 && $idLista > 0) {
             try {
                 $statement = $this->pdo->prepare(
-                    'SELECT COALESCE(pp.porcentaje, 0) AS porcentaje,
-                            CASE
-                                WHEN COALESCE(pp.precio, 0) > 0 THEN pp.precio
-                                WHEN COALESCE(pp.porcentaje, 0) > 0 THEN COALESCE(s.precio_costo, 0) * (1 + (pp.porcentaje / 100))
-                                ELSE 0
-                            END AS precio
+                    'SELECT pp.id_producto AS precio_configurado, pp.porcentaje, pp.precio
                      FROM productos p
-                     LEFT JOIN stock s ON s.id = p.id_stock
                      LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = ?
                      WHERE p.id = ?
                      LIMIT 1'
@@ -237,45 +207,68 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
                 $statement->execute([$idLista, $idProducto]);
                 $fila = $statement->fetch(PDO::FETCH_ASSOC);
 
-                if (is_array($fila)) {
+                if (is_array($fila) && $fila['precio_configurado'] !== null) {
                     $resultado = [
-                        'porcentaje' => (float) ($fila['porcentaje'] ?? 0),
-                        'precio' => (float) ($fila['precio'] ?? 0),
+                        'porcentaje' => (string) $fila['porcentaje'],
+                        'precio' => (string) $fila['precio'],
                     ];
                 }
             } catch (Throwable $throwable) {
-                registrar_log('ListaPrecio::precio_producto_completo', $throwable->getMessage());
+                $this->registrarError('ListaPrecio::precio_producto_completo', $throwable);
             }
         }
 
         return $resultado;
     }
 
-    public function guardarPrecioProducto(int $idProducto, int $idLista, float $porcentaje, float $precio): bool
-    {
-        $resultado = $this->guardarPrecioProductoOrigen($idProducto, $idLista, $porcentaje, $precio, 'manual');
+    public function guardarPrecioProducto(
+        int $idProducto,
+        int $idLista,
+        string $porcentaje,
+        string $precio,
+        array $contextoMonetario
+    ): bool {
+        $resultado = $this->guardarPrecioProductoOrigen(
+            $idProducto,
+            $idLista,
+            $porcentaje,
+            $precio,
+            'manual',
+            $contextoMonetario
+        );
 
         return $resultado;
     }
 
-    public function guardarPrecioProductoOrigen(int $idProducto, int $idLista, float $porcentaje, float $precio, string $origen = 'manual'): bool
-    {
+    public function guardarPrecioProductoOrigen(
+        int $idProducto,
+        int $idLista,
+        string $porcentaje,
+        string $precio,
+        string $origen,
+        array $contextoMonetario
+    ): bool {
         $resultado = false;
+        $transaccionPropia = false;
+        $savepoint = false;
 
         if ($idProducto > 0 && $idLista > 0) {
             try {
-                if ($porcentaje < 0) {
-                    $porcentaje = 0;
-                }
+                $porcentaje = $this->decimalPorcentaje($porcentaje);
+                $precio = $this->decimalNoNegativo($precio);
+                $transaccionPropia = ! $this->pdo->inTransaction();
 
-                if ($precio < 0) {
-                    $precio = 0;
+                if ($transaccionPropia) {
+                    $this->pdo->beginTransaction();
+                } else {
+                    $this->pdo->exec('SAVEPOINT guardar_precio_lista');
+                    $savepoint = true;
                 }
 
                 $statementActual = $this->pdo->prepare('SELECT precio FROM producto_precios WHERE id_producto = ? AND id_lista = ? LIMIT 1');
                 $statementActual->execute([$idProducto, $idLista]);
                 $precioAnterior = $statementActual->fetchColumn();
-                $precioAnterior = $precioAnterior === false ? 0.0 : (float) $precioAnterior;
+                $precioAnterior = $precioAnterior === false ? '0' : (string) $precioAnterior;
 
                 $statement = $this->pdo->prepare(
                     'INSERT INTO producto_precios (id_producto, id_lista, porcentaje, precio)
@@ -284,22 +277,92 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
                 );
                 $resultado = $statement->execute([$idProducto, $idLista, $porcentaje, $precio]);
 
-                if ($resultado && abs($precioAnterior - $precio) >= 0.01) {
+                if ($resultado && bccomp($precioAnterior, $precio, 2) !== 0) {
                     $origenHistorial = trim($origen) !== '' ? trim($origen) : 'manual';
                     $origenHistorial = substr($origenHistorial, 0, 40);
                     $statementHistorial = $this->pdo->prepare(
-                        'INSERT INTO historial_precios (id_producto, id_lista, precio_anterior, precio_nuevo, origen)
-                         VALUES (?, ?, ?, ?, ?)'
+                        'INSERT INTO historial_precios
+                            (id_producto, id_lista, precio_anterior, precio_nuevo, origen,
+                             moneda_id, moneda_codigo, moneda_nombre, moneda_simbolo, moneda_decimales,
+                             moneda_separador_decimal, moneda_separador_miles, moneda_posicion_simbolo)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
-                    $statementHistorial->execute([$idProducto, $idLista, $precioAnterior, $precio, $origenHistorial]);
+                    $statementHistorial->execute(
+                        array_merge(
+                            [$idProducto, $idLista, $precioAnterior, $precio, $origenHistorial],
+                            $this->valoresContextoMonetario($contextoMonetario)
+                        )
+                    );
+                }
+
+                if ($transaccionPropia) {
+                    if ($resultado) {
+                        $this->pdo->commit();
+                    } else {
+                        $this->pdo->rollBack();
+                    }
+                } elseif ($savepoint) {
+                    $this->pdo->exec('RELEASE SAVEPOINT guardar_precio_lista');
                 }
             } catch (Throwable $throwable) {
-                registrar_log('ListaPrecio::guardar_precio_producto', $throwable->getMessage());
+                if ($transaccionPropia && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                } elseif ($savepoint && $this->pdo->inTransaction()) {
+                    $this->pdo->exec('ROLLBACK TO SAVEPOINT guardar_precio_lista');
+                    $this->pdo->exec('RELEASE SAVEPOINT guardar_precio_lista');
+                }
+
+                $this->registrarError('ListaPrecio::guardar_precio_producto', $throwable);
                 $resultado = false;
             }
         }
 
         return $resultado;
+    }
+
+    /**
+     * @param array<string, int|string|null> $contexto
+     * @return array<int, int|string|null>
+     */
+    private function valoresContextoMonetario(array $contexto): array
+    {
+        $valores = [
+            $contexto['moneda_id'] ?? null,
+            $contexto['moneda_codigo'] ?? null,
+            $contexto['moneda_nombre'] ?? null,
+            $contexto['moneda_simbolo'] ?? null,
+            $contexto['moneda_decimales'] ?? null,
+            $contexto['moneda_separador_decimal'] ?? null,
+            $contexto['moneda_separador_miles'] ?? null,
+            $contexto['moneda_posicion_simbolo'] ?? null,
+        ];
+
+        return $valores;
+    }
+
+    private function decimalNoNegativo(string $valor): string
+    {
+        $decimal = trim(str_replace(',', '.', $valor));
+        $valido = preg_match('/^\d+(?:\.\d+)?$/D', $decimal) === 1
+            && bccomp($decimal, '0', 30) >= 0;
+        $resultado = $valido ? $decimal : '0';
+
+        return $resultado;
+    }
+
+    private function decimalPorcentaje(string $valor): string
+    {
+        $decimal = trim(str_replace(',', '.', $valor));
+        $valido = preg_match('/^-?\d+(?:\.\d+)?$/D', $decimal) === 1
+            && bccomp($decimal, '-100', 30) >= 0;
+
+        if (! $valido) {
+            throw new InvalidArgumentException(
+                'El porcentaje debe ser un decimal mayor o igual que -100.'
+            );
+        }
+
+        return $decimal;
     }
 
     public function productosParaExportar(int $idLista = 0): array
@@ -310,8 +373,7 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
             $join = $idLista > 0 ? 'INNER JOIN listas_precios l ON l.id = ? LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = l.id' : '';
             $precioListaSql = $idLista > 0
                 ? "CASE
-                    WHEN LOWER(COALESCE(l.nombre, '')) = 'costo' THEN COALESCE(s.precio_costo, 0)
-                    WHEN COALESCE(pp.precio, 0) > 0 THEN pp.precio
+                    WHEN pp.id_producto IS NOT NULL THEN pp.precio
                     ELSE 0
                   END"
                 : 'p.precio_final';
@@ -337,7 +399,7 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
                 $resultado = $filas;
             }
         } catch (Throwable $throwable) {
-            registrar_log('ListaPrecio::productos_para_exportar', $throwable->getMessage());
+            $this->registrarError('ListaPrecio::productos_para_exportar', $throwable);
         }
 
         return $resultado;
@@ -385,7 +447,7 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
                 $resultado = $filas;
             }
         } catch (Throwable $throwable) {
-            registrar_log('ListaPrecio::historial_precios', $throwable->getMessage());
+            $this->registrarError('ListaPrecio::historial_precios', $throwable);
         }
 
         return $resultado;
@@ -427,7 +489,7 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
             $this->asegurarListaBase('Costo');
             $this->asegurarColumnaCliente();
         } catch (Throwable $throwable) {
-            registrar_log('ListaPrecio::asegurar_tablas', $throwable->getMessage());
+            $this->registrarError('ListaPrecio::asegurar_tablas', $throwable);
         }
     }
 
@@ -474,5 +536,12 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
         $resultado = strtolower(trim($nombre)) === 'costo';
 
         return $resultado;
+    }
+
+    private function registrarError(string $contexto, Throwable $throwable): void
+    {
+        if (function_exists('registrar_log')) {
+            \registrar_log($contexto, $throwable->getMessage());
+        }
     }
 }

@@ -18,7 +18,8 @@ final class ImportarProductosDesdeExcel
         private readonly ImportacionProductosRepository $productosRepository,
         private readonly ImportacionPreciosRepository $preciosRepository,
         private readonly ImportacionHistorialRepository $historialRepository,
-        private readonly ImportacionLogRepository $logRepository
+        private readonly ImportacionLogRepository $logRepository,
+        private readonly PrepararImportacionMonetaria $prepararImportacionMonetaria
     ) {
     }
 
@@ -27,6 +28,18 @@ final class ImportarProductosDesdeExcel
         $resultado = $this->excelRepository->analizar($ruta, $indiceHoja);
         $resultado["ok"] = false;
         $resultado["mensaje"] = "";
+
+        try {
+            $resultado = $this->prepararImportacionMonetaria->ejecutar($resultado);
+        } catch (Throwable $exception) {
+            $this->registrarLog("ImportacionProductos::moneda", $exception->getMessage());
+            $resultado["errores"][] = [
+                "fila" => 0,
+                "campo" => "moneda",
+                "valor" => "",
+                "mensaje" => $exception->getMessage(),
+            ];
+        }
 
         if (count($resultado["errores"]) > 0) {
             $resultado["mensaje"] = "El archivo tiene errores graves.";
@@ -81,7 +94,13 @@ final class ImportarProductosDesdeExcel
             $resultado["filas"][$indice]["detalle"][] = "Producto actualizado";
         } else {
             $precioFinal = $this->precioFinalParaProducto($fila["precios"]);
-            $idProducto = $this->productosRepository->crearProducto($nombre, $codigo, $precioFinal);
+            $monedaPrincipal = (string) ($resultado['contexto_moneda_principal']['moneda_codigo'] ?? '');
+            $idProducto = $this->productosRepository->crearProducto(
+                $nombre,
+                $codigo,
+                $precioFinal,
+                $monedaPrincipal
+            );
             $resultado["filas"][$indice]["id_producto"] = $idProducto;
             $resultado["resumen"]["nuevos"]++;
             $resultado["filas"][$indice]["accion"] = "Nuevo";
@@ -97,11 +116,11 @@ final class ImportarProductosDesdeExcel
     {
         foreach ($resultado["filas"][$indice]["precios"] as $precio) {
             $idLista = (int) $precio["id_lista"];
-            $valor = (float) $precio["precio"];
+            $valor = (string) $precio["precio"];
             $precioAnterior = $this->preciosRepository->obtenerPrecioActual($idProducto, $idLista);
             $this->preciosRepository->guardarPrecio($idProducto, $idLista, $valor);
 
-            if (abs($precioAnterior - $valor) >= 0.01) {
+            if (bccomp($precioAnterior, $valor, 30) !== 0) {
                 $this->historialRepository->guardarCambioPrecio($idProducto, $idLista, $precioAnterior, $valor);
             }
         }
@@ -109,13 +128,13 @@ final class ImportarProductosDesdeExcel
         return $resultado;
     }
 
-    private function precioFinalParaProducto(array $precios): float
+    private function precioFinalParaProducto(array $precios): string
     {
-        $precio = 0.0;
+        $precio = '0';
 
         foreach ($precios as $filaPrecio) {
-            if ($precio <= 0.0 && (float) $filaPrecio["precio"] > 0) {
-                $precio = (float) $filaPrecio["precio"];
+            if (bccomp($precio, '0', 30) <= 0 && bccomp((string) $filaPrecio["precio"], '0', 30) === 1) {
+                $precio = (string) $filaPrecio["precio"];
             }
         }
 

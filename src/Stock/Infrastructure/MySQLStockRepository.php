@@ -6,6 +6,7 @@ namespace Ventas\Stock\Infrastructure;
 
 use PDO;
 use Ventas\Core\Domain\Servicios\NombreBaseProductoStock;
+use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Stock\Domain\Entidades\Stock;
 use Ventas\Stock\Domain\Repositorios\StockRepository;
 
@@ -15,7 +16,15 @@ final class MySQLStockRepository implements StockRepository
 
     private bool $alertasStockInicializadas = false;
 
-    public function __construct(private readonly PDO $pdo) {}
+    private readonly CalculadorCambioBaseMonetaria $calculadorMonetario;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        ?CalculadorCambioBaseMonetaria $calculadorMonetario = null
+    ) {
+        $this->calculadorMonetario = $calculadorMonetario
+            ?? new CalculadorCambioBaseMonetaria;
+    }
 
     public function listar(string $orden = 'nombre', string $direccion = 'asc'): array
     {
@@ -59,6 +68,7 @@ final class MySQLStockRepository implements StockRepository
             'id' => 's.id',
             'nombre' => 's.nombre',
             'unidad' => 's.unidad',
+            'tipo' => 's.tipo_stock',
             'costo' => 's.precio_costo',
             'cantidad' => 's.cantidad',
             'minimo' => 's.stock_minimo',
@@ -200,9 +210,18 @@ final class MySQLStockRepository implements StockRepository
         bool $activarProductosAsociados = false
     ): bool {
         $ok = false;
+        $transaccionPropia = false;
+        $savepoint = false;
 
         try {
-            $this->pdo->beginTransaction();
+            $transaccionPropia = ! $this->pdo->inTransaction();
+
+            if ($transaccionPropia) {
+                $this->pdo->beginTransaction();
+            } else {
+                $this->pdo->exec('SAVEPOINT actualizar_stock');
+                $savepoint = true;
+            }
             $statementAnterior = $this->pdo->prepare(
                 'SELECT nombre, tipo_stock, activo FROM stock WHERE id = ? LIMIT 1 FOR UPDATE'
             );
@@ -277,21 +296,96 @@ final class MySQLStockRepository implements StockRepository
             }
 
             if ($ok) {
-                $this->reiniciarLecturasResueltas($id);
-                $this->pdo->commit();
-            } else {
-                $this->pdo->rollBack();
-            }
-        } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                $this->recalcularCostosProductos($id);
             }
 
-            registrar_log('Stock::actualizar', $e->getMessage());
+            if ($ok) {
+                $this->reiniciarLecturasResueltas($id);
+                if ($transaccionPropia) {
+                    $this->pdo->commit();
+                } elseif ($savepoint) {
+                    $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
+                }
+            } else {
+                if ($transaccionPropia) {
+                    $this->pdo->rollBack();
+                } elseif ($savepoint) {
+                    $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_stock');
+                    $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
+                }
+            }
+        } catch (\Throwable $e) {
+            if ($transaccionPropia && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            } elseif ($savepoint && $this->pdo->inTransaction()) {
+                $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_stock');
+                $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
+            }
+
+            if (function_exists('registrar_log')) {
+                \registrar_log('Stock::actualizar', $e->getMessage());
+            }
             $ok = false;
         }
 
         return $ok;
+    }
+
+    private function recalcularCostosProductos(int $idStock): void
+    {
+        $consultaProductos = $this->pdo->prepare(
+            'SELECT p.id, p.factor_conversion, p.ganancia, s.precio_costo, s.tipo_stock
+             FROM productos p
+             INNER JOIN stock s ON s.id = p.id_stock
+             WHERE p.id_stock = ?
+             ORDER BY p.id
+             FOR UPDATE'
+        );
+        $consultaProductos->execute([$idStock]);
+        $productos = $consultaProductos->fetchAll(PDO::FETCH_ASSOC);
+        $actualizarProducto = $this->pdo->prepare(
+            'UPDATE productos SET precio_final = ? WHERE id = ?'
+        );
+        $consultaListas = $this->pdo->prepare(
+            'SELECT id_lista, porcentaje
+             FROM producto_precios
+             WHERE id_producto = ?
+             ORDER BY id_lista
+             FOR UPDATE'
+        );
+        $actualizarLista = $this->pdo->prepare(
+            'UPDATE producto_precios
+             SET precio = ?
+             WHERE id_producto = ? AND id_lista = ?'
+        );
+
+        foreach ($productos as $producto) {
+            $idProducto = (int) $producto['id'];
+            $costoProducto = $this->calculadorMonetario->calcularCostoProducto(
+                (string) $producto['precio_costo'],
+                (string) $producto['factor_conversion'],
+                (string) $producto['tipo_stock'] === Stock::TIPO_GENERAL
+            );
+            $precioFinal = $this->calculadorMonetario->aplicarPorcentaje(
+                $costoProducto,
+                (string) $producto['ganancia']
+            );
+            $actualizarProducto->execute([$precioFinal, $idProducto]);
+            $consultaListas->execute([$idProducto]);
+            $listas = $consultaListas->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($listas as $lista) {
+                $precioLista = $this->calculadorMonetario->aplicarPorcentaje(
+                    $costoProducto,
+                    (string) $lista['porcentaje']
+                );
+                $actualizarLista->execute([
+                    $precioLista,
+                    $idProducto,
+                    (int) $lista['id_lista'],
+                ]);
+            }
+        }
     }
 
     private function actualizarEstadoProductosAsociados(int $idStock, int $activo): void
@@ -424,6 +518,33 @@ final class MySQLStockRepository implements StockRepository
         return $rel;
     }
 
+    public function resumenDependenciasStockGeneral(): array
+    {
+        $resumen = ['productos' => 0, 'stocks' => 0];
+
+        try {
+            $statement = $this->pdo->query(
+                "SELECT COUNT(*) AS productos,
+                        COUNT(DISTINCT s.id) AS stocks
+                 FROM productos p
+                 INNER JOIN stock s ON s.id = p.id_stock
+                 WHERE s.tipo_stock = 'general'"
+            );
+            $fila = $statement !== false ? $statement->fetch() : false;
+
+            if (is_array($fila)) {
+                $resumen = [
+                    'productos' => (int) ($fila['productos'] ?? 0),
+                    'stocks' => (int) ($fila['stocks'] ?? 0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            registrar_log('Stock::resumenDependenciasStockGeneral', $e->getMessage());
+        }
+
+        return $resumen;
+    }
+
     public function eliminar(int $id): bool
     {
         $ok = false;
@@ -439,60 +560,6 @@ final class MySQLStockRepository implements StockRepository
         }
 
         return $ok;
-    }
-
-    public function recalcularPreciosProductosPorStock(int $idStock): bool
-    {
-        $resultado = false;
-
-        try {
-            $statement = $this->pdo->prepare('SELECT precio_costo FROM stock WHERE id = ? LIMIT 1');
-            $statement->execute([$idStock]);
-            $row = $statement->fetch();
-
-            if (is_array($row) && isset($row['precio_costo'])) {
-                $precioCosto = (float) $row['precio_costo'];
-                $statement = $this->pdo->prepare(
-                    'UPDATE productos SET precio_costo = ? WHERE id_stock = ?'
-                );
-                $resultado = $statement->execute([$precioCosto, $idStock]);
-            }
-        } catch (\Throwable $e) {
-            registrar_log('Stock::recalcularPreciosProductosPorStock', $e->getMessage());
-            $resultado = false;
-        }
-
-        return $resultado;
-    }
-
-    public function recalcularCostosPorCotizacion(): int
-    {
-        $actualizados = 0;
-
-        try {
-            $statement = $this->pdo->query('SELECT id, costo_origen FROM stock WHERE moneda_costo = \'USD\'');
-            $rows = $statement->fetchAll();
-
-            if (is_array($rows)) {
-                $cotizacion = max(0.0001, parsear_numero_form(config('productos_cotizacion_dolar', '1'), 1));
-                $update = $this->pdo->prepare('UPDATE stock SET precio_costo = costo_origen * ? WHERE id = ?');
-
-                foreach ($rows as $row) {
-                    $id = (int) ($row['id'] ?? 0);
-                    if ($id <= 0) {
-                        continue;
-                    }
-
-                    $update->execute([$cotizacion, $id]);
-                    $actualizados += $update->rowCount();
-                }
-            }
-        } catch (\Throwable $e) {
-            registrar_log('Stock::recalcularCostosPorCotizacion', $e->getMessage());
-            $actualizados = 0;
-        }
-
-        return $actualizados;
     }
 
     public function alertasStockBajo(int $idUsuario = 0, bool $mostrarLeidas = true, string $filtro = 'bajo'): array
@@ -707,30 +774,6 @@ final class MySQLStockRepository implements StockRepository
         }
 
         return $stocks;
-    }
-
-    public function obtenerCotizacionDolar(): float
-    {
-        return max(0.0001, parsear_numero_form(config('productos_cotizacion_dolar', '1'), 1));
-    }
-
-    public function obtenerCostoStock(int $id): float
-    {
-        $costo = 0.0;
-
-        try {
-            $statement = $this->pdo->prepare('SELECT precio_costo FROM stock WHERE id = ? LIMIT 1');
-            $statement->execute([$id]);
-            $row = $statement->fetch();
-
-            if (is_array($row)) {
-                $costo = (float) ($row['precio_costo'] ?? 0);
-            }
-        } catch (\Throwable $e) {
-            registrar_log('Stock::obtenerCostoStock', $e->getMessage());
-        }
-
-        return $costo;
     }
 
     public function obtenerStockActivo(): array

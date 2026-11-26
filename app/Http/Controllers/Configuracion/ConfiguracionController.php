@@ -13,8 +13,11 @@ use Ventas\Configuracion\Application\GuardarArchivoConfiguracion;
 use Ventas\Configuracion\Application\GuardarConfiguracion;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
+use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
+use Ventas\Configuracion\Domain\Excepciones\StockGeneralConDependencias;
 use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Monedas\Application\ObtenerCatalogoMonedas;
 
 final class ConfiguracionController extends Controller
 {
@@ -34,22 +37,36 @@ final class ConfiguracionController extends Controller
         /** @var GuardarConfiguracion $guardarConfiguracion */
         $guardarConfiguracion = $container->get(GuardarConfiguracion::class);
         $datos = [
-            'moneda_principal' => (string) $request->input('moneda_principal', 'ARS'),
-            'dolar_compra' => (string) $request->input('dolar_compra', '0'),
-            'dolar_venta' => (string) $request->input('dolar_venta', '0'),
-            'dolar_fecha_actualizacion' => (string) $request->input('dolar_fecha_actualizacion', date('Y-m-d')),
-            'productos_cotizacion_dolar' => (string) $request->input('dolar_venta', '0'),
+            'stock_general_habilitado' => $request->boolean('stock_general_habilitado') ? '1' : '0',
             'ventas_interes_predeterminado' => (string) $request->input('ventas_interes_predeterminado', '0'),
             'ventas_tipo_interes_predeterminado' => (string) $request->input('ventas_tipo_interes_predeterminado', 'TOTAL'),
             'ventas_cuotas_maximas' => (string) $request->input('ventas_cuotas_maximas', '12'),
             'ventas_aviso_vencimiento_dias' => (string) $request->input('ventas_aviso_vencimiento_dias', '3'),
         ];
-        $ok = $this->datosValidos($datos) && $guardarConfiguracion->ejecutar($datos);
+        $ok = false;
+        $mensaje = 'No se pudo guardar la configuracion comercial.';
+        $codigo = 422;
+
+        if ($this->datosValidos($datos)) {
+            try {
+                /** @var ValidarCambioStockGeneral $validarCambioStockGeneral */
+                $validarCambioStockGeneral = $container->get(ValidarCambioStockGeneral::class);
+                $validarCambioStockGeneral->ejecutar($datos['stock_general_habilitado'] === '1');
+                $ok = $guardarConfiguracion->ejecutar($datos);
+                $mensaje = $ok
+                    ? 'Configuracion comercial guardada.'
+                    : 'No se pudo guardar la configuracion comercial.';
+                $codigo = $ok ? 200 : 422;
+            } catch (StockGeneralConDependencias $excepcion) {
+                $mensaje = $excepcion->getMessage();
+                $codigo = 409;
+            }
+        }
         $respuesta = response()->json([
             'ok' => $ok,
-            'mensaje' => $ok ? 'Configuracion comercial guardada.' : 'No se pudo guardar la configuracion comercial.',
+            'mensaje' => $mensaje,
             'configuracion' => $datos,
-        ], $ok ? 200 : 422);
+        ], $codigo);
 
         return $respuesta;
     }
@@ -59,12 +76,16 @@ final class ConfiguracionController extends Controller
         /** @var ObtenerConfiguracionFiscal $obtenerConfiguracionFiscal */
         $obtenerConfiguracionFiscal = $container->get(ObtenerConfiguracionFiscal::class);
         $configuracionFiscal = $obtenerConfiguracionFiscal->ejecutar();
+        /** @var ObtenerCatalogoMonedas $obtenerCatalogoMonedas */
+        $obtenerCatalogoMonedas = $container->get(ObtenerCatalogoMonedas::class);
+        $catalogoMonedas = $obtenerCatalogoMonedas->ejecutar();
         $formatoImpresion = new FormatoImpresionComprobante;
         $vista = view('configuracion.ventas', [
             'configuracion' => is_array($configuracionFiscal['empresa'] ?? null)
                 ? $configuracionFiscal['empresa']
                 : [],
             'formatosLogo' => $formatoImpresion->medidasDisponibles(),
+            'paises' => $catalogoMonedas['paises'],
         ]);
 
         return $vista;
@@ -79,9 +100,12 @@ final class ConfiguracionController extends Controller
         /** @var GuardarConfiguracion $guardarConfiguracion */
         $guardarConfiguracion = $container->get(GuardarConfiguracion::class);
         $configuracionFiscal = $obtenerConfiguracionFiscal->ejecutar();
+        /** @var ObtenerCatalogoMonedas $obtenerCatalogoMonedas */
+        $obtenerCatalogoMonedas = $container->get(ObtenerCatalogoMonedas::class);
+        $catalogoMonedas = $obtenerCatalogoMonedas->ejecutar();
         $empresa = is_array($configuracionFiscal['empresa'] ?? null) ? $configuracionFiscal['empresa'] : [];
         $imagen = (string) ($empresa['logo_ticket'] ?? '');
-        $errores = $this->validarConfiguracionVentas($request);
+        $errores = $this->validarConfiguracionVentas($request, $catalogoMonedas['paises']);
 
         if ($errores === []) {
             if ($request->boolean('eliminar_imagen')) {
@@ -139,10 +163,7 @@ final class ConfiguracionController extends Controller
      */
     private function datosValidos(array $datos): bool
     {
-        $valido = in_array($datos['moneda_principal'], ['ARS', 'USD'], true)
-            && (float) str_replace(',', '.', $datos['dolar_compra']) > 0
-            && (float) str_replace(',', '.', $datos['dolar_venta']) > 0
-            && (float) $datos['ventas_interes_predeterminado'] >= 0
+        $valido = (float) $datos['ventas_interes_predeterminado'] >= 0
             && in_array($datos['ventas_tipo_interes_predeterminado'], ['MENSUAL', 'TOTAL'], true)
             && (int) $datos['ventas_cuotas_maximas'] > 0
             && in_array((int) $datos['ventas_aviso_vencimiento_dias'], [0, 1, 3, 7, 15, 30], true);
@@ -153,12 +174,14 @@ final class ConfiguracionController extends Controller
     /**
      * @return array<string, string>
      */
-    private function validarConfiguracionVentas(Request $request): array
+    private function validarConfiguracionVentas(Request $request, array $paises): array
     {
         $errores = [];
         $formatos = ['57', '58', '76', '80', '112', 'a4', 'a5', 'a6', 'carta', 'oficio'];
         $formato = (string) $request->input('formato_impresion', '80');
         $horarios = json_decode((string) $request->input('horario_comercial', '[]'), true);
+        $pais = strtoupper(trim((string) $request->input('pais_comercio', '')));
+        $codigosPaises = array_column($paises, 'codigo');
 
         if (! in_array($formato, $formatos, true)) {
             $errores['formato_impresion'] = 'Seleccione un formato de impresión válido.';
@@ -166,6 +189,10 @@ final class ConfiguracionController extends Controller
 
         if (! is_array($horarios)) {
             $errores['horario_comercial'] = 'La configuración de horarios no es válida.';
+        }
+
+        if ($pais !== '' && ! in_array($pais, $codigosPaises, true)) {
+            $errores['pais_comercio'] = 'Seleccione un país válido.';
         }
 
         if ($request->hasFile('imagen_encabezado')) {
@@ -205,6 +232,7 @@ final class ConfiguracionController extends Controller
             'sitio_web',
         ];
         $datos = [
+            'pais_comercio' => strtoupper(trim((string) $request->input('pais_comercio', ''))),
             'ventas_comprobante_horarios' => (string) $request->input('horario_comercial', '[]'),
             'ventas_comprobante_imagen' => $imagen,
             'ventas_comprobante_adaptar_monocromatica' => $request->boolean('adaptar_imagen_monocromatica') ? '1' : '0',

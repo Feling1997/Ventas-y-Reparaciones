@@ -1,0 +1,193 @@
+# Interfaz con Tailwind CSS y Livewire, y un solo inicio y un solo final
+
+## Propósito y fuentes
+
+Modernizar la apariencia del sistema con Tailwind CSS en lugar de AdminLTE 4 ([DEC-2026-11-26-01](../decisiones/DEC-2026-11-26-01.md)), alojar la UI dentro de cada contexto en `src/<Contexto>/UI/` ([DEC-2026-11-26-03](../decisiones/DEC-2026-11-26-03.md)), construir todas las pantallas con Livewire 4 sin JavaScript propio ([DEC-2026-11-26-04](../decisiones/DEC-2026-11-26-04.md)) y aplicar el principio de un solo inicio y un solo final ([DEC-2026-11-26-02](../decisiones/DEC-2026-11-26-02.md)). Fuente: indicaciones del usuario del 2026-11-26.
+
+## Lenguaje y fronteras
+
+La UI traduce la entrada HTTP y la salida HTML/JSON, y delega en los casos de uso de Application de su contexto. Los contextos y la ubicación de la UI compartida (layout, componentes comunes, entrada CSS) se definen en INI-002 y en [arquitectura](../arquitectura/README.md). Una pantalla no es por sí sola un contexto.
+
+## Reglas y recorridos
+
+- La apariencia sale solo de Tailwind CSS 4 (utilidades y tema con `@theme`). Sin AdminLTE, Bootstrap ni kits de terceros sin una nueva decisión.
+- Toda pantalla interactiva es un componente Livewire 4 en `src/<Contexto>/UI/Livewire/`, que delega en los casos de uso. Sin JavaScript propio: ni `.js`, ni `<script>`, ni Alpine a mano.
+- Conservar las rutas y los permisos. El aviso global `window.operacionesERP` se reemplaza por un equivalente Livewire con las mismas garantías: carga visible, éxito o error sin falsos positivos y bloqueo de doble envío.
+- Un solo inicio y un solo final en el código nuevo o modificado: un `return` por función, al final; sin `exit`, `die`, `dd()`, `abort*()` ni `goto`; errores como valores; las excepciones ajenas terminan en el manejador global.
+- Accesibilidad mínima en cada pantalla migrada: contraste legible, foco visible y etiquetas en los formularios.
+
+## Estado observado y límites
+
+Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@tailwindcss/vite` `^4.0.0`, y `vite.config.js` carga `tailwindcss()` con la entrada `resources/css/app.css`. Las pantallas actuales usan AdminLTE 4.10.0 desde `public/vendor/adminlte4/`. Las vistas están en `resources/views/` y los controladores en `app/`. Ningún contexto de `src/` tiene `UI/`. La interactividad usa JavaScript propio (`public/js/operaciones-erp.js`, `resources/js/app.js` y scripts en vistas) con AJAX. `composer.json` no incluye Livewire. Livewire 4.2.0 agregó soporte para Laravel 13 y permite registrar componentes fuera de `app/` con `Livewire::addNamespace()`. No se auditó todavía el cumplimiento de las reglas.
+
+## Tareas
+
+### [PENDIENTE] UI-001 — Base visual Tailwind: tema, layout y componentes comunes
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-01, DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
+- **Contexto propietario:** UI compartida (ubicación a definir en INI-002, por ejemplo src/Core/UI)
+- **Dependencias:** INI-002, UI-005
+- **Alcance:** tema propio con @theme (colores, tipografía, espaciados), layout base autenticado y de invitado, navegación lateral y superior, y componentes Blade/Livewire comunes (botón, campo, tabla, tarjeta, modal, aviso) solo con utilidades de Tailwind; aviso global equivalente a operacionesERP hecho con Livewire, sin JavaScript propio
+- **Fuera de alcance:** migrar las pantallas de cada contexto; retirar AdminLTE; cambiar rutas o contratos
+- **Invariantes:** solo Tailwind CSS como fuente de estilos; sin JavaScript propio; un solo inicio y un solo final (DEC-2026-11-26-02) en todo PHP nuevo
+- **Contratos y archivos previstos:** entrada CSS de Tailwind (hoy resources/css/app.css), layout y componentes Blade en la ubicación definida en INI-002, vite.config.js solo si cambia la entrada
+- **Criterios de aceptación:** npm run build compila sin errores; una pantalla de muestra usa el layout nuevo sin cargar recursos de AdminLTE; revisión visual en escritorio y móvil; foco visible y contraste comprobados; el aviso Livewire muestra carga, éxito y error en una mutación real y bloquea el doble envío; ningún <script> ni .js propio agregado
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** esperar INI-002 para fijar la ubicación de la UI compartida y luego proponer al usuario la paleta y la tipografía
+- **Evidencia actual:** Tailwind 4 y su plugin de Vite ya están declarados; todavía no hay tema ni layout propios
+
+### [PENDIENTE] UI-002 — Registro de rutas, vistas y componentes Livewire por contexto desde src/<Contexto>/UI
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
+- **Contexto propietario:** composición de la aplicación
+- **Dependencias:** INI-002, UI-005
+- **Alcance:** punto de composición (service provider) que registre por contexto los namespaces de vistas (loadViewsFrom) y de componentes Livewire (Livewire::addNamespace) de src/<Contexto>/UI y cargue sus rutas (Route::livewire), más la convención de carpetas UI (Livewire, Views, Http solo si hace falta)
+- **Fuera de alcance:** trasladar las pantallas existentes; reglas de negocio
+- **Invariantes:** la UI depende de Application y no al revés; Domain/Application sin imports de Laravel ni Livewire; las rutas y los nombres de ruta existentes se conservan; un solo inicio y un solo final
+- **Contratos y archivos previstos:** provider en src/ o en app/Providers según INI-002, bootstrap/providers.php, convención documentada en docs/arquitectura/README.md
+- **Criterios de aceptación:** un contexto piloto resuelve un componente Livewire <livewire:contexto::nombre /> y una ruta Route::livewire desde src/<Contexto>/UI, con una prueba Livewire::test; php artisan route:list muestra las rutas sin duplicados; las pruebas existentes siguen en verde
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** elegir el contexto piloto con el usuario al cerrar INI-002
+- **Evidencia actual:** las vistas están en resources/views/ y los controladores en app/; ningún contexto tiene UI/
+
+### [PENDIENTE] UI-003 — Migrar las pantallas de cada contexto a src/<Contexto>/UI con Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-01, DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
+- **Contexto propietario:** cada contexto dueño de sus pantallas
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir cada pantalla de app/ y resources/views/ como componente Livewire en src/<Contexto>/UI/Livewire con los componentes de UI-001, reemplazando el AJAX y el JavaScript de la pantalla por acciones Livewire que invocan casos de uso; se dividirá en una tarea por contexto en INI-003
+- **Fuera de alcance:** cambiar reglas de negocio o esquemas de base de datos
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; un solo inicio y un solo final en el código tocado
+- **Contratos y archivos previstos:** src/<Contexto>/UI/**, eliminación de las vistas y controladores trasladados en resources/views/ y app/
+- **Criterios de aceptación:** por contexto, pantallas Livewire sin referencias a AdminLTE ni <script> propio, pruebas Livewire::test y del contexto en verde, revisión visual registrada con capturas y sin pérdida de acciones respecto del inventario de docs/feedback-operaciones.md
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** dividir por contexto en INI-003 una vez cerradas UI-001 y UI-002
+- **Evidencia actual:** las pantallas actuales usan AdminLTE 4.10.0; sin migrar
+
+### [PENDIENTE] UI-004 — Retirar AdminLTE 4
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-01, mensaje del usuario del 2026-11-26
+- **Contexto propietario:** UI compartida
+- **Dependencias:** UI-003
+- **Alcance:** quitar public/vendor/adminlte4/, tools/adminlte4/ y las referencias restantes, y marcar docs/inicio-adminlte4.md como histórico
+- **Fuera de alcance:** borrar documentación histórica o respaldos
+- **Invariantes:** ninguna pantalla debe depender de AdminLTE antes del borrado; borrado confirmado por el usuario
+- **Contratos y archivos previstos:** public/vendor/adminlte4/, tools/adminlte4/, docs/inicio-adminlte4.md
+- **Criterios de aceptación:** una búsqueda de adminlte en src/, app/, resources/ y public/ (excepto lo histórico) no devuelve resultados; npm run build y las pruebas en verde; recorrido visual de todas las pantallas sin estilos rotos
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** esperar el cierre de UI-003
+- **Evidencia actual:** AdminLTE 4.10.0 instalado y en uso
+
+### [PENDIENTE] UI-005 — Instalar y configurar Livewire 4
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-04, mensaje del usuario del 2026-11-26 17:49
+- **Contexto propietario:** composición de la aplicación
+- **Dependencias:** ninguna
+- **Alcance:** agregar livewire/livewire ^4 compatible con Laravel 13 (4.2.0 o posterior), publicar y ajustar config/livewire.php y comprobar que sus recursos cargan en el layout
+- **Fuera de alcance:** migrar pantallas; instalar Flux u otros kits de componentes; Alpine escrito a mano
+- **Invariantes:** composer.lock actualizado solo con Livewire y sus dependencias; sin JavaScript propio; la aplicación actual sigue funcionando
+- **Contratos y archivos previstos:** composer.json, composer.lock, config/livewire.php
+- **Criterios de aceptación:** composer show livewire/livewire informa 4.x; un componente de prueba renderiza y responde a una acción en el navegador; php artisan test en verde; ningún archivo .js propio agregado
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** confirmar la versión exacta con composer y ejecutar la instalación cuando el usuario autorice tomar la tarea
+- **Evidencia actual:** composer.json no incluye Livewire
+
+### [PENDIENTE] UI-006 — Eliminar el JavaScript propio
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-04, mensaje del usuario del 2026-11-26 17:49
+- **Contexto propietario:** UI compartida
+- **Dependencias:** UI-003
+- **Alcance:** retirar public/js/operaciones-erp.js, el contenido propio de resources/js/app.js y los bloques <script> de las vistas, ya reemplazados por Livewire
+- **Fuera de alcance:** el JavaScript que incluye Livewire; borrar documentación histórica
+- **Invariantes:** ninguna pantalla depende del JavaScript eliminado; borrado confirmado por el usuario
+- **Contratos y archivos previstos:** public/js/, resources/js/app.js, vite.config.js (entrada JS), vistas
+- **Criterios de aceptación:** una búsqueda de <script y de archivos .js propios en src/, resources/ y public/ (excepto vendor/livewire y lo histórico) no devuelve resultados; npm run build y las pruebas en verde; recorrido de todas las pantallas sin errores en la consola
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** esperar el cierre de UI-003
+- **Evidencia actual:** existe JavaScript propio en public/js/operaciones-erp.js, resources/js/app.js y en vistas
+
+### [HECHO] CAL-001 — Auditar un solo inicio y un solo final, y el JavaScript propio, en el código existente
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-02, mensaje del usuario del 2026-11-26
+- **Contexto propietario:** calidad transversal
+- **Dependencias:** ninguna
+- **Alcance:** inventario, con archivo y línea y agrupado por contexto, de funciones con más de un return o con return fuera del final, y de usos de exit, die, dd(), abort*(), goto, break/continue de salida y throw en src/ y app/; más el inventario de JavaScript propio (.js y <script>) en resources/ y public/; informe enlazado desde la tarea
+- **Fuera de alcance:** corregir el código (cada corrección se planifica por contexto); vendor/
+- **Invariantes:** la auditoría no modifica código; los casos dudosos (closures de una expresión, excepciones de librerías) se listan aparte para consultarlos
+- **Contratos y archivos previstos:** informe en docs/plan-maestro/informes/CAL-001.md y verificador en docs/plan-maestro/informes/CAL-001-verificador.php
+- **Criterios de aceptación:** informe con conteo por contexto y lista completa reproducible con el comando usado; incumplimientos de exit/die listados uno por uno; plan de corrección propuesto como tareas PROPUESTO
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** ninguno; seguir con CAL-003 y CAL-004 cuando el usuario las autorice
+- **Evidencia actual:** [informe CAL-001](informes/CAL-001.md): 495 archivos de src/, app/ y routes/ (todos pasan php -l) con 195 hallazgos en 63 archivos. Se encontraron 186 throw, 1 función con dos return, 2 exit en src/Tools/lint_backups.php, 2 abort_unless y 4 continue. Comando reproducible: php docs/plan-maestro/informes/CAL-001-verificador.php src app routes, validado con casos positivos y negativos. El JavaScript propio queda inventariado en UI-006 (public/js/operaciones-erp.js, resources/js/app.js y scripts en vistas); esta auditoría cubrió PHP. No se modificó código. El agente no pudo ejecutar roadmap.py claim porque no tiene terminal en la computadora del usuario
+
+### [PENDIENTE] CAL-002 — Verificador automático de las reglas en composer test
+
+- **Capa:** PROPUESTO
+- **Fuente:** propuesta del agente del 2026-11-26 derivada de DEC-2026-11-26-02; requiere autorización del usuario
+- **Contexto propietario:** calidad transversal
+- **Dependencias:** ninguna
+- **Alcance:** script o regla de análisis estático (por ejemplo, prueba PHPUnit que recorra los tokens de src/ y app/) que falle ante más de un return por función, un return que no sea la última instrucción, exit, die, dd(), abort*(), goto o JavaScript propio
+- **Fuera de alcance:** dependencias nuevas sin aprobación; corregir el código existente
+- **Invariantes:** el verificador cumple él mismo las reglas; no produce falsos verdes con archivos ilegibles
+- **Contratos y archivos previstos:** tests/ o tools/, composer.json (script) solo si se aprueba
+- **Criterios de aceptación:** detecta los casos de prueba positivos y negativos; integrado a composer test; documentado en AGENTS.md
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** pedir autorización al usuario
+- **Evidencia actual:** propuesta sin autorizar
+
+### [PENDIENTE] CAL-003 — Corregir los 9 casos puntuales de un solo inicio y un solo final
+
+- **Capa:** PROPUESTO
+- **Fuente:** informe CAL-001 del 2026-11-26 y DEC-2026-11-26-02; requiere autorización del usuario
+- **Contexto propietario:** Auth, Configuracion, Reparaciones y herramientas de desarrollo
+- **Dependencias:** CAL-001
+- **Alcance:** reemplazar abort_unless en AccesoAdministrativoController y AccesoController por una respuesta 403 en el único return; reescribir GenerarTicketReparacion::horariosAtencion con un solo return y sin continue; retirar o reescribir src/Tools/lint_backups.php, un script de desarrollo que apunta a src/backups y usa exit
+- **Fuera de alcance:** los throw (CAL-004); cambiar permisos o textos visibles
+- **Invariantes:** mismo comportamiento observable (403 con el mismo mensaje, mismo HTML de horarios); un solo inicio y un solo final
+- **Contratos y archivos previstos:** app/Http/Controllers/Auth/AccesoAdministrativoController.php, app/Http/Controllers/Configuracion/AccesoController.php, src/Reparaciones/Application/GenerarTicketReparacion.php, src/Tools/lint_backups.php
+- **Criterios de aceptación:** el verificador no informa hallazgos que no sean throw; las pruebas existentes (AccesoAdministrativoTest y las de Reparaciones) siguen en verde; hay una prueba nueva para horariosAtencion con JSON inválido, horarios válidos e inválidos
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** pedir autorización al usuario
+- **Evidencia actual:** casos listados con archivo y línea en informes/CAL-001.md
+
+### [PENDIENTE] CAL-004 — Migrar los throw propios a resultados de éxito o error, por contexto
+
+- **Capa:** PROPUESTO
+- **Fuente:** informe CAL-001 del 2026-11-26 y DEC-2026-11-26-02 (punto 4, interpretación pendiente de confirmar); requiere autorización del usuario
+- **Contexto propietario:** cada contexto con throw (Monedas 37, Backups 36, Clientes 16, Core 15, Presupuestos 13, Stock 10, Usuarios 10 y otros)
+- **Dependencias:** CAL-001, INI-002
+- **Alcance:** definir un tipo de resultado común del núcleo y migrar, contexto por contexto, los throw de Domain, Application e Infrastructure y los catch que dependen de ellos; se dividirá en una tarea por contexto en INI-003
+- **Fuera de alcance:** excepciones de librerías o del motor, que se capturan en el adaptador; cambiar reglas de negocio
+- **Invariantes:** mismas validaciones y mensajes; transacciones que se revierten igual que hoy ante un error; sin pérdida de registro de errores
+- **Contratos y archivos previstos:** tipo de resultado en src/Core/Domain, casos de uso y adaptadores de cada contexto, controladores o componentes Livewire que consumen sus errores
+- **Criterios de aceptación:** por contexto, el verificador sin throw propios, las pruebas del contexto en verde y pruebas nuevas para cada camino de error migrado
+- **Responsable:** sin asignar
+- **Fecha de inicio:** pendiente
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** que el usuario confirme si throw queda prohibido en el código existente o solo en el nuevo
+- **Evidencia actual:** 186 throw listados en informes/CAL-001.md (70 en Domain, 48 en Application, 64 en Infrastructure y 4 en Http) y 101 bloques catch en src/ y app/

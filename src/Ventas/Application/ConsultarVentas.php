@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ventas\Ventas\Application;
 
 use Ventas\Core\Application\OrdenamientoListado;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
 
 final class ConsultarVentas
@@ -21,7 +23,10 @@ final class ConsultarVentas
         'total',
     ];
 
-    public function __construct(private readonly VentaRepository $ventaRepository) {}
+    public function __construct(
+        private readonly VentaRepository $ventaRepository,
+        private readonly FormateadorMoneda $formateadorMoneda
+    ) {}
 
     /**
      * @param  array<string, mixed>  $filtros
@@ -52,10 +57,29 @@ final class ConsultarVentas
             self::POR_PAGINA,
             ($pagina - 1) * self::POR_PAGINA
         );
+        $resultado['items'] = $this->formatearVentas((array) ($resultado['items'] ?? []));
         $resultado['pagina'] = $pagina;
         $resultado['por_pagina'] = self::POR_PAGINA;
         $resultado['sort'] = $sort;
         $resultado['direction'] = $direction;
+
+        return $resultado;
+    }
+
+    /** @param array<int, array<string, mixed>> $ventas */
+    private function formatearVentas(array $ventas): array
+    {
+        $resultado = [];
+
+        foreach ($ventas as $venta) {
+            $contexto = ContextoMonetario::desdeDatosPersistidos($venta);
+            $venta['total_formateado'] = $this->formateadorMoneda->formatearContexto(
+                (string) ($venta['total'] ?? '0'),
+                $contexto
+            );
+            $venta['moneda_codigo'] = $contexto->codigo();
+            $resultado[] = $venta;
+        }
 
         return $resultado;
     }

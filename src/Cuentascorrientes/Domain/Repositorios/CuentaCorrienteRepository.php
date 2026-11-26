@@ -10,7 +10,8 @@ interface CuentaCorrienteRepository
 
     public function resumenGeneral(): array;
 
-    public function listarRecibos(int $limite = 50, string $ordenSql = 'r.fecha DESC'): array;
+    /** @param array<string, string> $filtros */
+    public function listarRecibos(array $filtros = [], string $orden = 'fecha', string $direccion = 'DESC'): array;
 
     public function saldosFavorClientes(): array;
 
@@ -19,6 +20,9 @@ interface CuentaCorrienteRepository
     public function cuotasPendientes(int $idCuenta): array;
 
     public function buscarRecibo(int $id): ?array;
+
+    /** @return array{ok: bool, error: string} */
+    public function anularRecibo(int $idRecibo, string $motivo, int $idUsuario): array;
 
     public function cantidadVencidasNoLeidas(int $idUsuario): int;
 
@@ -32,7 +36,7 @@ interface CuentaCorrienteRepository
 
     public function marcarAlertasLeidas(int $idUsuario): int;
 
-    public function registrarAnticipo(int $idCliente, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array;
+    public function registrarAnticipo(int $idCliente, string $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array;
 
-    public function registrarPago(int $idCuenta, int $idCuota, float $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array;
+    public function registrarPago(int $idCuenta, int $idCuota, string $importe, string $observacion, int $idUsuario, string $formaPago = 'EFECTIVO', ?string $tipoTarjeta = null, ?int $cuotasTarjeta = null): array;
 }

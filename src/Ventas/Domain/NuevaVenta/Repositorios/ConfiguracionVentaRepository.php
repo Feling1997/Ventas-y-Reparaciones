@@ -15,7 +15,7 @@ interface ConfiguracionVentaRepository
     public function controlarStockVentas(): bool;
 
     /**
-     * @return array{interes: float, tipo_interes: string, cuotas_maximas: int, aviso_vencimiento_dias: int}
+     * @return array{interes: string, tipo_interes: string, cuotas_maximas: int, aviso_vencimiento_dias: int}
      */
     public function configuracionFinanciacion(): array;
 }

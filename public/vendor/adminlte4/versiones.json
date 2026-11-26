@@ -1,0 +1,66 @@
+[
+  {
+    "sha1": "e17007460a6a94d2870e2d9bd67bd133c71263f8",
+    "integridad": "sha512-CIJrStDk3l7d3md9qQWaV1OiIzk3tOUXryAdsWIt5nKex8VO7CL2xAYzMg5X5rjpJ2XcWerkltJT0hlGd1wx3w==",
+    "origen": "https://registry.npmjs.org/admin-lte/-/admin-lte-4.10.0.tgz",
+    "paquete": "admin-lte",
+    "carpeta": "",
+    "version": "4.10.0"
+  },
+  {
+    "sha1": "6401a10057a22752d21f4e19055508980656aeed",
+    "integridad": "sha512-HP1SZDqaLDPwsNiqRqi5NcP0SSXciX2s9E+RyqJIIqGo+vJeN5AJVM98CXmW/Wux0nQ5L7jeWUdplCEf0Ee+tg==",
+    "origen": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.8.tgz",
+    "paquete": "bootstrap",
+    "carpeta": "plugins/bootstrap",
+    "version": "5.3.8"
+  },
+  {
+    "sha1": "0aad3f5b55b67402990e729ce3883416f9cef6c5",
+    "integridad": "sha512-ijombt4v6bv5CLeXvRWKy7CuM3TRTuPEuGaGKvTV5cz65rQSY8RQ2JcHt6b90cBBAC7s8fsf2EkQDldzCoXUjw==",
+    "origen": "https://registry.npmjs.org/bootstrap-icons/-/bootstrap-icons-1.13.1.tgz",
+    "paquete": "bootstrap-icons",
+    "carpeta": "plugins/bootstrap-icons",
+    "version": "1.13.1"
+  },
+  {
+    "sha1": "e8300f31d7b304bceb8dbe0f117809e017c7e123",
+    "integridad": "sha512-adlMI0GEwo6VnIg3bu3spO/FUNOo8ItXaWmjRJcXVE8V5Oat8SJOlELSGUbbcZK6dkPbUadp3r/LGzeSy/lejg==",
+    "origen": "https://registry.npmjs.org/@fontsource/source-sans-3/-/source-sans-3-5.0.12.tgz",
+    "paquete": "@fontsource/source-sans-3",
+    "carpeta": "plugins/source-sans-3",
+    "version": "5.0.12"
+  },
+  {
+    "sha1": "19dd1a9a386a3f6397691672231cb5fc9c052c35",
+    "integridad": "sha512-GIjfiT9dbmHRiYi6Nl2yFCq7kkwdkp1W/lp2J99rX0yo9tgJGn3lKQATztIjb5tVtevcBtIdICNWqlq5+E8/Pw==",
+    "origen": "https://registry.npmjs.org/chart.js/-/chart.js-4.5.1.tgz",
+    "paquete": "chart.js",
+    "carpeta": "plugins/chartjs",
+    "version": "4.5.1"
+  },
+  {
+    "sha1": "72531e3b3de33de60e2e97a4d5f4385435edc3e1",
+    "integridad": "sha512-4le6aI4VzimWPnqKXifqdhjEwTQKiWnuYo8bKuAG0VqISy8h165eGodC1LREshn0YrOe4rJ7ctQ2UlvoIFGjiA==",
+    "origen": "https://registry.npmjs.org/overlayscrollbars/-/overlayscrollbars-2.11.0.tgz",
+    "paquete": "overlayscrollbars",
+    "carpeta": "plugins/overlayscrollbars",
+    "version": "2.11.0"
+  },
+  {
+    "sha1": "53230b8aa3502bb77a29e2005808ffdb4a5f7e2a",
+    "integridad": "sha512-bv9qgVMjUMf89wAvM6AxVvS/4MX3sPeN0+agqShejLU5z5GX4C75ow1O2e5k4L6XItUyAK3gH6AxSbXrOM5e8w==",
+    "origen": "https://registry.npmjs.org/sortablejs/-/sortablejs-1.15.0.tgz",
+    "paquete": "sortablejs",
+    "carpeta": "plugins/sortablejs",
+    "version": "1.15.0"
+  },
+  {
+    "sha1": "224c2b1879a8b3a94f88438aaf99dc7ff025be70",
+    "integridad": "sha512-HStTEhZEVr8t3t6juApO603nr1y54K/wjcdOvgGtvpE1etZ9Isg/sLdqh7OX4+RJ8srdP7WiBoTV/93aMqhLhw==",
+    "origen": "https://registry.npmjs.org/jsvectormap/-/jsvectormap-1.5.3.tgz",
+    "paquete": "jsvectormap",
+    "carpeta": "plugins/jsvectormap",
+    "version": "1.5.3"
+  }
+]

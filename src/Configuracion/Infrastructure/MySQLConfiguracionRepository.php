@@ -98,10 +98,19 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $modo = (string) $datos['auth_modo'];
         $configuracion = [
             'auth_modo' => $modo,
-            'sin_login_habilitado' => $modo === 'sin_login',
+            'acceso_local_habilitado' => $modo === 'local_directo',
+            'acceso_local_usuario_id' => (int) ($datos['acceso_local_usuario_id'] ?? 0),
         ];
 
         return $configuracion;
+    }
+
+    public function stockGeneralHabilitado(): bool
+    {
+        $datos = $this->obtenerGeneral();
+        $habilitado = (string) ($datos['stock_general_habilitado'] ?? '1') === '1';
+
+        return $habilitado;
     }
 
     /**
@@ -374,25 +383,20 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
 
     private function sembrarDefectos(): void
     {
-        $statement = $this->pdo->query('SELECT COUNT(*) AS total FROM configuraciones');
-        $total = $statement !== false ? (int) ($statement->fetch()['total'] ?? 0) : 0;
+        $datos = array_merge($this->valoresDefecto(), $this->obtenerDesdeArchivo());
+        $metadatos = $this->obtenerMetadatos();
+        $insert = $this->pdo->prepare(
+            'INSERT IGNORE INTO configuraciones (clave, valor, tipo, grupo) VALUES (?, ?, ?, ?)'
+        );
 
-        if ($total === 0) {
-            $datos = $this->valoresDefecto();
-            $datos = array_merge($datos, $this->obtenerDesdeArchivo());
-
-            $metadatos = $this->obtenerMetadatos();
-            $insert = $this->pdo->prepare('INSERT INTO configuraciones (clave, valor, tipo, grupo) VALUES (?, ?, ?, ?)');
-
-            foreach ($datos as $clave => $valor) {
-                if (isset($metadatos[$clave])) {
-                    $insert->execute([
-                        $clave,
-                        (string) $valor,
-                        (string) $metadatos[$clave]['tipo'],
-                        (string) $metadatos[$clave]['grupo'],
-                    ]);
-                }
+        foreach ($datos as $clave => $valor) {
+            if (isset($metadatos[$clave])) {
+                $insert->execute([
+                    $clave,
+                    (string) $valor,
+                    (string) $metadatos[$clave]['tipo'],
+                    (string) $metadatos[$clave]['grupo'],
+                ]);
             }
         }
     }
@@ -407,6 +411,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'domicilio' => '',
             'localidad' => '',
             'provincia' => '',
+            'pais_comercio' => 'AR',
             'telefonos' => '',
             'whatsapp' => '',
             'email' => '',
@@ -453,6 +458,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'ticket_fuente' => 'Arial',
             'ticket_tamano_fuente' => '12',
             'controlar_stock_ventas' => '1',
+            'stock_general_habilitado' => '1',
             'cliente_predeterminado_id' => '1',
             'cliente_predeterminado_nombre' => 'Consumidor Final',
             'lista_precio_predeterminada_id' => '0',
@@ -463,11 +469,6 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'ventas_cuotas_maximas' => '12',
             'ventas_aviso_vencimiento_dias' => '3',
             'ventas_opciones_alerta_dias' => '0,1,3,7,15,30',
-            'moneda_principal' => 'ARS',
-            'dolar_compra' => '1220',
-            'dolar_venta' => '1220',
-            'dolar_fecha_actualizacion' => '',
-            'productos_cotizacion_dolar' => '0',
             'balanza_modo' => 'auto',
             'balanza_plu_digitos' => '5',
             'balanza_valor_decimales' => '3',
@@ -493,6 +494,8 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'backup_auto_backblaze' => '0',
             'backup_frecuencia' => 'diario',
             'backup_hora' => '23:00',
+            'backup_zona_horaria' => 'UTC',
+            'backup_retencion' => '30',
             'backup_ruta_local' => 'almacenamiento/backups',
             'backup_b2_bucket' => '',
             'backup_b2_key_id' => '',
@@ -500,12 +503,29 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             'backup_b2_region' => '',
             'backup_b2_prefijo' => 'sistema-ventas',
             'auth_modo' => 'login',
+            'acceso_local_usuario_id' => '0',
+            'modulo_productos_habilitado' => '1',
+            'modulo_stock_habilitado' => '1',
+            'modulo_ventas_habilitado' => '1',
+            'modulo_presupuestos_habilitado' => '1',
+            'modulo_clientes_habilitado' => '1',
+            'modulo_cuentascorrientes_habilitado' => '1',
+            'funcionalidad_recibos_habilitada' => '1',
+            'funcionalidad_listas_precios_habilitada' => '1',
+            'modulo_importaciones_habilitado' => '1',
+            'modulo_exportaciones_habilitado' => '1',
+            'modulo_estadisticas_habilitado' => '1',
+            'modulo_reparaciones_habilitado' => '1',
+            'modulo_usuarios_habilitado' => '1',
+            'modulo_configuracion_habilitado' => '1',
+            'modulo_backups_habilitado' => '1',
             'tema_color_primario' => '#2563eb',
             'tema_color_secundario' => '#0f172a',
             'tema_modo' => 'claro',
         ];
 
         $datos = array_merge([
+            'stock_general_habilitado' => '1',
             'tipo_comprobante_predeterminado' => '97',
             'ventas_interes_predeterminado' => '0',
             'ventas_tipo_interes_predeterminado' => 'TOTAL',
@@ -523,9 +543,9 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
 
         if (str_contains($clave, 'color')) {
             $tipo = 'color';
-        } elseif (in_array($clave, ['ticket_imagen_completa', 'ticket_logo_termico'], true) || str_contains($clave, '_imprimir_') || str_ends_with($clave, '_adaptar_monocromatica') || str_starts_with($clave, 'mostrar_') || str_contains($clave, '_habilitado') || str_contains($clave, '_auto') || str_contains($clave, '_sonido') || str_contains($clave, '_toasts') || str_contains($clave, '_alertas') || str_contains($clave, '_logs') || str_contains($clave, '_animaciones') || str_contains($clave, '_sombras') || str_contains($clave, '_escaner') || str_contains($clave, '_etiquetas')) {
+        } elseif (in_array($clave, ['ticket_imagen_completa', 'ticket_logo_termico'], true) || str_contains($clave, '_imprimir_') || str_ends_with($clave, '_adaptar_monocromatica') || str_starts_with($clave, 'mostrar_') || str_contains($clave, '_habilitado') || str_contains($clave, '_habilitada') || str_contains($clave, '_auto') || str_contains($clave, '_sonido') || str_contains($clave, '_toasts') || str_contains($clave, '_alertas') || str_contains($clave, '_logs') || str_contains($clave, '_animaciones') || str_contains($clave, '_sombras') || str_contains($clave, '_escaner') || str_contains($clave, '_etiquetas')) {
             $tipo = 'booleano';
-        } elseif (str_contains($clave, 'decimales') || str_contains($clave, 'tiempo') || str_contains($clave, 'tamano') || in_array($clave, ['punto_venta', 'navbar_boton_opacidad', 'productos_cotizacion_dolar', 'ventas_interes_predeterminado', 'ventas_cuotas_maximas', 'ventas_aviso_vencimiento_dias'], true) || str_starts_with($clave, 'dolar_')) {
+        } elseif (str_contains($clave, 'decimales') || str_contains($clave, 'tiempo') || str_contains($clave, 'tamano') || in_array($clave, ['punto_venta', 'navbar_boton_opacidad', 'ventas_interes_predeterminado', 'ventas_cuotas_maximas', 'ventas_aviso_vencimiento_dias'], true)) {
             $tipo = 'numero';
         } elseif (str_contains($clave, 'logo') || str_contains($clave, 'favicon') || str_contains($clave, 'imagen')) {
             $tipo = 'archivo';
@@ -538,11 +558,13 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
     {
         $grupo = 'sistema';
 
-        if (in_array($clave, ['nombre_comercio', 'razon_social', 'cuit', 'condicion_iva', 'domicilio', 'localidad', 'provincia', 'telefonos', 'whatsapp', 'email', 'sitio_web', 'ingresos_brutos', 'inicio_actividades', 'punto_venta'], true)) {
+        if (in_array($clave, ['pais_comercio', 'nombre_comercio', 'razon_social', 'cuit', 'condicion_iva', 'domicilio', 'localidad', 'provincia', 'telefonos', 'whatsapp', 'email', 'sitio_web', 'ingresos_brutos', 'inicio_actividades', 'punto_venta'], true)) {
             $grupo = 'comercio';
         } elseif (str_starts_with($clave, 'ventas_') || in_array($clave, ['controlar_stock_ventas'], true)) {
             $grupo = 'ventas';
-        } elseif (str_starts_with($clave, 'productos_') || str_starts_with($clave, 'balanza_') || $clave === 'moneda_principal' || str_starts_with($clave, 'dolar_')) {
+        } elseif (str_starts_with($clave, 'stock_')) {
+            $grupo = 'stock';
+        } elseif (str_starts_with($clave, 'productos_') || str_starts_with($clave, 'balanza_')) {
             $grupo = 'productos';
         } elseif (str_starts_with($clave, 'clientes_')) {
             $grupo = 'clientes';
@@ -550,7 +572,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $grupo = 'listas';
         } elseif (str_starts_with($clave, 'notificaciones_')) {
             $grupo = 'notificaciones';
-        } elseif (str_starts_with($clave, 'seguridad_') || $clave === 'auth_modo') {
+        } elseif (str_starts_with($clave, 'seguridad_') || in_array($clave, ['auth_modo', 'acceso_local_usuario_id'], true)) {
             $grupo = 'seguridad';
         } elseif ($clave === 'configuracion_separada') {
             $grupo = 'sistema';
@@ -579,12 +601,6 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             $texto = $texto === '1' ? '1' : '0';
         } elseif ($tipo === 'color') {
             $texto = preg_match('/^#[0-9a-fA-F]{6}$/', $texto) ? $texto : (string) ($metadatos['defecto'] ?? '#000000');
-        } elseif ($clave === 'moneda_principal') {
-            $texto = in_array($texto, ['ARS', 'USD'], true) ? $texto : 'ARS';
-        } elseif (in_array($clave, ['dolar_compra', 'dolar_venta', 'productos_cotizacion_dolar'], true)) {
-            $texto = (string) max(0.0001, (float) str_replace(',', '.', $texto));
-        } elseif ($clave === 'dolar_fecha_actualizacion') {
-            $texto = preg_match('/^\d{4}-\d{2}-\d{2}$/', $texto) ? $texto : date('Y-m-d');
         } elseif ($tipo === 'numero') {
             $texto = (string) max(0, (int) $texto);
         } elseif ($clave === 'tema_modo') {
@@ -673,11 +689,10 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $normalizados = $datos;
         $normalizados['punto_venta'] = (string) max(1, (int) ($datos['punto_venta'] ?? 1));
         $normalizados['controlar_stock_ventas'] = $this->normalizarBooleano($datos['controlar_stock_ventas'] ?? '1', '1');
-        $normalizados['moneda_principal'] = $this->normalizarOpcion((string) ($datos['moneda_principal'] ?? 'ARS'), ['ARS', 'USD'], 'ARS');
-        $normalizados['dolar_compra'] = (string) max(0.0001, (float) str_replace(',', '.', (string) ($datos['dolar_compra'] ?? '1220')));
-        $normalizados['dolar_venta'] = (string) max(0.0001, (float) str_replace(',', '.', (string) ($datos['dolar_venta'] ?? '1220')));
-        $normalizados['dolar_fecha_actualizacion'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($datos['dolar_fecha_actualizacion'] ?? '')) ? (string) $datos['dolar_fecha_actualizacion'] : '';
-        $normalizados['productos_cotizacion_dolar'] = (string) max(0.0001, (float) str_replace(',', '.', (string) ($datos['productos_cotizacion_dolar'] ?? $normalizados['dolar_venta'])));
+        $normalizados['stock_general_habilitado'] = $this->normalizarBooleano(
+            $datos['stock_general_habilitado'] ?? '1',
+            '1'
+        );
         $normalizados['ticket_imagen_completa'] = $this->normalizarBooleano($datos['ticket_imagen_completa'] ?? '0', '0');
         $normalizados['ticket_logo_termico'] = $this->normalizarBooleano($datos['ticket_logo_termico'] ?? '1', '1');
         $normalizados['mostrar_reparaciones'] = $this->normalizarBooleano($datos['mostrar_reparaciones'] ?? '1', '1');
@@ -699,7 +714,11 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
         $normalizados['balanza_plu_digitos'] = (string) max(1, min(8, (int) ($datos['balanza_plu_digitos'] ?? 5)));
         $normalizados['balanza_valor_decimales'] = (string) max(0, min(4, (int) ($datos['balanza_valor_decimales'] ?? 3)));
         $normalizados['balanza_importe_decimales'] = (string) max(0, min(4, (int) ($datos['balanza_importe_decimales'] ?? 2)));
-        $normalizados['auth_modo'] = $this->normalizarOpcion((string) ($datos['auth_modo'] ?? 'login'), ['login', 'sin_login'], 'login');
+        $normalizados['auth_modo'] = $this->normalizarOpcion(
+            (string) ($datos['auth_modo'] ?? 'login'),
+            ['login', 'local_directo'],
+            'login'
+        );
 
         return $normalizados;
     }
@@ -757,6 +776,7 @@ final class MySQLConfiguracionRepository implements ConfiguracionRepository
             static fn (string $valor): bool => $valor !== ''
         ));
         $configuracion = [
+            'pais_comercio' => (string) ($datos['pais_comercio'] ?? 'AR'),
             'nombre_comercio' => (string) ($datos['ventas_comprobante_nombre_comercio'] ?? ''),
             'razon_social' => (string) ($datos['ventas_comprobante_razon_social'] ?? ''),
             'cuit' => (string) ($datos['ventas_comprobante_cuit'] ?? ''),

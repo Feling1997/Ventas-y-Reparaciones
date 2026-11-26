@@ -4,6 +4,10 @@
 
 @section('contenido')
 <style>
+    #reparacion-pin-telefono.pin-oculto { -webkit-text-security: disc; }
+    .reparaciones-paginacion { display:flex; align-items:center; justify-content:center; gap:.7rem; margin-top:.75rem; }
+    .reparaciones-paginacion .btn { min-height:0; padding:.2rem .55rem; font-size:.8rem; }
+    .reparaciones-paginacion .btn:disabled { opacity:.45; cursor:default; }
     #panelNuevaReparacion .modal-content,
     #modalHistorialCliente .modal-content,
     #modalReparacionGuardada .modal-content,
@@ -294,7 +298,7 @@
             <p class="text-muted mb-0">Gestion de trabajos, estados, tickets y equipos.</p>
         </div>
         <div class="module-toolbar">
-            <button type="button" data-bs-toggle="modal" data-bs-target="#panelNuevaReparacion">Nueva Reparacion</button>
+            <button type="button" data-nueva-reparacion>Nueva Reparacion</button>
             <button type="button" id="boton-buscar-reparaciones">Buscar</button>
             <a class="btn btn-light-action btn-sm" href="{{ url('/reparaciones/resumen') }}">Resumen</a>
             <a class="btn btn-light-action btn-sm" href="{{ url('/reparaciones/configuracion') }}">Configuracion</a>
@@ -348,11 +352,11 @@
         <tbody id="reparaciones"></tbody>
     </table>
     </div>
-    <div class="paginacion">
-        <button type="button" id="anterior">Anterior</button>
-        <span id="pagina">Pagina 1</span>
-        <button type="button" id="siguiente">Siguiente</button>
-    </div>
+    <nav class="reparaciones-paginacion" aria-label="Paginación de reparaciones">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="anterior" disabled>‹ Anterior</button>
+        <span id="pagina" class="small text-muted" aria-live="polite">Página 1 de 1</span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="siguiente" disabled>Siguiente ›</button>
+    </nav>
 </div>
 
 <div class="modal fade" tabindex="-1" id="panelNuevaReparacion" aria-labelledby="panelNuevaReparacionLabel" aria-hidden="true">
@@ -362,7 +366,7 @@
                 <h5 class="modal-title" id="panelNuevaReparacionLabel">Nueva Reparacion</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form id="form-reparacion" novalidate>
+            <form id="form-reparacion" autocomplete="off" novalidate>
                 <div class="modal-body">
                     <input id="reparacion-id" type="hidden">
                     <input id="reparacion-contacto-id" name="contacto_id" type="hidden">
@@ -395,9 +399,9 @@
                                             </div>
                                         </div>
                                         <div class="telefono-pin-campos">
-                                            <div><input id="reparacion-cliente-telefono" name="cliente_telefono" type="tel" required><span class="invalid-feedback">Tel&eacute;fono es obligatorio.</span></div>
+                                            <div><input id="reparacion-cliente-telefono" name="cliente_telefono" type="tel" autocomplete="section-reparacion tel" required><span class="invalid-feedback">Tel&eacute;fono es obligatorio.</span></div>
                                             <div class="input-group">
-                                                <input id="reparacion-pin-telefono" name="pin_telefono" type="password" maxlength="120" autocomplete="off">
+                                                <input id="reparacion-pin-telefono" name="pin_telefono" type="text" class="pin-oculto" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" data-preservar-texto>
                                                 <button type="button" class="btn btn-outline-secondary" id="alternar-pin-telefono" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="bi bi-eye"></i></button>
                                             </div>
                                         </div>
@@ -736,7 +740,10 @@ function cargar() {
         .then(data => {
             reparacionesCache = data.data ?? [];
             ultimaPagina = data.pagination?.last_page ?? 1;
-            document.getElementById('pagina').textContent = `Pagina ${data.pagination?.current_page ?? 1} de ${ultimaPagina}`;
+            pagina = data.pagination?.current_page ?? 1;
+            document.getElementById('pagina').textContent = `Página ${pagina} de ${ultimaPagina}`;
+            document.getElementById('anterior').disabled = pagina <= 1;
+            document.getElementById('siguiente').disabled = pagina >= ultimaPagina;
             cuerpo.innerHTML = '';
             reparacionesCache.forEach(reparacion => cuerpo.appendChild(fila(reparacion)));
         });
@@ -849,7 +856,8 @@ function configurarModoFormulario(existente) {
 function configurarPinVisible(visible) {
     const campo = document.getElementById('reparacion-pin-telefono');
     const boton = document.getElementById('alternar-pin-telefono');
-    campo.type = visible ? 'text' : 'password';
+    campo.classList.toggle('pin-oculto', !visible);
+    boton.setAttribute('aria-pressed', String(visible));
     boton.setAttribute('aria-label', visible ? 'Ocultar PIN' : 'Mostrar PIN');
     boton.setAttribute('title', visible ? 'Ocultar PIN' : 'Mostrar PIN');
     boton.innerHTML = visible ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
@@ -1118,10 +1126,14 @@ function abrirHistorialCliente() {
     modalReparacion.hide();
 }
 
+function abrirNuevaReparacion() {
+    limpiarFormularioReparacion();
+    modalReparacion.show();
+}
+
 function abrirNuevaReparacionDesdeHash() {
     if (window.location.hash === '#nuevo') {
-        limpiarFormularioReparacion();
-        modalReparacion.show();
+        abrirNuevaReparacion();
     }
 }
 
@@ -1130,7 +1142,7 @@ async function ocultarSugerenciaSeleccionada() {
 
     if (contactoSugerenciaPendiente !== null) {
         boton.disabled = true;
-        const respuesta = await fetch(`{{ url('/reparaciones/contactos') }}/${contactoSugerenciaPendiente.id}/sugerencia`, {
+        const respuesta = await window.operacionesERP.solicitar(`{{ url('/reparaciones/contactos') }}/${contactoSugerenciaPendiente.id}/sugerencia`, {
             method: 'DELETE',
             headers: {
                 'Accept': 'application/json',
@@ -1143,7 +1155,7 @@ async function ocultarSugerenciaSeleccionada() {
             modalEliminarSugerencia.hide();
             await buscarClientes(document.getElementById('reparacion-cliente-nombre-completo').value.trim());
         } else {
-            document.getElementById('estado-eliminar-sugerencia').textContent = payload.mensaje || 'No se pudo ocultar la sugerencia.';
+
         }
 
         boton.disabled = false;
@@ -1192,10 +1204,21 @@ camposObligatoriosReparacion.forEach(id => {
     document.getElementById(id).addEventListener('input', event => event.target.classList.remove('is-invalid'));
 });
 
-document.querySelector('[data-bs-target="#panelNuevaReparacion"]').addEventListener('click', limpiarFormularioReparacion);
+document.addEventListener('click', event => {
+    const accion = event.target.closest('[data-nueva-reparacion], a[href]');
+    if (!accion || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const url = accion.matches('a[href]') ? new URL(accion.href, window.location.href) : null;
+    const enlaceNuevo = url && url.origin === window.location.origin && url.pathname === window.location.pathname && url.hash === '#nuevo';
+    if (accion.hasAttribute('data-nueva-reparacion') || enlaceNuevo) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (enlaceNuevo && window.location.hash !== '#nuevo') window.history.pushState(null, '', url);
+        abrirNuevaReparacion();
+    }
+}, true);
 document.getElementById('ver-historial-cliente').addEventListener('click', abrirHistorialCliente);
 document.getElementById('alternar-pin-telefono').addEventListener('click', () => {
-    configurarPinVisible(document.getElementById('reparacion-pin-telefono').type === 'password');
+    configurarPinVisible(document.getElementById('reparacion-pin-telefono').classList.contains('pin-oculto'));
 });
 elementoModalHistorial.addEventListener('hidden.bs.modal', () => modalReparacion.show());
 abrirNuevaReparacionDesdeHash();
@@ -1253,17 +1276,16 @@ async function guardarReparacion(formulario) {
     const datos = new FormData(formulario);
     const url = esNuevaReparacion ? '{{ url('/reparaciones') }}' : `{{ url('/reparaciones') }}/${id}`;
     const botonGuardar = document.getElementById('guardar-reparacion-form');
-    const estadoFormulario = document.getElementById('estado-reparacion-form');
 
     if (id !== '') {
         datos.append('_method', 'PUT');
     }
 
     botonGuardar.disabled = true;
-    estadoFormulario.textContent = 'Guardando reparacion...';
+
 
     try {
-        const respuesta = await fetch(url, {
+        const respuesta = await window.operacionesERP.solicitar(url, {
             method: 'POST',
             headers: {
                 'Accept': 'application/json',
@@ -1277,7 +1299,7 @@ async function guardarReparacion(formulario) {
             throw new Error(mensajeErrorRespuesta(respuesta, payload));
         }
 
-        estadoFormulario.textContent = payload.mensaje || 'Reparacion guardada.';
+
         document.getElementById('reparacion-id').value = payload.id;
         document.getElementById('ticket-reparacion-form').dataset.reparacionId = String(payload.id);
         document.getElementById('imprimir-ticket-guardado').dataset.reparacionId = String(payload.id);
@@ -1289,7 +1311,7 @@ async function guardarReparacion(formulario) {
 
         modalReparacion.hide();
     } catch (error) {
-        estadoFormulario.textContent = error instanceof Error ? error.message : 'No se pudo guardar la reparacion.';
+        window.mostrarAlertaGlobal(error instanceof Error ? error.message : 'No se pudo guardar la reparacion.', 'error');
     } finally {
         botonGuardar.disabled = false;
     }
@@ -1315,11 +1337,10 @@ document.getElementById('nueva-reparacion-guardada').addEventListener('click', (
 
 async function eliminarReparacion(id) {
     const confirmado = window.confirm('Eliminar esta reparacion?');
-    const estadoListado = document.getElementById('estado-listado');
 
     if (confirmado) {
         try {
-            const respuesta = await fetch(`{{ url('/reparaciones') }}/${id}`, {
+            const respuesta = await window.operacionesERP.solicitar(`{{ url('/reparaciones') }}/${id}`, {
                 method: 'DELETE',
                 headers: {
                     'Accept': 'application/json',
@@ -1332,12 +1353,9 @@ async function eliminarReparacion(id) {
                 throw new Error(mensajeErrorRespuesta(respuesta, payload));
             }
 
-            estadoListado.className = 'alert alert-success py-2 mb-2';
-            estadoListado.textContent = payload.mensaje || 'Reparacion eliminada correctamente.';
             await cargar();
         } catch (error) {
-            estadoListado.className = 'alert alert-danger py-2 mb-2';
-            estadoListado.textContent = error instanceof Error ? error.message : 'No se pudo eliminar la reparacion.';
+            window.mostrarAlertaGlobal(error instanceof Error ? error.message : 'No se pudo eliminar la reparacion.', 'error');
         }
     }
 }
@@ -1357,7 +1375,7 @@ function abrirEntrega(id) {
 }
 async function guardarEntrega(formulario) {
     const id = document.getElementById('entrega-reparacion-id').value;
-    const respuesta = await fetch(`{{ url('/reparaciones') }}/${id}/entregar`, {
+    const respuesta = await window.operacionesERP.solicitar(`{{ url('/reparaciones') }}/${id}/entregar`, {
         method: 'POST',
         headers: {
             'Accept': 'application/json',
@@ -1366,7 +1384,7 @@ async function guardarEntrega(formulario) {
         body: new FormData(formulario),
     });
     const payload = await respuesta.json();
-    document.getElementById('estado-entrega').textContent = payload.mensaje || (respuesta.ok ? 'Reparacion entregada.' : 'No se pudo entregar.');
+
 
     if (respuesta.ok) {
         modalEntregarReparacion.hide();
@@ -1470,7 +1488,7 @@ async function cargarAdjuntos(id) {
 document.getElementById('form-adjunto').addEventListener('submit', async event => {
     event.preventDefault();
     const id = document.getElementById('adjunto-reparacion-id').value;
-    const respuesta = await fetch(`{{ url('/reparaciones') }}/${id}/adjuntos`, {
+    const respuesta = await window.operacionesERP.solicitar(`{{ url('/reparaciones') }}/${id}/adjuntos`, {
         method: 'POST',
         headers: {
             'Accept': 'application/json',
@@ -1479,7 +1497,7 @@ document.getElementById('form-adjunto').addEventListener('submit', async event =
         body: new FormData(event.target),
     });
     const payload = await respuesta.json();
-    document.getElementById('estado-adjunto').textContent = payload.mensaje || (respuesta.ok ? 'Adjunto agregado.' : 'No se pudo agregar.');
+
     await cargarAdjuntos(id);
     if (respuesta.ok) {
         event.target.reset();
@@ -1489,7 +1507,7 @@ document.getElementById('lista-adjuntos').addEventListener('click', async event 
     const boton = event.target.closest('[data-eliminar-adjunto]');
 
     if (boton) {
-        await fetch(`{{ url('/reparaciones/adjuntos') }}/${boton.dataset.eliminarAdjunto}`, {
+        await window.operacionesERP.solicitar(`{{ url('/reparaciones/adjuntos') }}/${boton.dataset.eliminarAdjunto}`, {
             method: 'DELETE',
             headers: {
                 'Accept': 'application/json',

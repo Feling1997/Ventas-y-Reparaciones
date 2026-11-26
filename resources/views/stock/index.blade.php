@@ -293,11 +293,14 @@
             <label for="buscar-stock">Buscar
                 <input id="buscar-stock" name="q" type="search" value="{{ $q }}" autocomplete="off">
             </label>
-            <label for="tipo-stock-filtro">Tipo
-                <select id="tipo-stock-filtro">
+            <label for="tipo-stock-filtro">{{ $stockGeneralHabilitado ? 'Tipo' : 'Alertas' }}
+                <select id="tipo-stock-filtro" name="tipo">
                     <option value="">Todos</option>
-                    <option value="general">General</option>
-                    <option value="propio">Unico</option>
+                    @if ($stockGeneralHabilitado)
+                        <option value="asociado" @selected(in_array(($tipo ?? ''), ['asociado', 'general'], true))>Asociado</option>
+                        <option value="unico" @selected(in_array(($tipo ?? ''), ['unico', 'propio'], true))>Único</option>
+                    @endif
+                    <option value="alertas" @selected(($tipo ?? '') === 'alertas')>Alertas</option>
                 </select>
             </label>
             <label for="activo-stock">Activo
@@ -313,8 +316,8 @@
             </div>
         </form>
 
-        <ul id="sugerencias-stock" hidden></ul>
-
+        <div id="listado-stock">
+        @fragment('listado')
         <div class="fill-panel">
         <table>
             <thead>
@@ -322,6 +325,9 @@
                     <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="nombre" etiqueta="Nombre" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="unidad" etiqueta="Unidad" :sort="$sort" :direction="$direction" />
+                    @if ($stockGeneralHabilitado)
+                        <x-tabla-encabezado-ordenable campo="tipo" etiqueta="Tipo" :sort="$sort" :direction="$direction" />
+                    @endif
                     <x-tabla-encabezado-ordenable campo="costo" etiqueta="Costo" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="cantidad" etiqueta="Stock actual" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="minimo" etiqueta="Stock minimo" :sort="$sort" :direction="$direction" />
@@ -334,10 +340,13 @@
                     <tr>
                         <td>{{ $stock->id() }}</td>
                         <td>{{ $stock->nombre() }}</td>
-                        <td>{{ $stock->unidad() }}</td>
-                        <td>$ {{ number_format((float) ($costosStock[$stock->id()] ?? $stock->precioCosto()), 2, ',', '.') }}</td>
-                        <td>{{ $stock->cantidad() }}</td>
-                        <td>{{ $stock->stockMinimo() }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::unidad($stock->unidad()) }}</td>
+                        @if ($stockGeneralHabilitado)
+                            <td><x-badge-tipo-stock :asociado="$stock->esGeneral()" /></td>
+                        @endif
+                        <td>{{ $costosStock[$stock->id()] ?? '' }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) $stock->cantidad()) }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) $stock->stockMinimo()) }}</td>
                         <td>
                             <input
                                 class="erp-switch-control"
@@ -360,14 +369,18 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8">Busca por nombre o ID de stock.</td>
+                        <td colspan="{{ $stockGeneralHabilitado ? 9 : 8 }}">Busca por nombre o ID de stock.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
         </div>
 
-        {{ $stocks->links() }}
+        <div data-paginacion>
+            {{ $stocks->links() }}
+        </div>
+        @endfragment
+        </div>
 
         <section hidden>
             <h2>Faltantes</h2>
@@ -421,19 +434,19 @@
                     <span>Cantidad actual</span>
                     <strong id="stock-cantidad-actual">0</strong>
                 </div>
-                <label>Precio costo <input id="stock-precio-costo" name="precio_costo" type="number" step="0.01" value="0"></label>
+                <label>Precio costo <input id="stock-precio-costo" name="precio_costo" type="number" step="0.001" value="0"></label>
                 <label>Moneda
                     <select id="stock-moneda" name="moneda_costo" required>
                         @foreach ($monedasStock as $moneda)
-                            <option value="{{ $moneda['codigo'] }}" @selected($moneda['codigo'] === 'ARS')>
-                                {{ $moneda['codigo'] }} - {{ $moneda['nombre'] }}
+                            <option value="{{ $moneda['codigo'] }}" @selected(($moneda['es_base'] ?? false) === true)>
+                                {{ $moneda['codigo'] }} - {{ $moneda['nombre'] }} ({{ $moneda['simbolo'] }})
                             </option>
                         @endforeach
                     </select>
                 </label>
                 <label>Stock mínimo <input id="stock-minimo" name="stock_minimo" type="number" step="0.001" value="0"></label>
                 <label>Stock máximo <input id="stock-maximo" name="stock_maximo" type="number" step="0.001" value="0"></label>
-                <input id="stock-tipo" name="tipo_stock" type="hidden" value="general">
+                <input id="stock-tipo" name="tipo_stock" type="hidden" value="{{ $stockGeneralHabilitado ? 'general' : 'propio' }}">
             </div>
             <div class="acciones">
                 <button type="submit">Guardar</button>
@@ -515,13 +528,16 @@
         </div>
     </div>
 </div>
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
 <script>
 const campoStock = document.getElementById('buscar-stock');
+        const codigoMonedaPrincipal = @json($monedaPrincipal['codigo'] ?? '');
+        const stockGeneralHabilitado = @json($stockGeneralHabilitado);
+        const tipoStockFormulario = stockGeneralHabilitado ? 'general' : 'propio';
         const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-        const sugerenciasStock = document.getElementById('sugerencias-stock');
         const alertasTotal = document.getElementById('alertas-total');
         const alertasPendientes = document.getElementById('alertas-pendientes');
         const stockActivos = document.getElementById('stock-activos');
@@ -536,8 +552,7 @@ const campoStock = document.getElementById('buscar-stock');
         const filtroTipoStock = document.getElementById('tipo-stock-filtro');
         const estadoStock = document.getElementById('estado-stock');
         const estadoActualizarStock = document.getElementById('estado-actualizar-stock');
-        let esperaStock = null;
-        let ultimosStocks = [];
+        let listadoAjaxStock = null;
         let stockEditado = null;
         let secuenciaAlertasStock = 0;
 
@@ -571,72 +586,10 @@ const campoStock = document.getElementById('buscar-stock');
             });
         };
 
-        const filtrarTipoStock = (items) => {
-            const tipo = filtroTipoStock.value;
-            return tipo === '' ? items : items.filter((item) => (item.tipo_stock || 'general') === tipo);
-        };
-
-        const renderizarSugerencias = (items) => {
-            ultimosStocks = items;
-            const visibles = filtrarTipoStock(items);
-            sugerenciasStock.innerHTML = '';
-            renderizarTablaStock(visibles);
-
-            visibles.forEach((item) => {
-                const li = document.createElement('li');
-                const boton = document.createElement('button');
-                boton.type = 'button';
-                boton.textContent = `${item.nombre || ''} - stock ${item.cantidad || 0} - minimo ${item.minimo || 0}`;
-                boton.addEventListener('click', () => abrirStock(item));
-                li.appendChild(boton);
-                sugerenciasStock.appendChild(li);
-            });
-        };
-
-        const renderizarTablaStock = (items) => {
-            tablaStock.innerHTML = '';
-
-            if (items.length === 0) {
-                tablaStock.innerHTML = '<tr><td colspan="8">Sin stock para mostrar.</td></tr>';
-                return;
-            }
-
-            items.forEach((item) => {
-                const fila = document.createElement('tr');
-                fila.innerHTML = `
-                    <td>${item.id || ''}</td>
-                    <td>${item.nombre || ''}</td>
-                    <td>${item.unidad || ''}</td>
-                    <td>$ ${Number(item.costo_pesos || item.precio_costo || 0).toFixed(2)}</td>
-                    <td>${item.cantidad || 0}</td>
-                    <td>${item.minimo || 0}</td>
-                    <td>
-                        <input
-                            class="erp-switch-control"
-                            type="checkbox"
-                            role="switch"
-                            data-activo-stock="${item.id || 0}"
-                            aria-label="Cambiar estado de ${item.nombre || 'stock'}"
-                            ${item.activo === false ? '' : 'checked'}
-                        >
-                    </td>
-                    <td class="acciones">
-                        <div class="acciones-contenido">
-                            <button type="button" data-editar-stock="${item.id || 0}">Editar</button>
-                            <button type="button" data-actualizar-stock="${item.id || 0}">Actualizar Stock</button>
-                            ${item.puede_eliminar === true ? `<button type="button" data-eliminar-stock="${item.id || 0}">Eliminar</button>` : ''}
-                        </div>
-                    </td>
-                `;
-                tablaStock.appendChild(fila);
-            });
-        };
-
         const refrescarStock = async () => {
-            const q = campoStock.value.trim();
-            const respuesta = await fetch(`{{ url('/stock/buscar') }}?q=${encodeURIComponent(q)}`);
-            const payload = await respuesta.json();
-            renderizarSugerencias(payload.data || []);
+            if (listadoAjaxStock !== null) {
+                await listadoAjaxStock.actualizar();
+            }
         };
 
         const limpiarStockForm = () => {
@@ -649,8 +602,8 @@ const campoStock = document.getElementById('buscar-stock');
             document.getElementById('campo-stock-cantidad').hidden = false;
             document.getElementById('stock-cantidad-informacion').hidden = true;
             document.getElementById('stock-cantidad-actual').textContent = '0';
-            document.getElementById('stock-tipo').value = 'general';
-            document.getElementById('stock-moneda').value = 'ARS';
+            document.getElementById('stock-tipo').value = tipoStockFormulario;
+            document.getElementById('stock-moneda').value = codigoMonedaPrincipal;
             document.getElementById('stock-activo-form').value = '1';
             estadoStock.textContent = '';
         };
@@ -659,24 +612,24 @@ const campoStock = document.getElementById('buscar-stock');
             stockEditado = {
                 id: Number(stock.id || 0),
                 nombre: String(stock.nombre || ''),
-                tipo: String(stock.tipo_stock || 'general'),
+                tipo: String(stock.tipo_stock || tipoStockFormulario),
                 productosAsociados: Number(stock.productos_asociados || 0),
                 activo: stock.activo !== false,
             };
             document.getElementById('stock-id').value = stock.id || '';
             document.getElementById('stock-nombre').value = stock.nombre || '';
             document.getElementById('stock-unidad').value = stock.unidad || 'unidad';
-            document.getElementById('stock-cantidad').value = stock.cantidad ?? 0;
+            document.getElementById('stock-cantidad').value = window.sistemaPresentacionVisual.decimalEntrada(stock.cantidad ?? 0);
             document.getElementById('stock-cantidad').disabled = true;
             document.getElementById('campo-stock-cantidad').hidden = true;
             document.getElementById('stock-cantidad-informacion').hidden = false;
             document.getElementById('stock-cantidad-actual').textContent =
-                `${stock.cantidad ?? 0} ${stock.unidad || ''}`;
-            document.getElementById('stock-precio-costo').value = stock.precio_costo ?? 0;
-            document.getElementById('stock-minimo').value = stock.minimo ?? 0;
-            document.getElementById('stock-maximo').value = stock.maximo ?? 0;
-            document.getElementById('stock-tipo').value = 'general';
-            document.getElementById('stock-moneda').value = stock.moneda_costo || 'ARS';
+                `${window.sistemaPresentacionVisual.decimal(stock.cantidad ?? 0)} ${window.sistemaPresentacionVisual.unidad(stock.unidad)}`;
+            document.getElementById('stock-precio-costo').value = window.sistemaPresentacionVisual.decimalEntrada(stock.costo_origen ?? stock.precio_costo ?? 0);
+            document.getElementById('stock-minimo').value = window.sistemaPresentacionVisual.decimalEntrada(stock.minimo ?? 0);
+            document.getElementById('stock-maximo').value = window.sistemaPresentacionVisual.decimalEntrada(stock.maximo ?? 0);
+            document.getElementById('stock-tipo').value = String(stock.tipo_stock || tipoStockFormulario);
+            document.getElementById('stock-moneda').value = stock.moneda_costo || codigoMonedaPrincipal;
             document.getElementById('stock-activo-form').value = stock.activo !== false ? '1' : '0';
         };
 
@@ -701,10 +654,10 @@ const campoStock = document.getElementById('buscar-stock');
 
             if (respuesta.ok && stock !== null) {
                 document.getElementById('actualizar-stock-id').value = stock.id || '';
-                document.getElementById('actualizar-stock-cantidad-actual').value = stock.cantidad ?? 0;
+                document.getElementById('actualizar-stock-cantidad-actual').value = window.sistemaPresentacionVisual.decimalEntrada(stock.cantidad ?? 0);
                 document.getElementById('actualizar-stock-nombre').textContent = stock.nombre || '';
                 document.getElementById('actualizar-stock-actual').textContent =
-                    `${stock.cantidad ?? 0} ${stock.unidad || ''}`;
+                    `${window.sistemaPresentacionVisual.decimal(stock.cantidad ?? 0)} ${window.sistemaPresentacionVisual.unidad(stock.unidad)}`;
                 document.getElementById('actualizar-stock-cantidad').value = '';
                 document.getElementById('actualizar-stock-motivo').value = '';
                 estadoActualizarStock.textContent = '';
@@ -738,8 +691,7 @@ const campoStock = document.getElementById('buscar-stock');
         };
 
         const marcarAlertaLeida = async (idProducto) => {
-            estadoAlertasStock.textContent = 'Actualizando alerta…';
-            const respuesta = await fetch(`{{ url('/stock/alertas') }}/${idProducto}/leida`, {
+            const respuesta = await window.operacionesERP.solicitar(`{{ url('/stock/alertas') }}/${idProducto}/leida`, {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
@@ -747,7 +699,6 @@ const campoStock = document.getElementById('buscar-stock');
                 },
             });
             const payload = await respuesta.json();
-            estadoAlertasStock.textContent = payload.mensaje || '';
 
             if (respuesta.ok) {
                 await refrescarAlertasYFaltantes();
@@ -790,7 +741,7 @@ const campoStock = document.getElementById('buscar-stock');
                 icono.className = pendiente ? 'bi bi-exclamation-triangle-fill' : 'bi bi-check-circle';
                 icono.setAttribute('aria-hidden', 'true');
                 titulo.append(icono, document.createTextNode(item.producto || item.nombre || 'Producto'));
-                cantidades.textContent = `Actual: ${item.cantidad ?? 0} ${item.unidad || ''} · Mínimo: ${item.minimo ?? 0} ${item.unidad || ''}`;
+                cantidades.textContent = `Actual: ${window.sistemaPresentacionVisual.decimal(item.cantidad ?? 0)} ${window.sistemaPresentacionVisual.unidad(item.unidad)} · Mínimo: ${window.sistemaPresentacionVisual.decimal(item.minimo ?? 0)} ${window.sistemaPresentacionVisual.unidad(item.unidad)}`;
                 metadatos.className = 'stock-alerta-meta';
                 fecha.textContent = fechaRelativa(item.fecha);
                 estado.className = 'stock-alerta-estado';
@@ -816,7 +767,7 @@ const campoStock = document.getElementById('buscar-stock');
 
             (payload.data || []).forEach((item) => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${item.nombre || ''}</td><td>${item.cantidad || 0}</td><td>${item.minimo || 0}</td><td>${item.cantidad_sugerida || 0}</td>`;
+                tr.innerHTML = `<td>${item.nombre || ''}</td><td>${window.sistemaPresentacionVisual.decimal(item.cantidad || 0)}</td><td>${window.sistemaPresentacionVisual.decimal(item.minimo || 0)}</td><td>${window.sistemaPresentacionVisual.decimal(item.cantidad_sugerida || 0)}</td>`;
                 tablaFaltantes.appendChild(tr);
             });
         };
@@ -844,29 +795,9 @@ const campoStock = document.getElementById('buscar-stock');
             modalAlertasStock.show();
         };
 
-        campoStock.addEventListener('input', () => {
-            window.clearTimeout(esperaStock);
-            esperaStock = window.setTimeout(async () => {
-                const q = campoStock.value.trim();
-                if (q === '') {
-                    await refrescarStock();
-                } else {
-                    const respuesta = await fetch(`{{ url('/stock/autocompletar') }}?q=${encodeURIComponent(q)}`);
-                    const datos = await respuesta.json();
-                    renderizarSugerencias(datos);
-                }
-            }, 300);
-        });
-        document.getElementById('limpiar-stock').addEventListener('click', async () => {
-            campoStock.value = '';
-            filtroTipoStock.value = '';
-            await refrescarStock();
-        });
-        filtroTipoStock.addEventListener('change', () => renderizarSugerencias(ultimosStocks));
         document.getElementById('abrir-alertas-stock').addEventListener('click', abrirAlertasStock);
         marcarTodasAlertasStock.addEventListener('click', async () => {
-            estadoAlertasStock.textContent = 'Actualizando alertas…';
-            const respuesta = await fetch('{{ route('stock.alertas.leidas') }}', {
+            const respuesta = await window.operacionesERP.solicitar('{{ route('stock.alertas.leidas') }}', {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
@@ -874,7 +805,6 @@ const campoStock = document.getElementById('buscar-stock');
                 },
             });
             const payload = await respuesta.json();
-            estadoAlertasStock.textContent = payload.mensaje || '';
 
             if (respuesta.ok) {
                 await refrescarAlertasYFaltantes();
@@ -935,15 +865,14 @@ const campoStock = document.getElementById('buscar-stock');
                         datos.set('nombre', stock.nombre || '');
                         datos.set('unidad', stock.unidad || 'unidad');
                         datos.set('cantidad', stock.cantidad || 0);
-                        datos.set('precio_costo', stock.precio_costo || 0);
+                        datos.set('precio_costo', stock.costo_origen || stock.precio_costo || 0);
                         datos.set('stock_minimo', stock.minimo || 0);
                         datos.set('stock_maximo', stock.maximo || 0);
-                        datos.set('moneda_costo', stock.moneda_costo || 'ARS');
-                        datos.set('costo_origen', stock.costo_origen || stock.precio_costo || 0);
+                        datos.set('moneda_costo', stock.moneda_costo || codigoMonedaPrincipal);
                         datos.set('activo', control.checked ? '1' : '0');
                         datos.set('activar_productos_asociados', activarProductosAsociados ? '1' : '0');
                         datos.set('_method', 'PUT');
-                        const respuesta = await fetch(`{{ url('/stock') }}/${id}`, {
+                        const respuesta = await window.operacionesERP.solicitar(`{{ url('/stock') }}/${id}`, {
                             method: 'POST',
                             headers: {
                                 'Accept': 'application/json',
@@ -953,7 +882,6 @@ const campoStock = document.getElementById('buscar-stock');
                         });
                         const payload = await respuesta.json();
                         const mensaje = payload.mensaje || (respuesta.ok ? 'Stock actualizado.' : 'No se pudo actualizar.');
-                        estadoStock.textContent = mensaje;
                         window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
 
                         if (respuesta.ok) {
@@ -993,7 +921,7 @@ const campoStock = document.getElementById('buscar-stock');
                 const confirmado = window.confirm('Eliminar este item de stock?');
 
                 if (confirmado) {
-                    const respuesta = await fetch(`{{ url('/stock') }}/${eliminar.dataset.eliminarStock}`, {
+                    const respuesta = await window.operacionesERP.solicitar(`{{ url('/stock') }}/${eliminar.dataset.eliminarStock}`, {
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
@@ -1001,7 +929,6 @@ const campoStock = document.getElementById('buscar-stock');
                         },
                     });
                     const payload = await respuesta.json();
-                    estadoStock.textContent = payload.mensaje || '';
                     await refrescarStock();
                 }
             }
@@ -1061,7 +988,7 @@ const campoStock = document.getElementById('buscar-stock');
                 datos.append('_method', 'PUT');
             }
 
-            const respuesta = await fetch(url, {
+            const respuesta = await window.operacionesERP.solicitar(url, {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
@@ -1070,7 +997,6 @@ const campoStock = document.getElementById('buscar-stock');
                 body: datos,
             });
             const payload = await respuesta.json();
-            estadoStock.textContent = payload.mensaje || '';
 
             if (respuesta.ok) {
                 await refrescarStock();
@@ -1095,7 +1021,7 @@ const campoStock = document.getElementById('buscar-stock');
             } else if (id !== '') {
                 datos.set('cantidad', String(ajuste));
                 datos.set('_method', 'PATCH');
-                const respuesta = await fetch(`{{ url('/stock') }}/${id}/sumar`, {
+                const respuesta = await window.operacionesERP.solicitar(`{{ url('/stock') }}/${id}/sumar`, {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
@@ -1113,7 +1039,6 @@ const campoStock = document.getElementById('buscar-stock');
                     await refrescarStock();
                     await refrescarAlertasYFaltantes();
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalActualizarStock')).hide();
-                    estadoStock.textContent = mensaje;
                     window.mostrarAlertaGlobal(mensaje, 'exito');
                 } else {
                     estadoActualizarStock.textContent = mensaje;
@@ -1121,6 +1046,19 @@ const campoStock = document.getElementById('buscar-stock');
             }
         });
 
+        listadoAjaxStock = window.crearListadoAjax({
+            formulario: '#form-stock',
+            contenedor: '#listado-stock',
+            limpiar: '#limpiar-stock',
+            filtrosInmediatos: 'select[name]',
+            filtrosConDemora: 'input[type="search"]',
+            antesLimpiar: (formularioFiltros) => {
+                formularioFiltros.querySelectorAll('input:not([type="hidden"]), select').forEach((control) => {
+                    control.value = '';
+                });
+                filtroTipoStock.value = '';
+            },
+        });
         refrescarAlertasYFaltantes();
         if (window.location.hash === '#alertas') {
             abrirAlertasStock();

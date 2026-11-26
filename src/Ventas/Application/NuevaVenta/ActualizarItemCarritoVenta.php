@@ -8,6 +8,7 @@ use Ventas\Productos\Application\ObtenerProductoParaVenta;
 use Ventas\Stock\Application\BuscarStockPorId;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class ActualizarItemCarritoVenta
 {
@@ -15,15 +16,16 @@ final class ActualizarItemCarritoVenta
         private readonly CarritoVentaRepository $carritoVentaRepository,
         private readonly ObtenerProductoParaVenta $obtenerProductoParaVenta,
         private readonly BuscarStockPorId $buscarStockPorId,
-        private readonly ConfiguracionVentaRepository $configuracionVentaRepository
+        private readonly ConfiguracionVentaRepository $configuracionVentaRepository,
+        private readonly CalculadoraImportesVenta $calculadoraImportes
     ) {
     }
 
     public function ejecutar(
         int $idx,
         float $cantidad,
-        float $precioUnit,
-        float $descuento
+        string $precioUnit,
+        string $descuento
     ): array {
         $carrito = $this->carritoVentaRepository->obtener();
         $resultado = [
@@ -37,8 +39,12 @@ final class ActualizarItemCarritoVenta
         } elseif ($cantidad <= 0) {
             $resultado['error'] = 'La cantidad debe ser mayor a cero.';
         } else {
-            $precioUnit = $this->normalizarMinimoCero($precioUnit);
-            $descuento = $this->normalizarDescuento($descuento);
+            $descuento = $this->calculadoraImportes->normalizarPorcentaje($descuento);
+
+            if ($this->calculadoraImportes->comparar($descuento, '100') === 1) {
+                $descuento = '100';
+            }
+
             $item = $carrito[$idx];
             $idProducto = (int) ($item['id_producto'] ?? 0);
             $producto = $this->obtenerProductoParaVenta->ejecutar($idProducto);
@@ -54,7 +60,7 @@ final class ActualizarItemCarritoVenta
                     $resultado['error'] = $errorStock;
                 } else {
                     $carrito[$idx]['cantidad'] = $cantidad;
-                    $carrito[$idx]['precio_unit'] = $precioUnit;
+                    $carrito[$idx]['precio_unit'] = (string) ($item['precio_unit'] ?? '0');
                     $carrito[$idx]['descuento'] = $descuento;
                     $this->carritoVentaRepository->guardar($carrito);
                     $resultado = [
@@ -75,17 +81,6 @@ final class ActualizarItemCarritoVenta
 
         if ($normalizado < 0) {
             $normalizado = 0;
-        }
-
-        return $normalizado;
-    }
-
-    private function normalizarDescuento(float $descuento): float
-    {
-        $normalizado = $this->normalizarMinimoCero($descuento);
-
-        if ($normalizado > 100) {
-            $normalizado = 100;
         }
 
         return $normalizado;

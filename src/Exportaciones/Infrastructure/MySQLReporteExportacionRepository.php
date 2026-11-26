@@ -33,6 +33,7 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
             'cuentas-vencidas' => $this->cuentasVencidas(),
             'proximos-vencimientos' => $this->proximosVencimientos(),
             'saldos-pendientes' => $this->saldosPendientes(),
+            'saldos-a-favor' => $this->saldosAFavor(),
             'cobros-realizados' => $this->cobrosRealizados($filtros),
             'ventas-periodo' => $this->ventasPeriodo($filtros),
             'ventas-cliente' => $this->ventasCliente($filtros),
@@ -150,12 +151,10 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function stockValorizado(): array
     {
-        $sql = 'SELECT s.moneda_costo AS moneda,
+        $sql = "SELECT '' AS moneda,
                        SUM(GREATEST(s.cantidad, 0) * s.precio_costo) AS valor_total
                 FROM stock s
-                WHERE s.activo = 1
-                GROUP BY s.moneda_costo
-                ORDER BY s.moneda_costo ASC';
+                WHERE s.activo = 1";
         $filas = $this->consultar($sql);
 
         return $filas;
@@ -241,15 +240,19 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function clientesConDeuda(): array
     {
+        $contexto = $this->seleccionContexto('cc');
+        $grupoContexto = $this->grupoContexto('cc');
         $sql = "SELECT TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        CONCAT(c.tipo_documento, ' ', COALESCE(NULLIF(c.numero_documento, ''), '—')) AS documento,
                        COALESCE(NULLIF(c.telefono, ''), '—') AS telefono,
-                       SUM(cc.saldo) AS saldo
+                       SUM(cc.saldo) AS saldo,
+                       {$contexto}
                 FROM clientes c
                 INNER JOIN cuentas_corrientes cc ON cc.id_cliente = c.id
                 WHERE c.es_sistema = 0
                   AND cc.saldo > 0.00001
-                GROUP BY c.id, c.nombre, c.apellido, c.tipo_documento, c.numero_documento, c.telefono
+                GROUP BY c.id, c.nombre, c.apellido, c.tipo_documento, c.numero_documento, c.telefono,
+                         {$grupoContexto}
                 ORDER BY saldo DESC, cliente ASC";
         $filas = $this->consultar($sql);
 
@@ -280,11 +283,13 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function saldosPendientes(): array
     {
+        $contexto = $this->seleccionContexto('cc');
         $sql = "SELECT TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        cc.concepto,
                        CASE WHEN cc.id_venta IS NULL THEN '—' ELSE CONCAT('#', cc.id_venta) END AS comprobante,
                        cc.fecha_inicio AS fecha,
-                       cc.saldo
+                       cc.saldo,
+                       {$contexto}
                 FROM cuentas_corrientes cc
                 INNER JOIN clientes c ON c.id = cc.id_cliente
                 WHERE cc.saldo > 0.00001
@@ -296,17 +301,40 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function cobrosRealizados(array $filtros): array
     {
+        $contexto = $this->seleccionContexto('r');
         $sql = "SELECT r.fecha,
                        CONCAT('R-', LPAD(r.id, 8, '0')) AS recibo,
                        TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        r.forma_pago,
                        r.monto AS importe,
-                       COALESCE(NULLIF(r.observacion, ''), '—') AS observacion
+                       COALESCE(NULLIF(r.observacion, ''), '—') AS observacion,
+                       {$contexto}
                 FROM cuentas_corrientes_recibos r
                 LEFT JOIN clientes c ON c.id = r.id_cliente
                 WHERE DATE(r.fecha) BETWEEN :desde AND :hasta
                 ORDER BY r.fecha DESC";
         $filas = $this->consultar($sql, $this->parametrosFechas($filtros));
+
+        return $filas;
+    }
+
+    private function saldosAFavor(): array
+    {
+        $contexto = $this->seleccionContexto('r');
+        $grupoContexto = $this->grupoContexto('r');
+        $sql = "SELECT TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
+                       SUM(CASE
+                           WHEN r.tipo = 'PAGO_CUENTA' THEN r.saldo_favor_generado
+                           WHEN r.tipo = 'APLICACION' THEN -r.monto
+                           ELSE 0
+                       END) AS saldo,
+                       {$contexto}
+                FROM cuentas_corrientes_recibos r
+                INNER JOIN clientes c ON c.id = r.id_cliente
+                GROUP BY c.id, c.nombre, c.apellido, {$grupoContexto}
+                HAVING saldo > 0.00001
+                ORDER BY saldo DESC, cliente ASC";
+        $filas = $this->consultar($sql);
 
         return $filas;
     }
@@ -327,14 +355,17 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function ventasCliente(array $filtros): array
     {
+        $contexto = $this->seleccionContexto('v');
+        $grupoContexto = $this->grupoContexto('v');
         $sql = "SELECT TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        COUNT(v.id) AS ventas,
-                       SUM(v.total) AS total
+                       SUM(v.total) AS total,
+                       {$contexto}
                 FROM ventas v
                 INNER JOIN clientes c ON c.id = v.id_cliente
                 WHERE DATE(v.fecha) BETWEEN :desde AND :hasta
                   AND (:cliente = '' OR CONCAT_WS(' ', c.nombre, c.apellido) LIKE :cliente_busqueda)
-                GROUP BY c.id, c.nombre, c.apellido
+                GROUP BY c.id, c.nombre, c.apellido, {$grupoContexto}
                 ORDER BY total DESC, cliente ASC";
         $parametros = $this->parametrosFechas($filtros);
         $parametros['cliente'] = (string) $filtros['cliente'];
@@ -346,16 +377,19 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function ventasProducto(array $filtros): array
     {
+        $contexto = $this->seleccionContexto('v');
+        $grupoContexto = $this->grupoContexto('v');
         $sql = "SELECT COALESCE(NULLIF(p.cod_barras, ''), '—') AS codigo,
                        p.nombre AS producto,
                        SUM(dv.cantidad) AS cantidad,
-                       SUM(dv.subtotal) AS total
+                       SUM(dv.subtotal) AS total,
+                       {$contexto}
                 FROM detalle_venta dv
                 INNER JOIN ventas v ON v.id = dv.id_venta
                 INNER JOIN productos p ON p.id = dv.id_producto
                 WHERE DATE(v.fecha) BETWEEN :desde AND :hasta
                   AND (:producto = '' OR CONCAT_WS(' ', p.cod_barras, p.nombre) LIKE :producto_busqueda)
-                GROUP BY p.id, p.cod_barras, p.nombre
+                GROUP BY p.id, p.cod_barras, p.nombre, {$grupoContexto}
                 ORDER BY total DESC, producto ASC";
         $parametros = $this->parametrosFechas($filtros);
         $parametros['producto'] = (string) $filtros['producto'];
@@ -375,15 +409,18 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function ventasFormaPago(array $filtros): array
     {
+        $contexto = $this->seleccionContexto('v');
+        $grupoContexto = $this->grupoContexto('v');
         $sql = "SELECT COALESCE(fp.nombre,
                                CASE WHEN v.plan_pago = 'CUENTA_CORRIENTE' THEN 'Cuenta Corriente' ELSE 'Sin especificar' END
                        ) AS forma_pago,
                        COUNT(v.id) AS ventas,
-                       SUM(v.total) AS total
+                       SUM(v.total) AS total,
+                       {$contexto}
                 FROM ventas v
                 LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago
                 WHERE DATE(v.fecha) BETWEEN :desde AND :hasta
-                GROUP BY forma_pago
+                GROUP BY forma_pago, {$grupoContexto}
                 ORDER BY total DESC, forma_pago ASC";
         $filas = $this->consultar($sql, $this->parametrosFechas($filtros));
 
@@ -420,11 +457,13 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function sqlCuotas(string $condicion): string
     {
+        $contexto = $this->seleccionContexto('cc');
         $sql = "SELECT TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        cc.concepto,
                        CASE WHEN cc.id_venta IS NULL THEN '—' ELSE CONCAT('#', cc.id_venta) END AS comprobante,
                        q.vencimiento,
-                       GREATEST(q.monto - q.pagado, 0) AS importe
+                       GREATEST(q.monto - q.pagado, 0) AS importe,
+                       {$contexto}
                 FROM cuentas_corrientes_cuotas q
                 INNER JOIN cuentas_corrientes cc ON cc.id = q.id_cuenta
                 INNER JOIN clientes c ON c.id = cc.id_cliente
@@ -436,12 +475,14 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
 
     private function sqlVentas(string $condicion): string
     {
+        $contexto = $this->seleccionContexto('v');
         $sql = "SELECT v.fecha,
                        CONCAT('#', v.id) AS comprobante,
                        TRIM(CONCAT_WS(' ', c.nombre, NULLIF(c.apellido, ''))) AS cliente,
                        CASE WHEN v.plan_pago = 'CUENTA_CORRIENTE' THEN 'Cuenta Corriente' ELSE 'Contado' END AS plan,
                        COALESCE(fp.nombre, 'Sin especificar') AS forma_pago,
-                       v.total
+                       v.total,
+                       {$contexto}
                 FROM ventas v
                 INNER JOIN clientes c ON c.id = v.id_cliente
                 LEFT JOIN formas_pago fp ON fp.id = v.id_forma_pago
@@ -449,6 +490,45 @@ final class MySQLReporteExportacionRepository implements ReporteExportacionRepos
                 ORDER BY v.fecha DESC";
 
         return $sql;
+    }
+
+    private function seleccionContexto(string $alias): string
+    {
+        $columnas = $this->columnasContexto();
+        $seleccion = implode(', ', array_map(
+            static fn (string $columna): string => $alias.'.'.$columna.' AS '.$columna,
+            $columnas
+        ));
+
+        return $seleccion;
+    }
+
+    private function grupoContexto(string $alias): string
+    {
+        $columnas = $this->columnasContexto();
+        $grupo = implode(', ', array_map(
+            static fn (string $columna): string => $alias.'.'.$columna,
+            $columnas
+        ));
+
+        return $grupo;
+    }
+
+    /** @return string[] */
+    private function columnasContexto(): array
+    {
+        $columnas = [
+            'moneda_id',
+            'moneda_codigo',
+            'moneda_nombre',
+            'moneda_simbolo',
+            'moneda_decimales',
+            'moneda_separador_decimal',
+            'moneda_separador_miles',
+            'moneda_posicion_simbolo',
+        ];
+
+        return $columnas;
     }
 
     /**

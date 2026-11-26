@@ -9,8 +9,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Ventas\Backups\Application\GenerarRespaldoSistema;
-use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Backups\Application\GestionarBackups;
+use Throwable;
 
 final class CrearBackupJob
 {
@@ -23,10 +23,14 @@ final class CrearBackupJob
     {
     }
 
-    public function handle(Container $container, EstadoJobStore $estado): void
+    public function handle(GestionarBackups $backups, EstadoJobStore $estado): void
     {
-        $estado->actualizar($this->jobId, 'procesando', 50, 'Dependencias de backup resueltas.');
-        $container->get(GenerarRespaldoSistema::class);
-        $estado->actualizar($this->jobId, 'completado', 100, 'Backup real no ejecutado por restriccion de la fase.');
+        $estado->actualizar($this->jobId, 'procesando', 10, 'Procesando backup...');
+        try {
+            $resultado = $backups->crear();
+            $estado->actualizar($this->jobId, 'completado', 100, 'Backup creado correctamente.', $resultado['nombre'] ?? $resultado['archivo'] ?? null);
+        } catch (Throwable) {
+            $estado->actualizar($this->jobId, 'error', 100, 'No se pudo completar la operación de backup. Revisá su configuración.');
+        }
     }
 }

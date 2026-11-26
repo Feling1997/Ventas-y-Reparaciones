@@ -65,13 +65,13 @@ final class GenerarCsvBalanzaSystel
     {
         $plu = trim((string) ($producto['codigo'] ?? ''));
         $nombre = $this->limpiarTexto((string) ($producto['producto'] ?? ''));
-        $precio = (float) ($producto['precio'] ?? 0);
+        $precio = $this->normalizarPrecio((string) ($producto['precio'] ?? '0'));
         $activo = (int) ($producto['activo'] ?? 0) === 1;
         $pluValido = preg_match('/^\d{1,'.self::LONGITUD_MAXIMA_PLU.'}$/', $plu) === 1;
         $fila = null;
 
-        if ($activo && $pluValido && $nombre !== '' && $precio > 0) {
-            $precioCsv = number_format($precio, 2, '.', '');
+        if ($activo && $pluValido && $nombre !== '' && bccomp($precio, '0', 30) === 1) {
+            $precioCsv = bcadd($precio, '0.005', 2);
             $fila = [
                 trim((string) ($producto['categoria'] ?? '')),
                 $plu,
@@ -85,6 +85,14 @@ final class GenerarCsvBalanzaSystel
         }
 
         return $fila;
+    }
+
+    private function normalizarPrecio(string $precio): string
+    {
+        $limpio = trim($precio);
+        $normalizado = preg_match('/^-?\d+(?:\.\d+)?$/D', $limpio) === 1 ? $limpio : '0';
+
+        return $normalizado;
     }
 
     /**

@@ -16,6 +16,8 @@ interface ConfiguracionRepository
 
     public function obtenerAuth(): array;
 
+    public function stockGeneralHabilitado(): bool;
+
     /**
      * @param array<string, mixed> $datos
      */

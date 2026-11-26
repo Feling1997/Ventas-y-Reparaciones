@@ -15,13 +15,25 @@ final class MySQLImportacionLogRepository implements ImportacionLogRepository
 
     public function guardarLog(int $idUsuario, string $archivo, array $resumen): void
     {
-        $statement = $this->pdo->prepare("INSERT INTO importaciones_productos_log (id_usuario, archivo, nuevos, actualizados, omitidos) VALUES (?, ?, ?, ?, ?)");
-        $statement->execute([
-            $idUsuario > 0 ? $idUsuario : null,
-            substr($archivo, 0, 255),
-            (int) ($resumen["nuevos"] ?? 0),
-            (int) ($resumen["actualizados"] ?? 0),
-            (int) ($resumen["omitidos"] ?? 0),
-        ]);
+        $tablaExiste = $this->tablaLogExiste();
+
+        if ($tablaExiste) {
+            $statement = $this->pdo->prepare("INSERT INTO importaciones_productos_log (id_usuario, archivo, nuevos, actualizados, omitidos) VALUES (?, ?, ?, ?, ?)");
+            $statement->execute([
+                $idUsuario > 0 ? $idUsuario : null,
+                substr($archivo, 0, 255),
+                (int) ($resumen["nuevos"] ?? 0),
+                (int) ($resumen["actualizados"] ?? 0),
+                (int) ($resumen["omitidos"] ?? 0),
+            ]);
+        }
+    }
+
+    private function tablaLogExiste(): bool
+    {
+        $statement = $this->pdo->query("SHOW TABLES LIKE 'importaciones_productos_log'");
+        $resultado = $statement !== false && $statement->fetchColumn() !== false;
+
+        return $resultado;
     }
 }

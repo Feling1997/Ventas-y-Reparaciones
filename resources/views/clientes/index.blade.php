@@ -81,7 +81,9 @@
         <div class="dato">Inactivos <strong id="clientes-inactivos">0</strong></div>
     </section>
 
-    <section class="filter-strip erp-card">
+    <form class="filter-strip erp-card" id="filtros-clientes" method="get" action="{{ route('clientes.index') }}">
+        <input name="sort" type="hidden" value="{{ $sort }}">
+        <input name="direction" type="hidden" value="{{ $direction }}">
         <div class="filtros-campos">
         <label for="buscar-cliente">Buscar
             <input id="buscar-cliente" name="q" type="search" value="{{ $q }}" data-orden-filtro autocomplete="off" placeholder="Nombre, documento, teléfono o email">
@@ -97,8 +99,11 @@
         <div class="filtros-acciones">
             <button type="button" id="limpiar-clientes">Limpiar</button>
         </div>
-    </section>
+    </form>
 
+    <div id="listado-clientes">
+    @fragment('listado')
+    <script id="datos-clientes-listado" type="application/json">@json($clientesIniciales)</script>
     <div class="fill-panel table-responsive">
         <table>
             <thead>
@@ -115,6 +120,8 @@
             </thead>
             <tbody id="resultados-clientes"></tbody>
         </table>
+    </div>
+    @endfragment
     </div>
 </div>
 
@@ -178,6 +185,7 @@
         </div>
     </div>
 </div>
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
@@ -192,7 +200,7 @@
     const estadoGuardado = document.getElementById('estado-guardar-cliente');
     const clientesIniciales = @json($clientesIniciales);
     let clientes = clientesIniciales;
-    let temporizador = null;
+    let listadoAjaxClientes = null;
 
     const texto = (valor) => document.createTextNode(valor ?? '');
 
@@ -223,7 +231,7 @@
             }
 
             fila.append(nombre);
-            fila.append(celda([cliente.tipo_documento, cliente.numero_documento].filter(Boolean).join(' ')));
+            fila.append(celda(window.sistemaPresentacionVisual.documento(cliente.tipo_documento, cliente.numero_documento)));
             fila.append(celda([cliente.telefono, cliente.celular].filter(Boolean).join(' · ')));
             fila.append(celda([cliente.direccion, cliente.ciudad, cliente.provincia].filter(Boolean).join(', ')));
             fila.append(celda(cliente.lista_precio || 'Sin asignar'));
@@ -318,25 +326,18 @@
         estadoGuardado.textContent = '';
     };
 
-    const buscar = async () => {
-        const respuesta = await fetch(`{{ route('clientes.buscar') }}?q=${encodeURIComponent(buscador.value.trim())}&sort={{ $sort }}&direction={{ $direction }}`, {
-            headers: { 'Accept': 'application/json' },
-        });
-        const payload = await respuesta.json();
-        clientes = respuesta.ok ? payload.data : [];
-        renderizar();
-    };
-
-    buscador.addEventListener('input', () => {
-        window.clearTimeout(temporizador);
-        temporizador = window.setTimeout(buscar, 250);
-    });
-    filtroEstado.addEventListener('change', renderizar);
-    document.getElementById('limpiar-clientes').addEventListener('click', () => {
-        buscador.value = '';
-        filtroEstado.value = '';
-        clientes = clientesIniciales;
-        renderizar();
+    listadoAjaxClientes = window.crearListadoAjax({
+        formulario: '#filtros-clientes',
+        contenedor: '#listado-clientes',
+        limpiar: '#limpiar-clientes',
+        filtrosInmediatos: 'select',
+        filtrosConDemora: 'input[type="search"]',
+        selectores: ['thead', '#datos-clientes-listado'],
+        despuesActualizar: (documento) => {
+            const datos = documento.getElementById('datos-clientes-listado');
+            clientes = datos !== null ? JSON.parse(datos.textContent || '[]') : [];
+            renderizar();
+        },
     });
     document.getElementById('limpiar-form-cliente').addEventListener('click', () => {
         limpiarFormulario();
@@ -391,7 +392,7 @@
                 datos.set('activo', control.checked ? '1' : '0');
                 datos.set('_method', 'PUT');
 
-                const respuesta = await fetch(`{{ url('/clientes') }}/${cliente.id}`, {
+                const respuesta = await window.operacionesERP.solicitar(`{{ url('/clientes') }}/${cliente.id}`, {
                     method: 'POST',
                     headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
                     body: datos,
@@ -426,7 +427,7 @@
         }
 
         if (eliminar && window.confirm('¿Eliminar este cliente comercial?')) {
-            const respuesta = await fetch(`{{ url('/clientes') }}/${eliminar.dataset.eliminarCliente}`, {
+            const respuesta = await window.operacionesERP.solicitar(`{{ url('/clientes') }}/${eliminar.dataset.eliminarCliente}`, {
                 method: 'DELETE',
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
             });
@@ -462,14 +463,13 @@
             datos.append('_method', 'PUT');
         }
 
-        const respuesta = await fetch(id === '' ? '{{ route('clientes.store') }}' : `{{ url('/clientes') }}/${id}`, {
+        const respuesta = await window.operacionesERP.solicitar(id === '' ? '{{ route('clientes.store') }}' : `{{ url('/clientes') }}/${id}`, {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
             body: datos,
         });
         const payload = await respuesta.json();
         const mensaje = payload.mensaje || (respuesta.ok ? 'Cliente guardado.' : 'No se pudo guardar.');
-        estadoGuardado.textContent = mensaje;
         window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
 
         if (respuesta.ok) {

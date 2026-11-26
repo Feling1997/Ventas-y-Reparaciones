@@ -9,6 +9,7 @@ use Ventas\Stock\Application\BuscarStockPorId;
 use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class AgregarItemCarritoVenta
 {
@@ -17,16 +18,17 @@ final class AgregarItemCarritoVenta
         private readonly ProductoRepository $productoRepository,
         private readonly ObtenerProductoParaVenta $obtenerProductoParaVenta,
         private readonly BuscarStockPorId $buscarStockPorId,
-        private readonly ConfiguracionVentaRepository $configuracionVentaRepository
+        private readonly ConfiguracionVentaRepository $configuracionVentaRepository,
+        private readonly CalculadoraImportesVenta $calculadoraImportes
     ) {
     }
 
     public function ejecutar(
         int $idProducto,
         float $cantidad,
-        float $descuento,
+        string $descuento,
         string $precioManualRaw,
-        float $precioManual,
+        string $precioManual,
         bool $aplicarListaExistente,
         string $buscarProducto,
         int $idListaPrecio
@@ -41,7 +43,7 @@ final class AgregarItemCarritoVenta
         $idProducto = (int) $datosProducto['id_producto'];
         $cantidad = (float) $datosProducto['cantidad'];
         $precioManualRaw = (string) $datosProducto['precio_manual_raw'];
-        $precioManual = (float) $datosProducto['precio_manual'];
+        $precioManual = (string) $datosProducto['precio_manual'];
 
         if ($idProducto <= 0 || $cantidad <= 0) {
             $resultado['error'] = 'Producto o cantidad invalidos.';
@@ -54,11 +56,12 @@ final class AgregarItemCarritoVenta
             } else {
                 $carrito = $resultado['carrito'];
                 $precioListaInfo = $this->productoRepository->obtenerPrecioPorLista($idProducto, $idListaPrecio);
-                $precioLista = $precioListaInfo !== null ? (float) $precioListaInfo['precio'] : null;
-                $usaPrecioManual = $precioManualRaw !== '' && $precioManual >= 0;
-                $precioUnitario = $usaPrecioManual ? $precioManual : (float) $precioLista;
+                $precioLista = $precioListaInfo !== null ? (string) $precioListaInfo['precio'] : null;
+                $usaPrecioManual = $precioManualRaw !== ''
+                    && $this->calculadoraImportes->comparar($precioManual, '0') >= 0;
+                $precioUnitario = $usaPrecioManual ? $precioManual : (string) $precioLista;
 
-                if (!$usaPrecioManual && ($precioLista === null || $precioLista <= 0)) {
+                if (! $usaPrecioManual && $precioLista === null) {
                     $resultado['error'] = 'El producto no tiene precio cargado en la lista seleccionada.';
                 } else {
                     $factor = $this->normalizarMinimoCero((float) ($producto['factor_conversion'] ?? 0));
@@ -70,6 +73,7 @@ final class AgregarItemCarritoVenta
                     } else {
                         $carrito = $this->actualizarPreciosExistentes($carrito, $aplicarListaExistente, $idListaPrecio);
                         $carrito[] = [
+                            'clave_detalle' => bin2hex(random_bytes(16)),
                             'id_producto' => $idProducto,
                             'nombre' => (string) $producto['nombre'],
                             'cantidad' => $cantidad,
@@ -94,7 +98,7 @@ final class AgregarItemCarritoVenta
         int $idProducto,
         float $cantidad,
         string $precioManualRaw,
-        float $precioManual,
+        string $precioManual,
         string $buscarProducto,
         int $idListaPrecio,
         array $configBalanza
@@ -124,8 +128,8 @@ final class AgregarItemCarritoVenta
             $datos['id_producto'] = (int) $codigoBalanza['producto']['id'];
             $datos['cantidad'] = (float) $codigoBalanza['cantidad'];
 
-            if ((string) $datos['precio_manual_raw'] === '' && (float) $codigoBalanza['precio_unit'] > 0) {
-                $datos['precio_manual'] = (float) $codigoBalanza['precio_unit'];
+            if ((string) $datos['precio_manual_raw'] === '' && $this->calculadoraImportes->comparar((string) $codigoBalanza['precio_unit'], '0') === 1) {
+                $datos['precio_manual'] = (string) $codigoBalanza['precio_unit'];
                 $datos['precio_manual_raw'] = (string) $codigoBalanza['precio_unit'];
             }
         }
@@ -192,7 +196,7 @@ final class AgregarItemCarritoVenta
 
             if ($producto !== null && $raw > 0) {
                 $precioListaInfo = $this->productoRepository->obtenerPrecioPorLista((int) $producto['id'], $idListaPrecio);
-                $precioUnitario = $precioListaInfo !== null ? (float) $precioListaInfo['precio'] : (float) ($producto['precio_final'] ?? 0);
+                $precioUnitario = $precioListaInfo !== null ? (string) $precioListaInfo['precio'] : (string) ($producto['precio_final'] ?? '0');
                 $candidatos = $this->candidatosBalanza($raw, $precioUnitario, $configBalanza);
 
                 foreach ($candidatos as $candidato) {
@@ -204,12 +208,13 @@ final class AgregarItemCarritoVenta
         return $resultado;
     }
 
-    private function candidatosBalanza(int $raw, float $precioUnitario, array $configBalanza): array
+    private function candidatosBalanza(int $raw, string $precioUnitario, array $configBalanza): array
     {
         $candidatos = [];
-        $cantidad = $raw / (10 ** (int) ($configBalanza['valor_decimales'] ?? 3));
+        $divisorCantidad = '1'.str_repeat('0', (int) ($configBalanza['valor_decimales'] ?? 3));
+        $cantidad = $this->calculadoraImportes->dividir((string) $raw, $divisorCantidad, 8);
 
-        if ($cantidad > 0) {
+        if ($this->calculadoraImportes->comparar($cantidad, '0') === 1) {
             $candidatos[] = [
                 'modo' => 'cantidad',
                 'cantidad' => $cantidad,
@@ -217,11 +222,12 @@ final class AgregarItemCarritoVenta
             ];
         }
 
-        if ($precioUnitario > 0) {
-            $importe = $raw / (10 ** (int) ($configBalanza['importe_decimales'] ?? 2));
-            $cantidadImporte = $importe / $precioUnitario;
+        if ($this->calculadoraImportes->comparar($precioUnitario, '0') === 1) {
+            $divisorImporte = '1'.str_repeat('0', (int) ($configBalanza['importe_decimales'] ?? 2));
+            $importe = $this->calculadoraImportes->dividir((string) $raw, $divisorImporte, 30);
+            $cantidadImporte = $this->calculadoraImportes->dividir($importe, $precioUnitario, 8);
 
-            if ($cantidadImporte > 0) {
+            if ($this->calculadoraImportes->comparar($cantidadImporte, '0') === 1) {
                 $candidatos[] = [
                     'modo' => 'importe',
                     'cantidad' => $cantidadImporte,
@@ -276,7 +282,7 @@ final class AgregarItemCarritoVenta
                     'score' => $score,
                     'producto' => $producto,
                     'cantidad' => (float) $candidato['cantidad'],
-                    'precio_unit' => (float) $candidato['precio_unit'],
+                    'precio_unit' => (string) $candidato['precio_unit'],
                     'modo' => $modoCandidato,
                 ];
             }
@@ -327,9 +333,9 @@ final class AgregarItemCarritoVenta
         if ($aplicarListaExistente) {
             foreach ($actualizado as $indice => $item) {
                 $precioListaItemInfo = $this->productoRepository->obtenerPrecioPorLista((int) $item['id_producto'], $idListaPrecio);
-                $precioListaItem = $precioListaItemInfo !== null ? (float) $precioListaItemInfo['precio'] : null;
+                $precioListaItem = $precioListaItemInfo !== null ? (string) $precioListaItemInfo['precio'] : null;
 
-                if ($precioListaItem !== null && $precioListaItem > 0) {
+                if ($precioListaItem !== null && $this->calculadoraImportes->comparar($precioListaItem, '0') >= 0) {
                     $actualizado[$indice]['precio_unit'] = $precioListaItem;
                 }
             }
@@ -364,12 +370,12 @@ final class AgregarItemCarritoVenta
         return $consumo;
     }
 
-    private function normalizarDescuento(float $descuento): float
+    private function normalizarDescuento(string $descuento): string
     {
-        $normalizado = $this->normalizarMinimoCero($descuento);
+        $normalizado = $this->calculadoraImportes->normalizarPorcentaje($descuento);
 
-        if ($normalizado > 100) {
-            $normalizado = 100;
+        if ($this->calculadoraImportes->comparar($normalizado, '100') === 1) {
+            $normalizado = '100';
         }
 
         return $normalizado;

@@ -11,10 +11,10 @@ final class DetalleVenta
         private readonly int $idVenta,
         private readonly int $idProducto,
         private readonly float $cantidad,
-        private readonly float $precioUnit,
-        private readonly float $costoUnit,
+        private readonly string $precioUnit,
+        private readonly string $costoUnit,
         private readonly float $descuento,
-        private readonly float $subtotal
+        private readonly string $subtotal
     ) {
     }
 
@@ -38,12 +38,12 @@ final class DetalleVenta
         return $this->cantidad;
     }
 
-    public function precioUnit(): float
+    public function precioUnit(): string
     {
         return $this->precioUnit;
     }
 
-    public function costoUnit(): float
+    public function costoUnit(): string
     {
         return $this->costoUnit;
     }
@@ -53,7 +53,7 @@ final class DetalleVenta
         return $this->descuento;
     }
 
-    public function subtotal(): float
+    public function subtotal(): string
     {
         return $this->subtotal;
     }

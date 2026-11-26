@@ -9,7 +9,11 @@ use Ventas\Exportaciones\Domain\Repositorios\ReporteExportacionRepository;
 
 final class GenerarReporteExportacion
 {
-    public function __construct(private readonly ReporteExportacionRepository $repository) {}
+    public function __construct(
+        private readonly ReporteExportacionRepository $repository,
+        private readonly PrepararPresentacionMonetariaReporte $prepararPresentacionMonetaria
+    ) {
+    }
 
     /**
      * @return array<int, array<string, mixed>>
@@ -64,6 +68,7 @@ final class GenerarReporteExportacion
                     ['id' => 'cuentas-vencidas', 'titulo' => 'Cuentas vencidas', 'icono' => 'bi-calendar-x'],
                     ['id' => 'proximos-vencimientos', 'titulo' => 'Próximos vencimientos', 'icono' => 'bi-calendar-event'],
                     ['id' => 'saldos-pendientes', 'titulo' => 'Saldos pendientes', 'icono' => 'bi-hourglass-split'],
+                    ['id' => 'saldos-a-favor', 'titulo' => 'Saldos a favor', 'icono' => 'bi-piggy-bank'],
                     ['id' => 'cobros-realizados', 'titulo' => 'Cobros realizados', 'icono' => 'bi-cash-coin'],
                 ],
             ],
@@ -99,18 +104,44 @@ final class GenerarReporteExportacion
 
         $filtrosNormalizados = $this->normalizarFiltros($filtros);
         $filas = $this->repository->obtener($reporte, $filtrosNormalizados);
-        $totales = $this->calcularTotales($filas, $definicion['columnas']);
+        $presentacion = $this->prepararPresentacionMonetaria->ejecutar(
+            $reporte,
+            $filas,
+            $definicion['columnas']
+        );
+        $columnas = $this->agregarColumnaMonedaSiCorresponde(
+            $definicion['columnas'],
+            $presentacion['totales_monetarios']
+        );
         $resultado = [
             'id' => $reporte,
             'titulo' => $definicion['titulo'],
-            'columnas' => $definicion['columnas'],
-            'filas' => $filas,
-            'totales' => $totales,
+            'columnas' => $columnas,
+            'filas' => $presentacion['filas'],
+            'totales' => $presentacion['totales'],
+            'totales_monetarios' => $presentacion['totales_monetarios'],
             'filtros' => $filtrosNormalizados,
             'nota' => (string) ($definicion['nota'] ?? ''),
         ];
 
         return $resultado;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $columnas
+     * @param array<int, array<string, mixed>> $totalesMonetarios
+     * @return array<int, array<string, mixed>>
+     */
+    private function agregarColumnaMonedaSiCorresponde(array $columnas, array $totalesMonetarios): array
+    {
+        $claves = array_column($columnas, 'clave');
+        $requiereMoneda = count($totalesMonetarios) > 1 && ! in_array('moneda', $claves, true);
+
+        if ($requiereMoneda) {
+            $columnas[] = ['clave' => 'moneda', 'etiqueta' => 'Moneda', 'tipo' => 'texto'];
+        }
+
+        return $columnas;
     }
 
     /**
@@ -243,6 +274,13 @@ final class GenerarReporteExportacion
                     ['clave' => 'saldo', 'etiqueta' => 'Saldo pendiente', 'tipo' => 'moneda', 'total' => true],
                 ],
             ],
+            'saldos-a-favor' => [
+                'titulo' => 'Saldos a favor',
+                'columnas' => [
+                    ['clave' => 'cliente', 'etiqueta' => 'Cliente', 'tipo' => 'texto'],
+                    ['clave' => 'saldo', 'etiqueta' => 'Saldo a favor', 'tipo' => 'moneda', 'total' => true],
+                ],
+            ],
             'cobros-realizados' => [
                 'titulo' => 'Cobros realizados',
                 'columnas' => [
@@ -367,25 +405,4 @@ final class GenerarReporteExportacion
         return $normalizados;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $filas
-     * @param  array<int, array<string, mixed>>  $columnas
-     * @return array<string, float>
-     */
-    private function calcularTotales(array $filas, array $columnas): array
-    {
-        $totales = [];
-
-        foreach ($columnas as $columna) {
-            if (($columna['total'] ?? false) === true) {
-                $clave = (string) $columna['clave'];
-                $totales[$clave] = array_sum(array_map(
-                    static fn (array $fila): float => (float) ($fila[$clave] ?? 0),
-                    $filas
-                ));
-            }
-        }
-
-        return $totales;
-    }
 }

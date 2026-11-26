@@ -7,7 +7,8 @@ namespace Ventas\Sistema\Application;
 use Ventas\Instalacion\Application\VerificarInstalacion;
 use Ventas\Reparaciones\Application\ObtenerSaludReparaciones;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
+use Ventas\Backups\Application\ConsultarEstadoBackups;
+use Ventas\Reparaciones\Infrastructure\Models\AuditoriaReparacionModel;
 use Throwable;
 
 final class GenerarDiagnosticoSistema
@@ -15,6 +16,8 @@ final class GenerarDiagnosticoSistema
     public function __construct(
         private readonly VerificarInstalacion $instalacion,
         private readonly ObtenerSaludReparaciones $saludReparaciones,
+        private readonly ConsultarEstadoBackups $estadoBackups,
+        private readonly PresentarDiagnosticoSistema $presentador,
     ) {
     }
 
@@ -31,7 +34,7 @@ final class GenerarDiagnosticoSistema
         $resultado = [
             'nombre' => (string) config('sistema.nombre'),
             'version' => (string) config('sistema.version'),
-            'estado_general' => $this->estadoGeneral($instalacion, $migraciones, $backups, $salud),
+            'estado_general' => 'PENDIENTE',
             'modo' => (string) config('reparaciones.modo', config('sistema.modo', 'laravel')),
             'php' => $instalacion['php'],
             'extensiones' => $instalacion['extensiones'],
@@ -43,7 +46,11 @@ final class GenerarDiagnosticoSistema
             'salud' => $salud,
         ];
 
-        return $resultado;
+        $resultado['incidentes_criticos'] = AuditoriaReparacionModel::query()->where('severidad', 'critico')->latest()->limit(50)->get(['created_at', 'accion', 'mensaje', 'severidad'])->map(static fn ($evento): array => [
+            'fecha' => (string) $evento->created_at, 'accion' => $evento->accion, 'mensaje' => $evento->mensaje, 'severidad' => $evento->severidad,
+        ])->all();
+
+        return $this->presentador->ejecutar($resultado);
     }
 
     /**
@@ -108,17 +115,7 @@ final class GenerarDiagnosticoSistema
      */
     private function backups(): array
     {
-        $ruta = base_path('../backups');
-        $archivos = File::exists($ruta) ? File::files($ruta) : [];
-        $directorios = File::exists($ruta) ? File::directories($ruta) : [];
-        $datos = [
-            'estado' => File::exists($ruta) ? 'OK' : 'WARNING',
-            'ruta' => $ruta,
-            'archivos_json' => collect($archivos)->filter(static fn ($archivo): bool => $archivo->getExtension() === 'json')->count(),
-            'directorios' => count($directorios),
-        ];
-
-        return $datos;
+        return $this->estadoBackups->ejecutar();
     }
 
     /**
@@ -137,42 +134,4 @@ final class GenerarDiagnosticoSistema
         return $datos;
     }
 
-    /**
-     * @param array<string, mixed> $instalacion
-     * @param array<string, mixed> $migraciones
-     * @param array<string, mixed> $backups
-     * @param array<string, mixed> $salud
-     */
-    private function estadoGeneral(array $instalacion, array $migraciones, array $backups, array $salud): string
-    {
-        $estados = collect([$instalacion, $migraciones, $backups, $salud])->flatMap(fn (array $item): array => $this->extraerEstados($item));
-        $estado = 'OK';
-
-        if ($estados->contains('ERROR')) {
-            $estado = 'ERROR';
-        } elseif ($estados->contains('WARNING') || $estados->contains('PENDIENTE')) {
-            $estado = 'WARNING';
-        }
-
-        return $estado;
-    }
-
-    /**
-     * @param array<string, mixed> $datos
-     * @return array<int, string>
-     */
-    private function extraerEstados(array $datos): array
-    {
-        $estados = [];
-
-        foreach ($datos as $clave => $valor) {
-            if ($clave === 'estado' && is_string($valor)) {
-                $estados[] = $valor;
-            } elseif (is_array($valor)) {
-                $estados = array_merge($estados, $this->extraerEstados($valor));
-            }
-        }
-
-        return $estados;
-    }
 }

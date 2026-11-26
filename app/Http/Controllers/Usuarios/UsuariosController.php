@@ -19,6 +19,7 @@ use Ventas\Core\Usuarios\Application\EliminarUsuarioCore;
 use Ventas\Core\Usuarios\Application\GuardarUsuarioCore;
 use Ventas\Core\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Core\Usuarios\Application\ListarPanelUsuarios;
+use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
 
 final class UsuariosController extends Controller
 {
@@ -143,42 +144,86 @@ final class UsuariosController extends Controller
         return $respuesta;
     }
 
-    public function storeRol(Request $request, GuardarRol $guardarRol): JsonResponse
+    public function storeRol(
+        Request $request,
+        GuardarRol $guardarRol,
+        VerificarUsuarioSistema $verificarUsuarioSistema
+    ): JsonResponse
     {
-        $respuesta = response()->json($guardarRol->ejecutar($this->datosRol($request)), 201);
+        $esSistema = $verificarUsuarioSistema->ejecutar($this->actorId($request));
+        $respuesta = $esSistema
+            ? response()->json($guardarRol->ejecutar($this->datosRol($request)), 201)
+            : response()->json(['ok' => false, 'message' => 'Acción reservada al usuario Sistema.'], 403);
 
         return $respuesta;
     }
 
-    public function updateRol(int $id, Request $request, GuardarRol $guardarRol): JsonResponse
+    public function updateRol(
+        int $id,
+        Request $request,
+        GuardarRol $guardarRol,
+        VerificarUsuarioSistema $verificarUsuarioSistema
+    ): JsonResponse
     {
         $datos = $this->datosRol($request);
         $datos['id'] = $id;
-        $respuesta = response()->json($guardarRol->ejecutar($datos));
+        $esSistema = $verificarUsuarioSistema->ejecutar($this->actorId($request));
+        $respuesta = $esSistema
+            ? response()->json($guardarRol->ejecutar($datos))
+            : response()->json(['ok' => false, 'message' => 'Acción reservada al usuario Sistema.'], 403);
 
         return $respuesta;
     }
 
-    public function destroyRol(int $id, DesactivarRol $desactivarRol): JsonResponse
+    public function destroyRol(
+        int $id,
+        Request $request,
+        DesactivarRol $desactivarRol,
+        VerificarUsuarioSistema $verificarUsuarioSistema
+    ): JsonResponse
     {
-        $ok = $desactivarRol->ejecutar($id);
-        $respuesta = response()->json(['ok' => $ok], $ok ? 200 : 404);
+        $esSistema = $verificarUsuarioSistema->ejecutar($this->actorId($request));
+        $ok = $esSistema && $desactivarRol->ejecutar($id);
+        $respuesta = response()->json(
+            ['ok' => $ok, 'message' => $esSistema ? null : 'Acción reservada al usuario Sistema.'],
+            $esSistema ? ($ok ? 200 : 404) : 403
+        );
 
         return $respuesta;
     }
 
-    public function activarPermiso(int $rol, int $permiso, ActivarPermisoRol $activarPermisoRol): JsonResponse
+    public function activarPermiso(
+        int $rol,
+        int $permiso,
+        Request $request,
+        ActivarPermisoRol $activarPermisoRol,
+        VerificarUsuarioSistema $verificarUsuarioSistema
+    ): JsonResponse
     {
-        $ok = $activarPermisoRol->ejecutar($rol, $permiso);
-        $respuesta = response()->json(['ok' => $ok], $ok ? 200 : 404);
+        $esSistema = $verificarUsuarioSistema->ejecutar($this->actorId($request));
+        $ok = $esSistema && $activarPermisoRol->ejecutar($rol, $permiso);
+        $respuesta = response()->json(
+            ['ok' => $ok, 'message' => $esSistema ? null : 'Acción reservada al usuario Sistema.'],
+            $esSistema ? ($ok ? 200 : 404) : 403
+        );
 
         return $respuesta;
     }
 
-    public function quitarPermiso(int $rol, int $permiso, QuitarPermisoRol $quitarPermisoRol): JsonResponse
+    public function quitarPermiso(
+        int $rol,
+        int $permiso,
+        Request $request,
+        QuitarPermisoRol $quitarPermisoRol,
+        VerificarUsuarioSistema $verificarUsuarioSistema
+    ): JsonResponse
     {
-        $ok = $quitarPermisoRol->ejecutar($rol, $permiso);
-        $respuesta = response()->json(['ok' => $ok], $ok ? 200 : 404);
+        $esSistema = $verificarUsuarioSistema->ejecutar($this->actorId($request));
+        $ok = $esSistema && $quitarPermisoRol->ejecutar($rol, $permiso);
+        $respuesta = response()->json(
+            ['ok' => $ok, 'message' => $esSistema ? null : 'Acción reservada al usuario Sistema.'],
+            $esSistema ? ($ok ? 200 : 404) : 403
+        );
 
         return $respuesta;
     }

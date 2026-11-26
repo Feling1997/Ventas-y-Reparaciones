@@ -122,7 +122,13 @@
 
     <section class="resumen">
         <div class="dato">Cuentas <strong id="resumen-cuentas">{{ $resumen['cuentas'] ?? 0 }}</strong></div>
-        <div class="dato">Saldo <strong id="resumen-saldo">$ {{ number_format((float) ($resumen['saldo'] ?? 0), 2, ',', '.') }}</strong></div>
+        <div class="dato">Saldo <strong id="resumen-saldo">
+            @forelse (($resumen['saldos_formateados'] ?? []) as $saldo)
+                <span class="d-block">{{ $saldo['importe'] }}</span>
+            @empty
+                <span>—</span>
+            @endforelse
+        </strong></div>
         <div class="dato">
             <button class="resumen-vencidas" id="abrir-vencidas-cuentas" type="button">
                 Vencidas <strong id="resumen-vencidas">{{ $resumen['vencidas'] ?? 0 }}</strong>
@@ -149,11 +155,18 @@
         </div>
     </form>
 
+    <div id="listado-cuentas">
+    @fragment('listado')
+    <span data-resumen-cuentas hidden>{{ $resumen['cuentas'] ?? 0 }}</span>
+    <span data-resumen-saldo hidden>{{ $resumen['saldo_formateado'] ?? '' }}</span>
+    <span data-resumen-vencidas hidden>{{ $resumen['vencidas'] ?? 0 }}</span>
+    <span data-resumen-proximas hidden>{{ $resumen['proximas'] ?? 0 }}</span>
     <div class="fill-panel table-responsive">
         <table>
             <thead>
                 <tr>
                     <x-tabla-encabezado-ordenable campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
+                    <th>Venta</th>
                     <x-tabla-encabezado-ordenable campo="concepto" etiqueta="Concepto" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="vencimiento" etiqueta="Vencimiento" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="monto" etiqueta="Monto" :sort="$sort" :direction="$direction" />
@@ -165,17 +178,23 @@
             <tbody>
                 @forelse ($cuotas as $cuota)
                     <tr @class(['cuenta-vencida' => (bool) ($cuota['vencida'] ?? false)])>
-                        <td>{{ $cuota['cliente_nombre'] ?? '' }}</td>
-                        <td>{{ $cuota['concepto'] ?? '' }}</td>
+                        <td>
+                            <span class="d-block">{{ $cuota['cliente_nombre'] ?? '' }}</span>
+                            @if (trim((string) ($cuota['cliente_documento'] ?? '')) !== '')
+                                <small class="text-muted">{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::documento($cuota['cliente_tipo_documento'] ?? '', $cuota['cliente_documento']) }}</small>
+                            @endif
+                        </td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::identificador($cuota['id_venta'] ?? null) }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::referenciasComerciales($cuota['concepto'] ?? '') }}</td>
                         <td>{{ $cuota['vencimiento'] ?? '' }}</td>
-                        <td>$ {{ number_format((float) ($cuota['monto'] ?? 0), 2, ',', '.') }}</td>
-                        <td>$ {{ number_format((float) ($cuota['pendiente'] ?? 0), 2, ',', '.') }}</td>
+                        <td>{{ $cuota['monto_formateado'] ?? '' }}</td>
+                        <td>{{ $cuota['pendiente_formateado'] ?? '' }}</td>
                         <td @class(['estado-vencida' => (bool) ($cuota['vencida'] ?? false)])>
                             {{ ($cuota['vencida'] ?? 0) ? 'Vencida' : 'Pendiente' }}
                         </td>
                         <td class="acciones">
                             <div class="acciones-contenido">
-                                @if ((float) ($cuota['pendiente'] ?? 0) > 0)
+                                @if (bccomp((string) ($cuota['pendiente'] ?? '0'), '0', 30) === 1)
                                     <button
                                         class="btn btn-light-action btn-sm"
                                         type="button"
@@ -184,8 +203,12 @@
                                         data-cliente="{{ $cuota['cliente_nombre'] ?? '' }}"
                                         data-venta="{{ (int) ($cuota['id_venta'] ?? 0) }}"
                                         data-fecha="{{ $cuota['vencimiento'] ?? '' }}"
-                                        data-total="{{ (float) ($cuota['monto'] ?? 0) }}"
-                                        data-pendiente="{{ (float) ($cuota['pendiente'] ?? 0) }}"
+                                        data-total="{{ $cuota['monto'] ?? '0' }}"
+                                        data-total-formateado="{{ $cuota['monto_formateado'] ?? '' }}"
+                                        data-pendiente="{{ $cuota['pendiente'] ?? '0' }}"
+                                        data-pendiente-visual="{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimalEntrada((string) ($cuota['pendiente'] ?? '0')) }}"
+                                        data-pendiente-formateado="{{ $cuota['pendiente_formateado'] ?? '' }}"
+                                        data-moneda="{{ $cuota['moneda_codigo'] ?? '' }}"
                                     >Cobrar</button>
                                 @elseif ((int) ($cuota['id_venta'] ?? 0) > 0)
                                     <a
@@ -198,15 +221,17 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">No hay cuotas pendientes para mostrar.</td>
+                        <td colspan="8">No hay cuotas pendientes para mostrar.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 
-    <div id="paginacion-cuentas">
+    <div id="paginacion-cuentas" data-paginacion>
         {{ $cuotas->links() }}
+    </div>
+    @endfragment
     </div>
 </div>
 
@@ -244,13 +269,14 @@
                         <div class="col-6"><span class="text-muted d-block">Cliente</span><strong id="pago-cliente"></strong></div>
                         <div class="col-6"><span class="text-muted d-block">Venta</span><strong id="pago-venta"></strong></div>
                         <div class="col-6"><span class="text-muted d-block">Fecha</span><strong id="pago-fecha"></strong></div>
+                        <div class="col-6"><span class="text-muted d-block">Moneda</span><strong id="pago-moneda"></strong></div>
                         <div class="col-6"><span class="text-muted d-block">Total de la cuota</span><strong id="pago-total-cuota"></strong></div>
                         <div class="col-12"><span class="text-muted d-block">Saldo pendiente</span><strong id="pago-saldo-pendiente"></strong></div>
                     </div>
                 </div>
                 <div class="erp-abm-form-grid">
                 <label>Importe recibido
-                    <input id="pago-importe" name="importe" type="number" min="0.01" step="0.01" required>
+                    <input id="pago-importe" name="importe" type="number" min="0" step="any" required>
                 </label>
                 <label>Forma de pago
                     <select name="forma_pago" id="pago-forma-pago">
@@ -284,15 +310,12 @@
     </div>
 </div>
 <x-impresion-directa />
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
 <script>
 const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-const formFiltrosCuentas = document.getElementById('form-cuentas-corrientes');
-const buscarCuenta = document.getElementById('buscar-cuenta');
-const limpiarCuentas = document.getElementById('limpiar-cuentas');
-const paginacionCuentas = document.getElementById('paginacion-cuentas');
 const panelListadoCuentas = document.querySelector('.cuentas-corrientes-screen .fill-panel');
 const formPagoCuenta = document.getElementById('form-pago-cuenta');
 const estadoPagoCuenta = document.getElementById('estado-pago-cuenta');
@@ -305,19 +328,8 @@ const listaVencidasCuentas = document.getElementById('lista-vencidas-cuentas');
 const estadoVencidasCuentas = document.getElementById('estado-vencidas-cuentas');
 const marcarTodasVencidas = document.getElementById('marcar-todas-vencidas');
 const modalPagoCuenta = bootstrap.Modal.getOrCreateInstance(document.getElementById('panelPagoCuenta'));
-let esperaBusquedaCuenta = null;
-let secuenciaListadoCuentas = 0;
+let listadoAjaxCuentas = null;
 let secuenciaVencidasCuentas = 0;
-
-const formatearMonedaCuenta = (valor) => {
-    const numero = Number(valor || 0);
-    const formateado = numero.toLocaleString('es-AR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-
-    return `$ ${formateado}`;
-};
 
 const actualizarTarjetaCuenta = () => {
     const esTarjeta = formaPagoCuenta.value === 'TARJETA';
@@ -358,7 +370,7 @@ const renderizarVencidasCuentas = (payload) => {
         cliente.textContent = cuenta.cliente || '';
         concepto.textContent = cuenta.concepto || 'Sin concepto';
         vencimiento.textContent = `Vencimiento: ${cuenta.vencimiento || ''}`;
-        importe.textContent = `Importe: ${formatearMonedaCuenta(cuenta.importe)}`;
+        importe.textContent = `Importe: ${cuenta.importe_formateado || ''}`;
         estado.textContent = leida ? 'Leída' : 'Pendiente';
         metadatos.append(vencimiento, importe, estado);
         datos.append(cliente, concepto, metadatos);
@@ -369,7 +381,7 @@ const renderizarVencidasCuentas = (payload) => {
             marcar.type = 'button';
             marcar.textContent = 'Marcar como leída';
             marcar.addEventListener('click', async () => {
-                const respuesta = await fetch(
+                const respuesta = await window.operacionesERP.solicitar(
                     `{{ url('/cuentas-corrientes/vencidas') }}/${cuenta.id_cuota || 0}/leida`,
                     {
                         method: 'POST',
@@ -405,73 +417,36 @@ const refrescarVencidasCuentas = async () => {
     }
 };
 
-const refrescarListadoCuentas = async (urlSolicitada = '') => {
-    const secuenciaActual = ++secuenciaListadoCuentas;
-    const parametros = new URLSearchParams(new FormData(formFiltrosCuentas));
-    parametros.delete('page');
-    const url = urlSolicitada === ''
-        ? `${formFiltrosCuentas.action}?${parametros.toString()}`
-        : urlSolicitada;
-    const respuesta = await fetch(url, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-    });
-    const html = await respuesta.text();
-    const documento = new DOMParser().parseFromString(html, 'text/html');
+const refrescarTodoCuentas = async () => {
+    await Promise.all([
+        listadoAjaxCuentas.actualizar(),
+        refrescarVencidasCuentas(),
+    ]);
+};
 
-    if (respuesta.ok && secuenciaActual === secuenciaListadoCuentas) {
-        const cuerpoNuevo = documento.querySelector('.cuentas-corrientes-screen tbody');
-        const paginacionNueva = documento.querySelector('#paginacion-cuentas');
-        const idsResumen = ['resumen-cuentas', 'resumen-saldo', 'resumen-vencidas', 'resumen-proximas'];
+listadoAjaxCuentas = window.crearListadoAjax({
+    formulario: '#form-cuentas-corrientes',
+    contenedor: '#listado-cuentas',
+    limpiar: '#limpiar-cuentas',
+    filtrosInmediatos: 'select, input[type="date"]',
+    filtrosConDemora: 'input[type="search"]',
+    despuesActualizar: (documento) => {
+        const resumenes = {
+            'resumen-cuentas': '[data-resumen-cuentas]',
+            'resumen-saldo': '[data-resumen-saldo]',
+            'resumen-vencidas': '[data-resumen-vencidas]',
+            'resumen-proximas': '[data-resumen-proximas]',
+        };
 
-        if (cuerpoNuevo !== null) {
-            document.querySelector('.cuentas-corrientes-screen tbody').innerHTML = cuerpoNuevo.innerHTML;
-        }
-
-        if (paginacionNueva !== null) {
-            paginacionCuentas.innerHTML = paginacionNueva.innerHTML;
-        }
-
-        idsResumen.forEach((id) => {
-            const origen = documento.getElementById(id);
+        Object.entries(resumenes).forEach(([id, selector]) => {
+            const origen = documento.querySelector(selector);
             const destino = document.getElementById(id);
 
             if (origen !== null && destino !== null) {
                 destino.textContent = origen.textContent;
             }
         });
-        window.history.replaceState({}, '', url);
-    }
-};
-
-const refrescarTodoCuentas = async () => {
-    await Promise.all([
-        refrescarListadoCuentas(),
-        refrescarVencidasCuentas(),
-    ]);
-};
-
-buscarCuenta.addEventListener('input', () => {
-    window.clearTimeout(esperaBusquedaCuenta);
-    esperaBusquedaCuenta = window.setTimeout(refrescarTodoCuentas, 300);
-});
-
-limpiarCuentas.addEventListener('click', async () => {
-    buscarCuenta.value = '';
-    await refrescarTodoCuentas();
-});
-
-formFiltrosCuentas.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    await refrescarTodoCuentas();
-});
-
-paginacionCuentas.addEventListener('click', async (event) => {
-    const enlace = event.target.closest('a');
-
-    if (enlace !== null) {
-        event.preventDefault();
-        await refrescarListadoCuentas(enlace.href);
-    }
+    },
 });
 
 panelListadoCuentas.addEventListener('click', (event) => {
@@ -481,11 +456,12 @@ panelListadoCuentas.addEventListener('click', (event) => {
         document.getElementById('pago-id-cuenta').value = boton.dataset.cuenta || '';
         document.getElementById('pago-id-cuota').value = boton.dataset.cobrarCuota || '';
         document.getElementById('pago-cliente').textContent = boton.dataset.cliente || '';
-        document.getElementById('pago-venta').textContent = `#${boton.dataset.venta || '0'}`;
+        document.getElementById('pago-venta').textContent = window.sistemaPresentacionVisual.identificador(boton.dataset.venta || '0');
         document.getElementById('pago-fecha').textContent = boton.dataset.fecha || '';
-        document.getElementById('pago-total-cuota').textContent = formatearMonedaCuenta(boton.dataset.total);
-        document.getElementById('pago-saldo-pendiente').textContent = formatearMonedaCuenta(boton.dataset.pendiente);
-        document.getElementById('pago-importe').value = boton.dataset.pendiente || '';
+        document.getElementById('pago-moneda').textContent = boton.dataset.moneda || '';
+        document.getElementById('pago-total-cuota').textContent = boton.dataset.totalFormateado || '';
+        document.getElementById('pago-saldo-pendiente').textContent = boton.dataset.pendienteFormateado || '';
+        document.getElementById('pago-importe').value = boton.dataset.pendienteVisual || '';
         document.querySelector('#form-pago-cuenta [name="observacion"]').value = '';
         formaPagoCuenta.value = 'EFECTIVO';
         tipoTarjetaCuenta.value = 'DEBITO';
@@ -502,8 +478,7 @@ document.getElementById('abrir-vencidas-cuentas').addEventListener('click', asyn
 });
 
 marcarTodasVencidas.addEventListener('click', async () => {
-    estadoVencidasCuentas.textContent = 'Actualizando cuentas vencidas…';
-    const respuesta = await fetch('{{ route('cuentas-corrientes.vencidas.leidas') }}', {
+    const respuesta = await window.operacionesERP.solicitar('{{ route('cuentas-corrientes.vencidas.leidas') }}', {
         method: 'POST',
         headers: {
             'Accept': 'application/json',
@@ -511,7 +486,6 @@ marcarTodasVencidas.addEventListener('click', async () => {
         },
     });
     const payload = await respuesta.json();
-    estadoVencidasCuentas.textContent = payload.mensaje || '';
 
     if (respuesta.ok) {
         await refrescarTodoCuentas();
@@ -525,7 +499,7 @@ tipoTarjetaCuenta.addEventListener('change', actualizarTarjetaCuenta);
 actualizarTarjetaCuenta();
 formPagoCuenta.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const respuesta = await fetch('{{ url('/cuentas-corrientes/pago') }}', {
+    const respuesta = await window.operacionesERP.solicitar('{{ url('/cuentas-corrientes/pago') }}', {
         method: 'POST',
         headers: {
             'Accept': 'application/json',
@@ -534,12 +508,11 @@ formPagoCuenta.addEventListener('submit', async (event) => {
         body: new FormData(formPagoCuenta),
     });
     const payload = await respuesta.json();
-    const saldoFavor = Number(payload.saldo_favor || 0);
-    const mensajeExito = saldoFavor > 0
-        ? `Pago registrado. Saldo a favor generado: ${formatearMonedaCuenta(saldoFavor)}.`
+    const saldoFavor = String(payload.saldo_favor || '0');
+    const mensajeExito = payload.saldo_favor_generado === true
+        ? `Pago registrado. Saldo a favor generado: ${payload.saldo_favor_formateado || saldoFavor}.`
         : 'Pago registrado correctamente.';
     const mensaje = payload.mensaje || payload.error || (respuesta.ok ? mensajeExito : 'No se pudo registrar.');
-    estadoPagoCuenta.textContent = mensaje;
     window.mostrarAlertaGlobal(mensaje, respuesta.ok ? 'exito' : 'error');
 
     if (respuesta.ok) {

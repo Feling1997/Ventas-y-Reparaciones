@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ventas\Ventas\Application;
 
+use Ventas\Monedas\Application\ObtenerContextoMonedaPrincipal;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\ConfiguracionVentaRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\FormularioVentaRepository;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
 use Ventas\Ventas\Domain\Servicios\CalculadoraFinanciacionVenta;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 use Ventas\Ventas\Domain\Valores\MedioPagoVenta;
 use Ventas\Ventas\Domain\Valores\PlanPagoVenta;
 use Ventas\Ventas\Domain\Valores\TipoComprobanteVenta;
@@ -22,7 +24,9 @@ final class ConfirmarVenta
         private readonly CarritoVentaRepository $carritoVentaRepository,
         private readonly FormularioVentaRepository $formularioVentaRepository,
         private readonly ConfiguracionVentaRepository $configuracionVentaRepository,
-        private readonly CalculadoraFinanciacionVenta $calculadoraFinanciacion
+        private readonly CalculadoraFinanciacionVenta $calculadoraFinanciacion,
+        private readonly CalculadoraImportesVenta $calculadoraImportes,
+        private readonly ObtenerContextoMonedaPrincipal $obtenerContextoMonedaPrincipal
     ) {}
 
     /**
@@ -32,8 +36,15 @@ final class ConfirmarVenta
     public function ejecutar(array $datos): array
     {
         $carrito = $this->carritoVentaRepository->obtener();
-        $condiciones = $this->condiciones($datos, $this->calcularTotalCarrito($carrito));
+        $contexto = $this->obtenerContextoMonedaPrincipal->ejecutar();
+        $total = $this->calculadoraImportes->totalCarrito($carrito, $contexto->decimales());
+        $condiciones = $this->condiciones($datos, $total, $contexto->decimales());
+        $condiciones['contexto_monetario'] = $contexto;
         $error = $this->validar($datos, $carrito, $condiciones);
+
+        if ($error === '' && ! $this->contextoPantallaCoincide($datos, $contexto->monedaId(), $contexto->codigo())) {
+            $error = 'La moneda principal cambio durante la operacion. Actualice la venta antes de confirmar para recalcular los importes correctamente.';
+        }
         $resultado = [
             'ok' => false,
             'error' => $error,
@@ -68,7 +79,7 @@ final class ConfirmarVenta
      * @param  array<string, mixed>  $datos
      * @return array<string, mixed>
      */
-    private function condiciones(array $datos, float $total): array
+    private function condiciones(array $datos, string $total, int $decimales): array
     {
         $plan = PlanPagoVenta::tryFrom(strtoupper(trim((string) ($datos['plan_pago'] ?? 'CONTADO'))));
         $medio = MedioPagoVenta::tryFrom(strtoupper(trim((string) ($datos['medio_pago'] ?? 'EFECTIVO'))));
@@ -80,8 +91,11 @@ final class ConfirmarVenta
         $cantidadCuotas = min(max(1, $cantidadCuotasSolicitada), (int) $configuracion['cuotas_maximas']);
         $fechaInicioSolicitada = trim((string) ($datos['cc_fecha_inicio'] ?? ''));
         $fechaInicio = $this->fechaValida($fechaInicioSolicitada) ? $fechaInicioSolicitada : date('Y-m-d');
-        $interesSolicitado = (float) ($datos['cc_interes'] ?? $configuracion['interes']);
-        $interes = max(0.0, $interesSolicitado);
+        $interesSolicitado = trim((string) ($datos['cc_interes'] ?? $configuracion['interes']));
+        $interesValido = preg_match('/^\d+(?:[.,]\d+)?$/D', $interesSolicitado) === 1;
+        $interes = $interesValido
+            ? $this->calculadoraImportes->normalizarPorcentaje($interesSolicitado)
+            : '0';
         $modalidadVencimiento = strtoupper(trim((string) ($datos['cc_modalidad_vencimiento'] ?? 'INTERVALO')));
         $intervaloCantidadSolicitado = (int) ($datos['cc_intervalo_cantidad'] ?? 1);
         $intervaloCantidad = max(1, $intervaloCantidadSolicitado);
@@ -97,7 +111,8 @@ final class ConfirmarVenta
             $modalidadVencimiento,
             $intervaloCantidad,
             $intervaloUnidad,
-            $diaFijo
+            $diaFijo,
+            $decimales
         );
         $condiciones = [
             'tipo_comprobante' => TipoComprobanteVenta::TICKET->value,
@@ -118,6 +133,7 @@ final class ConfirmarVenta
             'cuotas_maximas' => (int) $configuracion['cuotas_maximas'],
             'fecha_inicio_valida' => $this->fechaValida($fechaInicioSolicitada),
             'interes_solicitado' => $interesSolicitado,
+            'interes_valido' => $interesValido,
             'modalidad_vencimiento' => $modalidadVencimiento,
             'intervalo_cantidad' => $intervaloCantidad,
             'intervalo_cantidad_solicitada' => $intervaloCantidadSolicitado,
@@ -156,7 +172,7 @@ final class ConfirmarVenta
             $error = 'La cantidad de cuotas supera el máximo permitido.';
         } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ($condiciones['tipo_interes_valido'] ?? false) !== true) {
             $error = 'Seleccione un tipo de interes valido.';
-        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (float) ($condiciones['interes_solicitado'] ?? -1) < 0) {
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ($condiciones['interes_valido'] ?? false) !== true) {
             $error = 'El porcentaje de interes no puede ser negativo.';
         } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ($condiciones['fecha_inicio_valida'] ?? false) !== true) {
             $error = 'Ingrese el primer vencimiento.';
@@ -168,7 +184,10 @@ final class ConfirmarVenta
             $error = 'Seleccione una unidad de vencimiento valida.';
         } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (string) ($condiciones['modalidad_vencimiento'] ?? '') === 'DIA_FIJO' && ((int) ($condiciones['dia_fijo'] ?? 0) < 1 || (int) ($condiciones['dia_fijo'] ?? 0) > 31)) {
             $error = 'El dia fijo debe estar entre 1 y 31.';
-        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && (float) (($condiciones['financiacion']['total'] ?? 0)) < (float) (($condiciones['financiacion']['capital'] ?? 0))) {
+        } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && $this->calculadoraImportes->comparar(
+            (string) ($condiciones['financiacion']['total'] ?? '0'),
+            (string) ($condiciones['financiacion']['capital'] ?? '0')
+        ) === -1) {
             $error = 'El total financiado no puede ser menor al importe original.';
         } elseif ($plan === PlanPagoVenta::CUENTA_CORRIENTE && ! $this->cuotasCoincidenConTotal((array) ($condiciones['financiacion'] ?? []))) {
             $error = 'La suma de las cuotas no coincide con el total financiado.';
@@ -180,20 +199,6 @@ final class ConfirmarVenta
     /**
      * @param  array<int, array<string, mixed>>  $carrito
      */
-    private function calcularTotalCarrito(array $carrito): float
-    {
-        $total = 0.0;
-
-        foreach ($carrito as $item) {
-            $cantidad = max(0.0, (float) ($item['cantidad'] ?? 0));
-            $precio = max(0.0, (float) ($item['precio_unit'] ?? 0));
-            $descuento = min(100.0, max(0.0, (float) ($item['descuento'] ?? 0)));
-            $total += ($cantidad * $precio) * (1 - ($descuento / 100));
-        }
-
-        return round($total, 2);
-    }
-
     private function fechaValida(string $fecha): bool
     {
         $partes = explode('-', $fecha);
@@ -211,13 +216,24 @@ final class ConfirmarVenta
      */
     private function cuotasCoincidenConTotal(array $financiacion): bool
     {
-        $suma = 0.0;
+        $suma = '0';
 
         foreach ((array) ($financiacion['cuotas'] ?? []) as $cuota) {
-            $suma = round($suma + (float) ($cuota['monto'] ?? 0), 2);
+            $suma = $this->calculadoraImportes->sumar($suma, (string) ($cuota['monto'] ?? '0'), 30);
         }
 
-        $coincide = abs($suma - (float) ($financiacion['total'] ?? 0)) < 0.001;
+        $coincide = $this->calculadoraImportes->comparar($suma, (string) ($financiacion['total'] ?? '0')) === 0;
+
+        return $coincide;
+    }
+
+    private function contextoPantallaCoincide(array $datos, ?int $monedaId, string $codigo): bool
+    {
+        $idPantalla = (int) ($datos['moneda_id'] ?? 0);
+        $codigoPantalla = strtoupper(trim((string) ($datos['moneda_codigo'] ?? '')));
+        $coincide = $monedaId !== null
+            && $idPantalla === $monedaId
+            && $codigoPantalla === $codigo;
 
         return $coincide;
     }

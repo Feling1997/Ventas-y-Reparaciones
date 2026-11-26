@@ -73,11 +73,14 @@
         </div>
     </form>
 
-    <div class="fill-panel table-responsive" id="listado-presupuestos">
+    <div id="listado-presupuestos">
+    @fragment('listado')
+    <span data-total-presupuestos hidden>{{ method_exists($presupuestos, 'total') ? $presupuestos->total() : $presupuestos->count() }}</span>
+    <div class="fill-panel table-responsive">
         <table>
             <thead>
                 <tr>
-                    <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="id" etiqueta="Presupuesto" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="fecha" etiqueta="Fecha" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="subtotal" etiqueta="Subtotal" :sort="$sort" :direction="$direction" />
@@ -89,15 +92,15 @@
             <tbody>
                 @forelse ($presupuestos as $presupuesto)
                     <tr>
-                        <td>{{ $presupuesto['id'] ?? '' }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::identificador($presupuesto['id'] ?? null) }}</td>
                         <td>{{ $presupuesto['cliente'] ?? '' }}</td>
                         <td>{{ $presupuesto['fecha'] ?? '' }}</td>
-                        <td>$ {{ number_format((float) ($presupuesto['subtotal'] ?? 0), 2, ',', '.') }}</td>
-                        <td>$ {{ number_format((float) ($presupuesto['descuento'] ?? 0), 2, ',', '.') }}</td>
-                        <td>$ {{ number_format((float) ($presupuesto['total'] ?? 0), 2, ',', '.') }}</td>
+                        <td>{{ $presupuesto['subtotal_formateado'] ?? '' }}</td>
+                        <td>{{ $presupuesto['descuento_formateado'] ?? '' }}</td>
+                        <td>{{ $presupuesto['total_formateado'] ?? '' }}</td>
                         <td class="acciones">
                             <div class="acciones-contenido">
-                                <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('presupuestos.ticket', ['id' => $presupuesto['id'] ?? 0]) }}" data-comprobante-titulo="Presupuesto #{{ $presupuesto['id'] ?? 0 }}">Ver detalle</button>
+                                <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('presupuestos.ticket', ['id' => $presupuesto['id'] ?? 0]) }}" data-comprobante-titulo="Presupuesto Nº {{ $presupuesto['id'] ?? 0 }}">Ver detalle</button>
                                 <button class="btn btn-light-action btn-sm" type="button" data-imprimir-presupuesto-url="{{ route('presupuestos.ticket', ['id' => $presupuesto['id'] ?? 0]) }}">Imprimir</button>
                             </div>
                         </td>
@@ -111,13 +114,16 @@
         </table>
     </div>
 
-    <div id="paginacion-presupuestos">
+    <div id="paginacion-presupuestos" data-paginacion>
         {{ $presupuestos->links() }}
+    </div>
+    @endfragment
     </div>
 </div>
 
 <x-comprobante-flotante />
 <x-impresion-directa />
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
@@ -125,72 +131,21 @@
 (() => {
     'use strict';
 
-    const formulario = document.getElementById('form-presupuestos');
-    const busqueda = document.getElementById('buscar-presupuesto');
-    const limpiar = document.getElementById('limpiar-presupuestos');
     const listado = document.getElementById('listado-presupuestos');
-    const paginacion = document.getElementById('paginacion-presupuestos');
-    let esperaBusqueda = null;
-    let secuenciaListado = 0;
     let impresionEnCurso = false;
+    window.crearListadoAjax({
+        formulario: '#form-presupuestos',
+        contenedor: '#listado-presupuestos',
+        limpiar: '#limpiar-presupuestos',
+        filtrosInmediatos: 'select, input[type="date"]',
+        filtrosConDemora: 'input[type="search"]',
+        despuesActualizar: (documento) => {
+            const total = documento.querySelector('[data-total-presupuestos]');
 
-    const actualizarListado = async (urlSolicitada = '') => {
-        const secuenciaActual = ++secuenciaListado;
-        const parametros = new URLSearchParams(new FormData(formulario));
-        parametros.delete('page');
-        const url = urlSolicitada === ''
-            ? `${formulario.action}?${parametros.toString()}`
-            : urlSolicitada;
-        const respuesta = await fetch(url, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        });
-        const html = await respuesta.text();
-        const documento = new DOMParser().parseFromString(html, 'text/html');
-
-        if (respuesta.ok && secuenciaActual === secuenciaListado) {
-            const cuerpoNuevo = documento.querySelector('.presupuestos-screen tbody');
-            const paginacionNueva = documento.getElementById('paginacion-presupuestos');
-            const resumenNuevo = documento.getElementById('resumen-presupuestos');
-
-            if (cuerpoNuevo !== null) {
-                document.querySelector('.presupuestos-screen tbody').innerHTML = cuerpoNuevo.innerHTML;
+            if (total !== null) {
+                document.getElementById('resumen-presupuestos').textContent = total.textContent;
             }
-
-            if (paginacionNueva !== null) {
-                paginacion.innerHTML = paginacionNueva.innerHTML;
-            }
-
-            if (resumenNuevo !== null) {
-                document.getElementById('resumen-presupuestos').textContent = resumenNuevo.textContent;
-            }
-
-            window.history.replaceState({}, '', url);
-        }
-    };
-
-    const programarBusqueda = () => {
-        window.clearTimeout(esperaBusqueda);
-        esperaBusqueda = window.setTimeout(actualizarListado, 300);
-    };
-
-    busqueda.addEventListener('input', programarBusqueda);
-    limpiar.addEventListener('click', async () => {
-        window.clearTimeout(esperaBusqueda);
-        busqueda.value = '';
-        await actualizarListado();
-    });
-    formulario.addEventListener('submit', async (evento) => {
-        evento.preventDefault();
-        window.clearTimeout(esperaBusqueda);
-        await actualizarListado();
-    });
-    paginacion.addEventListener('click', async (evento) => {
-        const enlace = evento.target.closest('a');
-
-        if (enlace !== null) {
-            evento.preventDefault();
-            await actualizarListado(enlace.href);
-        }
+        },
     });
     listado.addEventListener('click', async (evento) => {
         const boton = evento.target.closest('[data-imprimir-presupuesto-url]');

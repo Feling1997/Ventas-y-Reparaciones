@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 use Ventas\Auth\Application\AutenticarUsuario;
+use Ventas\Auth\Application\ResolverRutaInicial;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Usuarios\Application\InicializarRbacSistema;
@@ -29,7 +30,8 @@ final class LoginController extends Controller
         LoginRequest $request,
         Container $container,
         InicializarRbacSistema $inicializarRbac,
-        SincronizarUsuarioLegacy $sincronizarUsuarioLegacy
+        SincronizarUsuarioLegacy $sincronizarUsuarioLegacy,
+        ResolverRutaInicial $resolverRutaInicial
     ): RedirectResponse {
         /** @var AutenticarUsuario $autenticarUsuario */
         $autenticarUsuario = $container->get(AutenticarUsuario::class);
@@ -47,10 +49,13 @@ final class LoginController extends Controller
             }
 
             if (is_array($resultado['usuario'] ?? null)) {
+                $request->session()->regenerate();
                 $request->session()->put('usuario_logueado', $resultado['usuario']);
             }
 
-            $respuesta = redirect()->intended($this->rutaInicial((array) ($resultado['usuario'] ?? [])));
+            $respuesta = redirect()->intended(
+                $resolverRutaInicial->ejecutar((array) ($resultado['usuario'] ?? []))
+            );
         } else {
             $respuesta = back()
                 ->withErrors(['usuario' => (string) ($resultado['error'] ?? 'No se pudo iniciar sesion.')])
@@ -102,37 +107,4 @@ final class LoginController extends Controller
         return $resultado;
     }
 
-    /**
-     * @param array<string, mixed> $usuario
-     */
-    private function rutaInicial(array $usuario): string
-    {
-        $permisos = array_values(array_filter(array_map('strval', (array) ($usuario['permisos'] ?? []))));
-        $rol = strtoupper((string) ($usuario['rol'] ?? ''));
-        $ruta = '/usuarios';
-        $destinos = [
-            'ventas.crear' => '/ventas/nueva',
-            'ventas.ver' => '/ventas',
-            'clientes.ver' => '/clientes',
-            'productos.ver' => '/productos',
-            'stock.ver' => '/stock',
-            'cuentascorrientes.ver' => '/cuentas-corrientes',
-            'presupuestos.ver' => '/presupuestos',
-            'exportaciones.ver' => '/exportaciones',
-            'importaciones.ver' => '/exportaciones',
-            'reparaciones.ver' => '/reparaciones',
-        ];
-
-        if (!in_array($rol, ['ADMIN', 'ADMIN_INTERNO'], true)) {
-            $ruta = '/estado';
-
-            foreach ($destinos as $permiso => $destino) {
-                if ($ruta === '/estado' && in_array($permiso, $permisos, true)) {
-                    $ruta = $destino;
-                }
-            }
-        }
-
-        return $ruta;
-    }
 }

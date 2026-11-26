@@ -15,6 +15,8 @@ use Ventas\Clientes\Domain\Entidades\Cliente;
 use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
 use Ventas\Presupuestos\Application\GenerarPdfPresupuesto;
 use Ventas\Presupuestos\Application\ListarPresupuestosVista;
@@ -24,12 +26,13 @@ use Ventas\Presupuestos\Application\RenderizarTicketPresupuesto;
 use Ventas\Presupuestos\Domain\Entidades\DetallePresupuesto;
 use Ventas\Presupuestos\Domain\Entidades\Presupuesto;
 use Ventas\Productos\Application\BuscarProductosParaVenta;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class PresupuestosController extends Controller
 {
     private const LIMITE = 20;
 
-    public function index(Request $request, Container $container): View
+    public function index(Request $request, Container $container): View|Response
     {
         $q = trim((string) $request->query('q', ''));
         $ordenamiento = OrdenamientoListado::resolver(
@@ -56,7 +59,11 @@ final class PresupuestosController extends Controller
             'direction' => $ordenamiento['direction'],
         ]);
 
-        return $vista;
+        $respuesta = $request->ajax()
+            ? response($vista->fragment('listado'))
+            : $vista;
+
+        return $respuesta;
     }
 
     public function buscar(Request $request, Container $container): JsonResponse
@@ -193,15 +200,31 @@ final class PresupuestosController extends Controller
         $datos = null;
 
         if ($presupuesto instanceof Presupuesto) {
-            $detalles = $this->detallesJson($obtenerDetallePresupuesto->ejecutar($id));
+            /** @var FormateadorMoneda $formateadorMoneda */
+            $formateadorMoneda = $container->get(FormateadorMoneda::class);
+            /** @var CalculadoraImportesVenta $calculadoraImportes */
+            $calculadoraImportes = $container->get(CalculadoraImportesVenta::class);
+            $contexto = $presupuesto->contextoMonetario();
+            $detalles = $this->detallesJson(
+                $obtenerDetallePresupuesto->ejecutar($id),
+                $contexto,
+                $formateadorMoneda,
+                $calculadoraImportes
+            );
+            $subtotal = $this->subtotal($detalles, $contexto, $calculadoraImportes);
+            $descuento = $this->descuento($detalles, $contexto, $calculadoraImportes);
             $datos = [
                 'id' => $presupuesto->id(),
                 'fecha' => $presupuesto->fecha(),
                 'cliente' => $presupuesto->clienteNombre(),
                 'usuario' => $presupuesto->usuarioNombre(),
-                'subtotal' => $this->subtotal($detalles),
-                'descuento' => $this->descuento($detalles),
+                'moneda_codigo' => $contexto->codigo(),
+                'subtotal' => $subtotal,
+                'subtotal_formateado' => $formateadorMoneda->formatearContexto($subtotal, $contexto),
+                'descuento' => $descuento,
+                'descuento_formateado' => $formateadorMoneda->formatearContexto($descuento, $contexto),
                 'total' => $presupuesto->total(),
+                'total_formateado' => $formateadorMoneda->formatearContexto($presupuesto->total(), $contexto),
                 'detalles' => $detalles,
             ];
         }
@@ -213,22 +236,32 @@ final class PresupuestosController extends Controller
      * @param  array<int, DetallePresupuesto>  $detalles
      * @return array<int, array<string, mixed>>
      */
-    private function detallesJson(array $detalles): array
-    {
+    private function detallesJson(
+        array $detalles,
+        ContextoMonetario $contexto,
+        FormateadorMoneda $formateadorMoneda,
+        CalculadoraImportesVenta $calculadoraImportes
+    ): array {
         $datos = [];
 
         foreach ($detalles as $detalle) {
             if ($detalle instanceof DetallePresupuesto) {
-                $bruto = $detalle->cantidad() * $detalle->precioUnit();
+                $bruto = $calculadoraImportes->multiplicar(
+                    $detalle->cantidad(),
+                    $detalle->precioUnit(),
+                    $contexto->decimales()
+                );
                 $datos[] = [
                     'id' => $detalle->id(),
                     'id_producto' => $detalle->idProducto(),
                     'producto' => $detalle->productoNombre(),
                     'cantidad' => $detalle->cantidad(),
                     'precio_unit' => $detalle->precioUnit(),
+                    'precio_unit_formateado' => $formateadorMoneda->formatearContexto($detalle->precioUnit(), $contexto),
                     'descuento' => $detalle->descuento(),
                     'subtotal_bruto' => $bruto,
                     'subtotal' => $detalle->subtotal(),
+                    'subtotal_formateado' => $formateadorMoneda->formatearContexto($detalle->subtotal(), $contexto),
                 ];
             }
         }
@@ -239,12 +272,20 @@ final class PresupuestosController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $detalles
      */
-    private function subtotal(array $detalles): float
+    private function subtotal(
+        array $detalles,
+        ContextoMonetario $contexto,
+        CalculadoraImportesVenta $calculadoraImportes
+    ): string
     {
-        $subtotal = 0.0;
+        $subtotal = '0';
 
         foreach ($detalles as $detalle) {
-            $subtotal += (float) ($detalle['subtotal_bruto'] ?? 0);
+            $subtotal = $calculadoraImportes->sumar(
+                $subtotal,
+                (string) ($detalle['subtotal_bruto'] ?? '0'),
+                $contexto->decimales()
+            );
         }
 
         return $subtotal;
@@ -253,12 +294,25 @@ final class PresupuestosController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $detalles
      */
-    private function descuento(array $detalles): float
+    private function descuento(
+        array $detalles,
+        ContextoMonetario $contexto,
+        CalculadoraImportesVenta $calculadoraImportes
+    ): string
     {
-        $descuento = 0.0;
+        $descuento = '0';
 
         foreach ($detalles as $detalle) {
-            $descuento += max(0.0, (float) ($detalle['subtotal_bruto'] ?? 0) - (float) ($detalle['subtotal'] ?? 0));
+            $diferencia = bcsub(
+                (string) ($detalle['subtotal_bruto'] ?? '0'),
+                (string) ($detalle['subtotal'] ?? '0'),
+                30
+            );
+            $descuento = $calculadoraImportes->sumar(
+                $descuento,
+                $diferencia,
+                $contexto->decimales()
+            );
         }
 
         return $descuento;

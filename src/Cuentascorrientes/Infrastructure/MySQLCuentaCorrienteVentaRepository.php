@@ -6,31 +6,37 @@ namespace Ventas\CuentasCorrientes\Infrastructure;
 
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CrearCuentaCorrienteVentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteVentaRepository
 {
-    public function __construct(private readonly PDO $pdo) {}
+    private CalculadoraImportesVenta $calculadoraImportes;
+
+    public function __construct(private readonly PDO $pdo, ?CalculadoraImportesVenta $calculadoraImportes = null)
+    {
+        $this->calculadoraImportes = $calculadoraImportes ?? new CalculadoraImportesVenta;
+    }
 
     public function crearCuentaDesdeVenta(
         int $idVenta,
         int $idCliente,
         string $concepto,
-        float $saldo,
+        string $saldo,
         int $cantidadCuotas,
         string $primerVencimiento,
         array $cuotas,
-        float $importeFinanciado,
+        string $importeFinanciado,
         string $observaciones,
         string $tipoInteres,
-        float $porcentajeInteres,
-        float $importeInteres,
+        string $porcentajeInteres,
+        string $importeInteres,
         string $modalidadVencimiento,
         int $intervaloCantidad,
         string $intervaloUnidad,
         ?int $diaFijo,
         int $idUsuario
     ): void {
-        if ($idVenta > 0 && $idCliente > 0 && $saldo > 0 && $cantidadCuotas > 0) {
+        if ($idVenta > 0 && $idCliente > 0 && $this->calculadoraImportes->comparar($saldo, '0') === 1 && $cantidadCuotas > 0) {
             $gestionaTransaccion = ! $this->pdo->inTransaction();
 
             try {
@@ -38,10 +44,29 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
                     $this->pdo->beginTransaction();
                 }
 
+                $statementContexto = $this->pdo->prepare(
+                    'SELECT moneda_id, moneda_codigo, moneda_nombre, moneda_simbolo, moneda_decimales,
+                            moneda_separador_decimal, moneda_separador_miles, moneda_posicion_simbolo
+                     FROM ventas
+                     WHERE id = ?
+                     LIMIT 1
+                     FOR UPDATE'
+                );
+                $statementContexto->execute([$idVenta]);
+                $contexto = $statementContexto->fetch();
+
+                if (! is_array($contexto)) {
+                    throw new \RuntimeException('No se encontro el contexto monetario historico de la venta.');
+                }
+
                 $statementCuenta = $this->pdo->prepare(
                     'INSERT INTO cuentas_corrientes
-                        (id_cliente, id_venta, concepto, importe_financiado, importe_interes, saldo_inicial, total, saldo, fecha_inicio, observaciones, tipo_interes, porcentaje_interes, modalidad_vencimiento, intervalo_cantidad, intervalo_unidad, dia_fijo, id_usuario)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                        (id_cliente, id_venta, concepto, importe_financiado, importe_interes, saldo_inicial,
+                         total, saldo, fecha_inicio, observaciones, tipo_interes, porcentaje_interes,
+                         modalidad_vencimiento, intervalo_cantidad, intervalo_unidad, dia_fijo, id_usuario,
+                         moneda_id, moneda_codigo, moneda_nombre, moneda_simbolo, moneda_decimales,
+                         moneda_separador_decimal, moneda_separador_miles, moneda_posicion_simbolo)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
                 $statementCuenta->execute([
                     $idCliente,
@@ -61,15 +86,30 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
                     $intervaloUnidad,
                     $diaFijo,
                     $idUsuario,
+                    $contexto['moneda_id'],
+                    $contexto['moneda_codigo'],
+                    $contexto['moneda_nombre'],
+                    $contexto['moneda_simbolo'],
+                    $contexto['moneda_decimales'],
+                    $contexto['moneda_separador_decimal'],
+                    $contexto['moneda_separador_miles'],
+                    $contexto['moneda_posicion_simbolo'],
                 ]);
                 $idCuenta = (int) $this->pdo->lastInsertId();
-                $monto = round($saldo / $cantidadCuotas, 2);
+                $monto = $this->calculadoraImportes->dividir($saldo, (string) $cantidadCuotas, 30);
+                $acumulado = '0';
                 $fecha = new \DateTime($primerVencimiento);
                 $statementCuota = $this->pdo->prepare('INSERT INTO cuentas_corrientes_cuotas (id_cuenta, numero, vencimiento, monto, saldo_pendiente, estado) VALUES (?, ?, ?, ?, ?, ?)');
 
                 for ($i = 1; $i <= $cantidadCuotas; $i++) {
                     $datosCuota = (array) ($cuotas[$i - 1] ?? []);
-                    $montoCuota = (float) ($datosCuota['monto'] ?? ($i === $cantidadCuotas ? round($saldo - ($monto * ($cantidadCuotas - 1)), 2) : $monto));
+                    $montoCuota = (string) ($datosCuota['monto'] ?? $monto);
+
+                    if ($i === $cantidadCuotas && ! isset($datosCuota['monto'])) {
+                        $montoCuota = $this->calculadoraImportes->sumar($saldo, '-'.$acumulado, 30);
+                    }
+
+                    $acumulado = $this->calculadoraImportes->sumar($acumulado, $montoCuota, 30);
                     $vencimiento = trim((string) ($datosCuota['vencimiento'] ?? ''));
                     $statementCuota->execute([$idCuenta, $i, $vencimiento !== '' ? $vencimiento : $fecha->format('Y-m-d'), $montoCuota, $montoCuota, 'PENDIENTE']);
                     $fecha->modify('+1 month');

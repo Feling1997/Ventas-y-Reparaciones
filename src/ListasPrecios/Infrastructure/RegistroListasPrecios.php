@@ -26,6 +26,7 @@ use Ventas\ListasPrecios\Application\ObtenerPrecioProducto;
 use Ventas\ListasPrecios\Application\ObtenerPrecioProductoCargado;
 use Ventas\ListasPrecios\Application\ObtenerPrecioProductoCompleto;
 use Ventas\ListasPrecios\Domain\Repositorios\ListaPrecioRepository;
+use Ventas\Monedas\Application\ObtenerContextoMonedaPrincipal;
 
 final class RegistroListasPrecios
 {
@@ -69,9 +70,15 @@ final class RegistroListasPrecios
 
         $container->bind(ObtenerPrecioProductoCompleto::class, fn (Container $container): ObtenerPrecioProductoCompleto => new ObtenerPrecioProductoCompleto($container->get(ListaPrecioRepository::class)));
 
-        $container->bind(GuardarPrecioProducto::class, fn (Container $container): GuardarPrecioProducto => new GuardarPrecioProducto($container->get(ListaPrecioRepository::class)));
+        $container->bind(GuardarPrecioProducto::class, fn (Container $container): GuardarPrecioProducto => new GuardarPrecioProducto(
+            $container->get(ListaPrecioRepository::class),
+            $container->get(ObtenerContextoMonedaPrincipal::class)
+        ));
 
-        $container->bind(GuardarPrecioProductoOrigen::class, fn (Container $container): GuardarPrecioProductoOrigen => new GuardarPrecioProductoOrigen($container->get(ListaPrecioRepository::class)));
+        $container->bind(GuardarPrecioProductoOrigen::class, fn (Container $container): GuardarPrecioProductoOrigen => new GuardarPrecioProductoOrigen(
+            $container->get(ListaPrecioRepository::class),
+            $container->get(ObtenerContextoMonedaPrincipal::class)
+        ));
 
         $container->bind(ListarProductosParaExportar::class, fn (Container $container): ListarProductosParaExportar => new ListarProductosParaExportar($container->get(ListaPrecioRepository::class)));
 

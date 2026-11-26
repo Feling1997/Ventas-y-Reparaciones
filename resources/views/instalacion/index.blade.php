@@ -33,13 +33,25 @@ const resultado = document.getElementById('resultado');
 function enviar(url, datos) {
     const form = new FormData();
     Object.keys(datos).forEach(key => form.append(key, datos[key]));
-    fetch(url, {
+    window.operacionesERP.solicitar(url, {
         method: 'POST',
         headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'},
         body: form,
+    }, {
+        evaluar: datos => {
+            const estados = [];
+            const recorrer = valor => {
+                if (valor && typeof valor === 'object') {
+                    if (typeof valor.estado === 'string') estados.push(valor.estado.toUpperCase());
+                    Object.values(valor).forEach(item => { if (item && typeof item === 'object') recorrer(item); });
+                }
+            };
+            recorrer(datos);
+            return estados.includes('ERROR') ? 'error' : estados.includes('WARNING') ? 'advertencia' : null;
+        },
     })
         .then(response => response.json())
-        .then(data => resultado.textContent = JSON.stringify(data, null, 2));
+        .then(data => resultado.textContent = JSON.stringify(data, (clave, valor) => typeof valor === 'string' ? window.operacionesERP.seguro(valor, 'Detalle técnico omitido.') : valor, 2));
 }
 
 document.getElementById('preparar').addEventListener('click', () => enviar('{{ url('/instalacion/preparar') }}', {}));

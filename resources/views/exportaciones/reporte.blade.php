@@ -145,11 +145,11 @@
 </head>
 <body>
 @php
-    $formatear = static function (mixed $valor, string $tipo): string {
+    $formatear = static function (mixed $valor, string $tipo, ?string $monedaFormateada = null): string {
         $visible = trim((string) ($valor ?? ''));
 
         if ($tipo === 'moneda') {
-            $visible = '$ '.number_format((float) $valor, 2, ',', '.');
+            $visible = trim((string) $monedaFormateada);
         } elseif ($tipo === 'numero') {
             $visible = number_format((float) $valor, 3, ',', '.');
             $visible = rtrim(rtrim($visible, '0'), ',');
@@ -239,7 +239,11 @@
                 <tr>
                     @foreach ($reporte['columnas'] as $columna)
                         <td @class(['valor-numero' => in_array($columna['tipo'], $tiposNumericos, true)])>
-                            {{ $formatear($fila[$columna['clave']] ?? null, $columna['tipo']) }}
+                            {{ $formatear(
+                                $fila[$columna['clave']] ?? null,
+                                $columna['tipo'],
+                                $fila[$columna['clave'].'_formateado'] ?? null
+                            ) }}
                         </td>
                     @endforeach
                 </tr>
@@ -251,19 +255,34 @@
                 </tr>
             @endforelse
         </tbody>
-        @if ($reporte['totales'] !== [])
+        @if ($reporte['totales'] !== [] || $reporte['totales_monetarios'] !== [])
             <tfoot>
-                <tr>
-                    @foreach ($reporte['columnas'] as $indice => $columna)
-                        <td @class(['valor-numero' => in_array($columna['tipo'], $tiposNumericos, true)])>
-                            @if ($indice === 0)
-                                Totales
-                            @elseif (array_key_exists($columna['clave'], $reporte['totales']))
-                                {{ $formatear($reporte['totales'][$columna['clave']], $columna['tipo']) }}
-                            @endif
-                        </td>
-                    @endforeach
-                </tr>
+                @if ($reporte['totales'] !== [])
+                    <tr>
+                        @foreach ($reporte['columnas'] as $indice => $columna)
+                            <td @class(['valor-numero' => in_array($columna['tipo'], $tiposNumericos, true)])>
+                                @if ($indice === 0)
+                                    Totales
+                                @elseif (array_key_exists($columna['clave'], $reporte['totales']))
+                                    {{ $formatear($reporte['totales'][$columna['clave']], $columna['tipo']) }}
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                @endif
+                @foreach ($reporte['totales_monetarios'] as $totalMonetario)
+                    <tr>
+                        @foreach ($reporte['columnas'] as $indice => $columna)
+                            <td @class(['valor-numero' => in_array($columna['tipo'], $tiposNumericos, true)])>
+                                @if ($indice === 0)
+                                    Total {{ $totalMonetario['codigo'] }}
+                                @elseif (array_key_exists($columna['clave'], $totalMonetario['valores_formateados']))
+                                    {{ $totalMonetario['valores_formateados'][$columna['clave']] }}
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                @endforeach
             </tfoot>
         @endif
     </table>

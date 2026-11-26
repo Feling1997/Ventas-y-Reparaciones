@@ -10,8 +10,6 @@ final class Stock
 {
     public const TIPO_GENERAL = 'general';
     public const TIPO_PROPIO = 'propio';
-    public const MONEDA_ARS = 'ARS';
-
     private readonly string $tipoStock;
 
     public function __construct(

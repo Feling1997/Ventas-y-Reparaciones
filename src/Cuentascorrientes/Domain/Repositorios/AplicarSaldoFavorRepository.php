@@ -6,5 +6,5 @@ namespace Ventas\CuentasCorrientes\Domain\Repositorios;
 
 interface AplicarSaldoFavorRepository
 {
-    public function aplicarSaldoFavorVenta(int $idCliente, int $idVenta, float $importe): void;
+    public function aplicarSaldoFavorVenta(int $idCliente, int $idVenta, string $importe): void;
 }

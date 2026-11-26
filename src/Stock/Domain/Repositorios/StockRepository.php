@@ -72,11 +72,12 @@ interface StockRepository
 
     public function estaAsociadoAProductos(int $idStock): bool;
 
+    /**
+     * @return array{productos: int, stocks: int}
+     */
+    public function resumenDependenciasStockGeneral(): array;
+
     public function eliminar(int $id): bool;
-
-    public function recalcularPreciosProductosPorStock(int $idStock): bool;
-
-    public function recalcularCostosPorCotizacion(): int;
 
     public function alertasStockBajo(int $idUsuario = 0, bool $mostrarLeidas = true, string $filtro = 'bajo'): array;
 
@@ -85,10 +86,6 @@ interface StockRepository
     public function marcarAlertaLeida(int $idProducto, int $idUsuario): bool;
 
     public function listarFaltantes(bool $soloMinimo = true): array;
-
-    public function obtenerCotizacionDolar(): float;
-
-    public function obtenerCostoStock(int $id): float;
 
     public function obtenerStockActivo(): array;
 

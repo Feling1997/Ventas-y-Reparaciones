@@ -21,18 +21,18 @@
         @php($venta = $comprobante['venta'])
         <section class="erp-card p-3 mb-3">
             <div class="row g-3">
-                <div class="col-md-3"><span class="text-muted d-block">Número</span><strong>#{{ $venta['id'] }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Venta</span><strong>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::identificador($venta['id']) }}</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Fecha</span><strong>{{ $venta['fecha'] }}</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Cliente</span><strong>{{ $venta['cliente_nombre'] }}</strong></div>
-                <div class="col-md-3"><span class="text-muted d-block">Documento</span><strong>{{ $venta['cliente_documento'] }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Documento</span><strong>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::documento($venta['tipo_documento'] ?? '', $venta['cliente_documento'] ?? '') }}</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Comprobante</span><strong>Ticket</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Lista de precios</span><strong>{{ $venta['lista_precio_nombre'] ?? 'No registrada' }}</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Plan de pago</span><strong>{{ $venta['plan_pago'] === 'CUENTA_CORRIENTE' ? 'Cuenta corriente' : 'Contado' }}</strong></div>
                 <div class="col-md-3"><span class="text-muted d-block">Forma de pago</span><strong>{{ $venta['forma_pago_nombre'] ?? 'No aplica' }}</strong></div>
                 @if ($venta['plan_pago'] === 'CUENTA_CORRIENTE')
-                    <div class="col-md-3"><span class="text-muted d-block">Importe financiado</span><strong>{{ number_format((float) ($venta['importe_financiado'] ?? 0), 2, ',', '.') }}</strong></div>
+                    <div class="col-md-3"><span class="text-muted d-block">Importe financiado</span><strong>{{ $venta['importe_financiado_formateado'] }}</strong></div>
                     <div class="col-md-3"><span class="text-muted d-block">Primer vencimiento</span><strong>{{ $venta['fecha_inicio'] ?? '' }}</strong></div>
-                    <div class="col-md-3"><span class="text-muted d-block">Interés</span><strong>{{ $venta['tipo_interes'] ?? '' }} {{ $venta['porcentaje_interes'] ?? 0 }}%</strong></div>
+                    <div class="col-md-3"><span class="text-muted d-block">Interés</span><strong>{{ $venta['tipo_interes'] ?? '' }} {{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) ($venta['porcentaje_interes'] ?? 0)) }}%</strong></div>
                 @endif
             </div>
         </section>
@@ -52,17 +52,17 @@
                     @foreach ($comprobante['items'] as $item)
                         <tr>
                             <td>{{ $item['producto_nombre'] }}</td>
-                            <td>{{ $item['cantidad'] }}</td>
-                            <td>{{ number_format((float) $item['precio_unit'], 2, ',', '.') }}</td>
-                            <td>{{ $item['descuento'] }}%</td>
-                            <td>{{ number_format((float) $item['subtotal'], 2, ',', '.') }}</td>
+                            <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) $item['cantidad']) }}</td>
+                            <td>{{ $item['precio_unit_formateado'] }}</td>
+                            <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) $item['descuento']) }}%</td>
+                            <td>{{ $item['subtotal_formateado'] }}</td>
                         </tr>
                     @endforeach
                 </tbody>
                 <tfoot>
                     <tr>
                         <th colspan="4">Total</th>
-                        <th>{{ number_format((float) $venta['total'], 2, ',', '.') }}</th>
+                        <th>{{ $venta['total_formateado'] }}</th>
                     </tr>
                 </tfoot>
             </table>
@@ -88,7 +88,7 @@
                                 <tr>
                                     <td>{{ $pago['fecha'] ?? '' }}</td>
                                     <td>{{ $pago['forma_pago'] ?? '' }}</td>
-                                    <td>$ {{ number_format((float) ($pago['importe'] ?? 0), 2, ',', '.') }}</td>
+                                    <td>{{ $pago['importe_formateado'] }}</td>
                                     <td>{{ $pago['usuario'] ?? 'Sistema' }}</td>
                                     <td>{{ $pago['observacion'] ?: 'Sin observación' }}</td>
                                     <td>

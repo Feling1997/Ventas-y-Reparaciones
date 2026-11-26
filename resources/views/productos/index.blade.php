@@ -337,6 +337,7 @@
                     <option value="0" {{ ($activoFiltro ?? '') === '0' ? 'selected' : '' }}>Inactivos</option>
                 </select>
             </label>
+            @if ($listasPreciosHabilitadas)
             <div class="col-md-2 filtro-lista-precio">
                 <label class="form-label">Lista</label>
                 <select
@@ -349,12 +350,15 @@
                     @endforeach
                 </select>
             </div>
+            @endif
             </div>
             <div class="filtros-acciones">
                 <button type="button" id="limpiar-productos">Limpiar</button>
             </div>
         </form>
 
+        <div id="listado-productos">
+        @fragment('listado')
         <div class="fill-panel">
         <table>
             <thead>
@@ -362,11 +366,14 @@
                     <x-tabla-encabezado-ordenable campo="id" etiqueta="ID" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="codigo" etiqueta="Codigo" :sort="$sort" :direction="$direction" />
                     <x-tabla-encabezado-ordenable campo="nombre" etiqueta="Nombre" :sort="$sort" :direction="$direction" />
-                    <x-tabla-encabezado-ordenable campo="costo" etiqueta="Costo" :sort="$sort" :direction="$direction" />
-                    <x-tabla-encabezado-ordenable campo="moneda" etiqueta="Moneda" :sort="$sort" :direction="$direction" />
-                    <x-tabla-encabezado-ordenable campo="costo_ars" etiqueta="Costo ARS" :sort="$sort" :direction="$direction" />
-                    <x-tabla-encabezado-ordenable campo="precios" etiqueta="Precios" :sort="$sort" :direction="$direction" />
+                    <x-tabla-encabezado-ordenable campo="costo_principal" etiqueta="Costo" :sort="$sort" :direction="$direction" />
+                    @if ($listasPreciosHabilitadas)
+                        <x-tabla-encabezado-ordenable campo="precios" etiqueta="Precios" :sort="$sort" :direction="$direction" />
+                    @endif
                     <x-tabla-encabezado-ordenable campo="stock" etiqueta="Stock" :sort="$sort" :direction="$direction" />
+                    @if ($stockGeneralHabilitado)
+                        <x-tabla-encabezado-ordenable campo="tipo" etiqueta="Tipo" :sort="$sort" :direction="$direction" />
+                    @endif
                     <x-tabla-encabezado-ordenable campo="activo" etiqueta="Activo" :sort="$sort" :direction="$direction" />
                     <th class="acciones-columna">Acciones</th>
                 </tr>
@@ -377,13 +384,21 @@
                         <td>{{ $producto['id'] ?? '' }}</td>
                         <td>{{ $producto['cod_barras'] ?? '' }}</td>
                         <td>{{ $producto['nombre'] ?? '' }}</td>
-                        <td>{{ $producto['stock_costo_origen'] ?? ($producto['stock_precio_costo'] ?? 0) }}</td>
-                        <td>{{ $producto['stock_moneda_costo'] ?? 'ARS' }}</td>
-                        <td>{{ $producto['stock_precio_costo'] ?? 0 }}</td>
-                        <td class="precio-lista" data-listas='@json($producto["listas_producto"])'>
-                            <div class="precio-lista-valor sin-precio">SIN PRECIO</div>
+                        <td>{{ $producto['costo_principal_formateado'] ?? '' }}</td>
+                        @if ($listasPreciosHabilitadas)
+                            <td class="precio-lista" data-listas='@json($producto["listas_producto"])'>
+                                <div class="precio-lista-valor sin-precio">SIN PRECIO</div>
+                            </td>
+                        @endif
+                        <td>
+                            {{ \Ventas\Core\Domain\Servicios\PresentacionVisual::decimal((string) ($producto['stock_cantidad'] ?? 0)) }}
+                            {{ \Ventas\Core\Domain\Servicios\PresentacionVisual::unidad($producto['stock_unidad'] ?? '') }}
                         </td>
-                        <td>{{ $producto['stock_cantidad'] ?? 0 }}</td>
+                        @if ($stockGeneralHabilitado)
+                            <td>
+                                <x-badge-tipo-stock :asociado="($producto['tipo_stock_etiqueta'] ?? '') === 'Asociado'" />
+                            </td>
+                        @endif
                         <td>
                             <input
                                 class="erp-switch-control"
@@ -405,14 +420,18 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="10">Busca por codigo o nombre.</td>
+                        <td colspan="{{ 7 + ($stockGeneralHabilitado ? 1 : 0) + ($listasPreciosHabilitadas ? 1 : 0) }}">Busca por codigo o nombre.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
         </div>
 
-        {{ $productos->links() }}
+        <div data-paginacion>
+            {{ $productos->links() }}
+        </div>
+        @endfragment
+        </div>
 </div>
 
 <div class="modal fade" tabindex="-1" id="panelProducto" aria-labelledby="panelProductoLabel" aria-hidden="true">
@@ -425,58 +444,75 @@
             <div class="modal-body">
         <form id="form-producto">
             <input id="producto-id" type="hidden">
-            <input id="producto-dolar-venta" name="dolar_venta" type="hidden" value="{{ $configuracionMonedas['dolar_venta'] ?? 1220 }}">
-            <input id="producto-costo-ars" name="precio_costo_ars" type="hidden">
+            <input id="producto-costo-principal" name="precio_costo_principal" type="hidden">
             <input id="producto-precio" name="precio" type="hidden">
             <input id="producto-activo-form" name="activo" type="hidden" value="1">
 
             <div class="producto-form-grid">
                 <label>Codigo de barras <input id="producto-codigo" name="codigo_barras" type="text" required autocomplete="off"><span id="error-producto-codigo" class="form-error-inline" aria-live="polite"></span></label>
                 <label>Descripcion <input id="producto-nombre" name="nombre" type="text" required autocomplete="off"></label>
-                <label id="grupo-costo-producto">Costo <input id="producto-costo" name="precio_costo" type="number" min="0.01" step="0.01" required></label>
+                <label id="grupo-costo-producto">Costo <input id="producto-costo" name="precio_costo" type="number" min="0.001" step="0.001" required></label>
                 <label id="grupo-moneda-producto">Moneda
                     <select id="producto-moneda" name="moneda_costo" required>
-                        <option value="ARS">ARS</option>
-                        <option value="USD">USD</option>
+                        @foreach (($configuracionMonedas['monedas'] ?? []) as $moneda)
+                            <option
+                                value="{{ $moneda['codigo'] }}"
+                                @selected(($moneda['es_base'] ?? false) === true)
+                            >
+                                {{ $moneda['codigo'] }} - {{ $moneda['nombre'] }} ({{ $moneda['simbolo'] }})
+                            </option>
+                        @endforeach
                     </select>
                 </label>
 
-                <fieldset class="producto-stock-tipo producto-form-full" aria-label="Tipo de stock">
-                    <legend>Tipo de stock</legend>
-                    <div class="stock-type-grid">
-                        <label class="stock-type-option active" data-stock-type-option="general"><input type="radio" name="tipo_stock_producto" value="general" required checked><span>Stock General</span></label>
-                        <label class="stock-type-option" data-stock-type-option="unico"><input type="radio" name="tipo_stock_producto" value="unico" required><span>Stock Unico</span></label>
-                    </div>
-                </fieldset>
+                @if ($stockGeneralHabilitado)
+                    <fieldset class="producto-stock-tipo producto-form-full" aria-label="Tipo de stock">
+                        <legend>Tipo de stock</legend>
+                        <div class="stock-type-grid">
+                            <label class="stock-type-option active" data-stock-type-option="general"><input type="radio" name="tipo_stock_producto" value="general" required checked><span>Stock General</span></label>
+                            <label class="stock-type-option" data-stock-type-option="unico"><input type="radio" name="tipo_stock_producto" value="unico" required><span>Stock Unico</span></label>
+                        </div>
+                    </fieldset>
+                @else
+                    <input name="tipo_stock_producto" type="hidden" value="unico">
+                @endif
             </div>
 
-            <div id="producto-stock-panel" class="producto-stock-panel">
-                <div id="bloque-stock-general" class="producto-form-grid">
-                    <div class="stock-search-wrap producto-form-full">
-                        <label for="buscarStockGeneral">Stock asociado</label>
-                        <input
-                            type="text"
-                            id="buscarStockGeneral"
-                            name="buscar_stock_general"
-                            autocomplete="off"
-                            placeholder="Buscar stock general..."
-                            class="form-control"
-                        >
-                        <input id="id_stock" name="id_stock" type="hidden">
-                        <div id="producto-stock-resultados" class="stock-search-results" hidden></div>
-                        <small id="costo-stock-informativo" class="text-muted">Costo: $ 0</small>
+            @if ($stockGeneralHabilitado)
+                <div id="producto-stock-panel" class="producto-stock-panel">
+                    <div id="bloque-stock-general" class="producto-form-grid">
+                        <div class="stock-search-wrap producto-form-full">
+                            <label for="buscarStockGeneral">Stock asociado</label>
+                            <input
+                                type="text"
+                                id="buscarStockGeneral"
+                                name="buscar_stock_general"
+                                autocomplete="off"
+                                placeholder="Buscar stock general..."
+                                class="form-control"
+                            >
+                            <input id="id_stock" name="id_stock" type="hidden">
+                            <div id="producto-stock-resultados" class="stock-search-results" hidden></div>
+                            <small id="costo-stock-informativo" class="text-muted">Costo del producto: {{ $configuracionMonedas['cero_formateado'] ?? '' }}</small>
+                        </div>
+                        <label id="grupo-factor">Factor conversion <input id="producto-factor" name="factor_conversion" type="number" min="0.0001" step="0.0001" value="1"></label>
                     </div>
-                    <label id="grupo-factor">Factor conversion <input id="producto-factor" name="factor_conversion" type="number" min="0.0001" step="0.0001" value="1"></label>
+                    <div id="bloque-stock-unico" class="producto-stock-aviso" style="display:none;">
+                        <div>Se creara automaticamente un stock exclusivo para este producto.</div>
+                        <small id="costo-stock-unico" class="text-muted">Costo: {{ $configuracionMonedas['cero_formateado'] ?? '' }}</small>
+                    </div>
                 </div>
-                <div id="bloque-stock-unico" class="producto-stock-aviso" style="display:none;">
-                    <div>Se creara automaticamente un stock exclusivo para este producto.</div>
-                    <small id="costo-stock-unico" class="text-muted">Costo: $ 0.00</small>
-                </div>
-            </div>
-            <hr>
-            <h5>Listas de precios</h5>
-            <div id="listas-precios-producto">
-            </div>
+            @else
+                <input id="id_stock" name="id_stock" type="hidden">
+                <input id="producto-factor" name="factor_conversion" type="hidden" value="1">
+            @endif
+            @if ($listasPreciosHabilitadas)
+                <hr>
+                <h5>Listas de precios</h5>
+                <div id="listas-precios-producto"></div>
+            @else
+                <div id="listas-precios-producto" hidden></div>
+            @endif
 
             <div class="acciones">
                 <button type="submit">Guardar</button>
@@ -488,24 +524,29 @@
         </div>
     </div>
 </div>
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
 <script>
-        const campo = document.getElementById('buscar-producto');
         const configuracionMonedas = @json($configuracionMonedas);
+        const monedasDisponibles = Array.isArray(configuracionMonedas.monedas)
+            ? configuracionMonedas.monedas
+            : [];
+        const codigoMonedaPrincipal = String(configuracionMonedas.moneda_principal || '');
+        const simboloMonedaPrincipal = String(configuracionMonedas.simbolo_principal || '');
+        const decimalesMonedaPrincipal = Number(configuracionMonedas.decimales_principal ?? 2);
+        const separadorDecimalPrincipal = String(configuracionMonedas.separador_decimal_principal || ',');
+        const separadorMilesPrincipal = String(configuracionMonedas.separador_miles_principal || '.');
+        const posicionSimboloPrincipal = String(configuracionMonedas.posicion_simbolo_principal || 'antes');
         const listasPreciosDisponibles = @json($listasPrecios ?? []);
+        const stockGeneralHabilitado = @json($stockGeneralHabilitado);
         const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-        const sugerencias = null;
         const tablaProductos = document.querySelector('.productos-screen tbody');
         const formProducto = document.getElementById('form-producto');
         const estadoProducto = document.getElementById('estado-producto');
         const errorCodigoProducto = document.getElementById('error-producto-codigo');
-        const sinStock = document.getElementById('productos-sin-stock');
-        const conAlertas = document.getElementById('productos-con-alertas');
-        const inactivos = document.getElementById('productos-inactivos');
-        let espera = null;
-        let ultimosProductos = [];
+        let listadoAjaxProductos = null;
         const numero = (valor, defecto = 0) => {
             const n = Number.parseFloat(String(valor ?? '').replace(',', '.'));
             return Number.isFinite(n) ? n : defecto;
@@ -514,8 +555,7 @@
         const grupoCostoProducto = document.getElementById('grupo-costo-producto');
         const grupoMonedaProducto = document.getElementById('grupo-moneda-producto');
         const costo = document.getElementById('producto-costo');
-        const dolarVenta = document.getElementById('producto-dolar-venta');
-        const costoArs = document.getElementById('producto-costo-ars');
+        const costoPrincipal = document.getElementById('producto-costo-principal');
         const precio = document.getElementById('producto-precio');
         const factor = document.getElementById('producto-factor');
         const stockSelect = document.getElementById('id_stock');
@@ -530,7 +570,43 @@
         let stocksGeneralesCargados = false;
         let stocksGeneralesActuales = [];
         let indiceStockActivo = -1;
-        
+
+        const tipoStockSeleccionado = () => {
+            const radio = document.querySelector('input[name="tipo_stock_producto"]:checked');
+            const tipo = stockGeneralHabilitado && radio !== null
+                ? String(radio.value).trim().toLowerCase()
+                : 'unico';
+
+            return tipo;
+        };
+
+        const monedaConfigurada = (codigo) => monedasDisponibles.find(
+            (item) => String(item.codigo || '') === String(codigo || '')
+        );
+
+        const convertirAPrincipal = (importe, codigo) => {
+            const seleccionada = monedaConfigurada(codigo);
+            const conversion = Math.max(0, numero(seleccionada?.valor_conversion, 0));
+            const convertido = Math.max(0, numero(importe)) * conversion;
+
+            return convertido;
+        };
+
+        const formatearMonedaPrincipal = (importe) => {
+            const valor = Math.max(0, numero(importe));
+            const partes = valor.toFixed(decimalesMonedaPrincipal).split('.');
+            const entero = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, separadorMilesPrincipal);
+            const decimal = decimalesMonedaPrincipal > 0
+                ? `${separadorDecimalPrincipal}${partes[1]}`
+                : '';
+            const numeroFormateado = `${entero}${decimal}`;
+            const resultado = posicionSimboloPrincipal === 'despues'
+                ? `${numeroFormateado} ${simboloMonedaPrincipal}`.trim()
+                : `${simboloMonedaPrincipal} ${numeroFormateado}`.trim();
+
+            return resultado;
+        };
+
         const seleccionarStockGeneral = (stock) => {
             const descripcion = document.getElementById('producto-nombre');
             const costoStock = stock.costo_origen ?? stock.precio_costo ?? '';
@@ -538,8 +614,7 @@
             stockBuscar.value = stock.nombre || '';
             descripcion.value = stock.nombre || '';
             costo.value = costoStock;
-            moneda.value = stock.moneda_costo || 'ARS';
-            document.getElementById('costo-stock-informativo').textContent = `Costo: $ ${costoStock || 0}`;
+            moneda.value = stock.moneda_costo || codigoMonedaPrincipal;
             stockResultados.innerHTML = '';
             stockResultados.hidden = true;
             indiceStockActivo = -1;
@@ -549,47 +624,59 @@
         };
 
         const actualizarStockActivo = () => {
-            stockResultados.querySelectorAll('.stock-search-option').forEach((opcion, indice) => {
-                opcion.classList.toggle('active', indice === indiceStockActivo);
-            });
+            if (stockResultados !== null) {
+                stockResultados.querySelectorAll('.stock-search-option').forEach((opcion, indice) => {
+                    opcion.classList.toggle('active', indice === indiceStockActivo);
+                });
+            }
         };
 
         const actualizarTipoStock = async (tipoForzado = '') => {
-            const radioSeleccionado = document.querySelector(
-                'input[name="tipo_stock_producto"]:checked'
-            );
-            const tipo = typeof tipoForzado === 'string' && tipoForzado !== '' ? tipoForzado.toLowerCase() : (document.querySelector('input[name="tipo_stock_producto"]:checked')?.value || 'general').toLowerCase();
+            const tipo = stockGeneralHabilitado && typeof tipoForzado === 'string' && tipoForzado !== ''
+                ? tipoForzado.toLowerCase()
+                : tipoStockSeleccionado();
             const esGeneral = tipo === 'general';
-            bloqueStockGeneral.style.display = esGeneral ? 'grid' : 'none';
-            bloqueStockUnico.style.display = esGeneral ? 'none' : 'grid';
 
-            opcionesTipoStock.forEach((opcion) =>
-                opcion.classList.toggle('active', opcion.dataset.stockTypeOption === tipo)
-            );
-            stockSelect.disabled = !esGeneral;
-            stockBuscar.disabled = !esGeneral;
-            grupoCostoProducto.style.display = esGeneral ? 'none' : '';
-            grupoMonedaProducto.style.display = esGeneral ? 'none' : '';
-            costo.readOnly = esGeneral;
-            moneda.style.pointerEvents = esGeneral ? 'none' : '';
-            moneda.tabIndex = esGeneral ? -1 : 0;
-            grupoFactor.style.display = esGeneral ? '' : 'none';
-            factor.disabled = !esGeneral;
-            if (esGeneral) {
-                if (stockBuscar.value.trim() !== '') {
-                    await cargarStocksGenerales(stockBuscar.value.trim());
+            if (stockGeneralHabilitado) {
+                bloqueStockGeneral.style.display = esGeneral ? 'grid' : 'none';
+                bloqueStockUnico.style.display = esGeneral ? 'none' : 'grid';
+                opcionesTipoStock.forEach((opcion) =>
+                    opcion.classList.toggle('active', opcion.dataset.stockTypeOption === tipo)
+                );
+                stockSelect.disabled = !esGeneral;
+                stockBuscar.disabled = !esGeneral;
+                grupoCostoProducto.style.display = esGeneral ? 'none' : '';
+                grupoMonedaProducto.style.display = esGeneral ? 'none' : '';
+                costo.readOnly = esGeneral;
+                moneda.style.pointerEvents = esGeneral ? 'none' : '';
+                moneda.tabIndex = esGeneral ? -1 : 0;
+                grupoFactor.style.display = esGeneral ? '' : 'none';
+                factor.disabled = !esGeneral;
+
+                if (esGeneral) {
+                    if (stockBuscar.value.trim() !== '') {
+                        await cargarStocksGenerales(stockBuscar.value.trim());
+                    }
+                    window.setTimeout(() => {
+                        stockBuscar.focus();
+                    }, 60);
+                } else {
+                    stockSelect.value = '';
+                    stockBuscar.value = '';
+                    stocksGeneralesActuales = [];
+                    indiceStockActivo = -1;
+                    stockResultados.innerHTML = '';
+                    stockResultados.hidden = true;
+                    factor.value = '1';
                 }
-                window.setTimeout(() => {
-                    stockBuscar.focus();
-                }, 60);
             } else {
                 stockSelect.value = '';
-                stockBuscar.value = '';
-                stocksGeneralesActuales = [];
-                indiceStockActivo = -1;
-                stockResultados.innerHTML = '';
-                stockResultados.hidden = true;
                 factor.value = '1';
+                grupoCostoProducto.style.display = '';
+                grupoMonedaProducto.style.display = '';
+                costo.readOnly = false;
+                moneda.style.pointerEvents = '';
+                moneda.tabIndex = 0;
             }
             recalcularPrecio();
             recalcularPreciosListas();
@@ -599,7 +686,6 @@
             const busqueda = texto.trim();
             const respuesta = await fetch(`{{ url('/stock/autocompletar') }}?q=${encodeURIComponent(busqueda)}`);
             const stocks = await respuesta.json();
-            console.log(stocks);
             const generales = Array.isArray(stocks) ? stocks.filter((stock) => String(stock.tipo_stock || stock.stock_tipo_stock || 'GENERAL').toUpperCase() === 'GENERAL') : [];
             stocksGeneralesActuales = generales;
             indiceStockActivo = generales.length > 0 ? 0 : -1;
@@ -610,7 +696,7 @@
                 boton.type = 'button';
                 boton.className = 'stock-search-option';
                 boton.dataset.stockIndex = String(indice);
-                boton.innerHTML = `<span>${stock.nombre || 'Stock'}</span><span class="stock-search-meta">${stock.cantidad || 0} ${stock.unidad || ''}</span>`;
+                boton.innerHTML = `<span>${stock.nombre || 'Stock'}</span><span class="stock-search-meta">${window.sistemaPresentacionVisual.decimal(stock.cantidad || 0)} ${window.sistemaPresentacionVisual.unidad(stock.unidad)}</span>`;
                 boton.addEventListener('click', () => seleccionarStockGeneral(stock));
                 stockResultados.appendChild(boton);
             });
@@ -625,8 +711,7 @@
         };
 
         const validarProductoSimple = () => {
-            const radioTipo = document.querySelector('input[name="tipo_stock_producto"]:checked');
-            const tipo = radioTipo ? String(radioTipo.value).trim().toLowerCase() : '';
+            const tipo = tipoStockSeleccionado();
             let mensaje = '';
 
             if (document.getElementById('producto-codigo').value.trim() === '') {
@@ -635,7 +720,7 @@
                 mensaje = 'La descripcion es obligatoria.';
             } else if (numero(costo.value) <= 0) {
                 mensaje = 'El costo debe ser mayor que cero.';
-            } else if (!['ARS', 'USD'].includes(moneda.value)) {
+            } else if (monedaConfigurada(moneda.value) === undefined) {
                 mensaje = 'La moneda es obligatoria.';
             } else if (!['general', 'unico'].includes(tipo)) {
                 mensaje = 'Seleccione el tipo de stock.';
@@ -650,24 +735,32 @@
 
         const recalcularPrecio = () => {
             const valorCosto = Math.max(0, numero(costo.value));
-            const valorDolar = Math.max(0, numero(dolarVenta.value, numero(configuracionMonedas.dolar_venta, 1220)));
-            const costoEnPesos = moneda.value === 'USD' ? valorCosto * valorDolar : valorCosto;
+            const costoConvertido = convertirAPrincipal(valorCosto, moneda.value);
+            const tipo = tipoStockSeleccionado();
+            const valorFactor = tipo === 'general' ? Math.max(0.0001, numero(factor.value, 1)) : 1;
+            const costoProducto = costoConvertido * valorFactor;
             if (costoStockUnico !== null) {
-                costoStockUnico.textContent = `Costo: $ ${costoEnPesos.toFixed(2)}`;
+                costoStockUnico.textContent = `Costo: ${formatearMonedaPrincipal(costoProducto)}`;
             }
-            costoArs.value = costoEnPesos.toFixed(2);
+            if (tipo === 'general') {
+                const costoStockInformativo = document.getElementById('costo-stock-informativo');
+
+                if (costoStockInformativo !== null) {
+                    costoStockInformativo.textContent = `Costo del producto: ${formatearMonedaPrincipal(costoProducto)}`;
+                }
+            }
+            costoPrincipal.value = costoProducto.toFixed(3);
         };
 
         const precioListaCalculado = (porcentaje) => {
             const valorCosto = Math.max(0, numero(costo.value));
-            const valorDolar = Math.max(0, numero(dolarVenta.value, numero(configuracionMonedas.dolar_venta, 1220)));
-            const tipo = document.querySelector('input[name="tipo_stock_producto"]:checked')?.value || 'general';
+            const tipo = tipoStockSeleccionado();
             const valorFactor = tipo === 'general' ? Math.max(0.0001, numero(factor.value, 1)) : 1;
-            const costoEnPesos = moneda.value === 'USD' ? valorCosto * valorDolar : valorCosto;
-            const costoProducto = costoEnPesos * valorFactor;
+            const costoConvertido = convertirAPrincipal(valorCosto, moneda.value);
+            const costoProducto = costoConvertido * valorFactor;
             const precioLista = costoProducto * (1 + (porcentaje / 100));
 
-            return `$ ${precioLista.toFixed(2)}`;
+            return formatearMonedaPrincipal(precioLista);
         };
 
         const recalcularPrecioLista = (fila) => {
@@ -682,7 +775,7 @@
                 if (valorPorcentaje === '') {
                     precioLista.value = 'SIN PRECIO EN ESTA LISTA';
                 } else {
-                    precioLista.value = precioListaCalculado(Math.max(0, numero(valorPorcentaje)));
+                    precioLista.value = precioListaCalculado(numero(valorPorcentaje));
                 }
             }
         };
@@ -707,10 +800,7 @@
                 const porcentaje = datosPrecio.porcentaje ?? '';
                 const tienePorcentaje = porcentaje !== '' && porcentaje !== null;
                 const precioTexto = tienePorcentaje
-                    ? `$ ${numero(
-                        datosPrecio.precio,
-                        numero(precioListaCalculado(Number(porcentaje)).replace('$', ''))
-                    ).toFixed(2)}`
+                    ? formatearMonedaPrincipal(numero(datosPrecio.precio))
                     : 'SIN PRECIO';
                 const fila = document.createElement('div');
                 fila.className = 'lista-precio-item';
@@ -725,9 +815,9 @@
                             class="form-control porcentaje-lista"
                             data-lista="${lista.id}"
                             name="listas[${lista.id}][porcentaje]"
-                            value="${porcentaje}"
-                            min="0"
-                            step="0.01"
+                            value="${window.sistemaPresentacionVisual.decimalEntrada(porcentaje)}"
+                            min="-100"
+                            step="any"
                         >
                         <label>Precio</label>
                         <input
@@ -749,67 +839,12 @@
             });
         };
 
-        const renderizar = (items) => {
-            if(sugerencias)
-                sugerencias.innerHTML = '';
-            ultimosProductos = items;
-            sinStock.textContent = items.filter((item) => Number(item.stock || 0) <= 0).length;
-            conAlertas.textContent = items.filter((item) => Number(item.stock || 0) <= 0).length;
-            inactivos.textContent = items.filter((item) => item.activo === false).length;
-            renderizarTablaProductos(items);
-            actualizarPreciosListaGlobal();
-        };
-
-        const listasProductoJson = (listas) => JSON.stringify(Array.isArray(listas) ? listas : []).replace(/'/g, '&#39;');
-
-        const renderizarTablaProductos = (items) => {
-            tablaProductos.innerHTML = '';
-
-            if (items.length === 0) {
-                tablaProductos.innerHTML = '<tr><td colspan="10">Sin productos para mostrar.</td></tr>';
-                return;
-            }
-
-            items.forEach((item) => {
-                const fila = document.createElement('tr');
-                fila.innerHTML = `
-                    <td>${item.id || ''}</td>
-                    <td>${item.codigo_barras || item.cod_barras || ''}</td>
-                    <td>${item.nombre || ''}</td>
-                    <td>${item.precio_costo || item.stock_costo_origen || item.stock_precio_costo || 0}</td>
-                    <td>${item.moneda_costo || item.stock_moneda_costo || 'ARS'}</td>
-                    <td>${item.precio_costo_ars || item.stock_precio_costo || 0}</td>
-                    <td class="precio-lista" data-listas='${listasProductoJson(item.listas_producto)}'>
-                        <div class="precio-lista-valor sin-precio">SIN PRECIO</div>
-                    </td>
-                    <td>${item.stock || item.stock_cantidad || 0}</td>
-                    <td>
-                        <input
-                            class="erp-switch-control"
-                            type="checkbox"
-                            role="switch"
-                            data-activo-producto="${item.id || 0}"
-                            aria-label="Cambiar estado de ${item.nombre || 'producto'}"
-                            ${item.activo === false ? '' : 'checked'}
-                        >
-                    </td>
-                    <td class="acciones">
-                        <div class="acciones-contenido">
-                            <button type="button" data-editar-producto="${item.id || 0}">Editar</button>
-                            ${item.puede_eliminar === true ? `<button type="button" class="btn-light-action" data-eliminar-producto="${item.id || 0}">Eliminar</button>` : ''}
-                        </div>
-                    </td>
-                `;
-                tablaProductos.appendChild(fila);
-            });
-        };
-
         const actualizarPreciosListaGlobal = () => {
             const selectorLista = document.getElementById('lista-global');
             const idLista = selectorLista ? selectorLista.value : '';
             const nombreLista = selectorLista && selectorLista.selectedOptions.length > 0 ? selectorLista.selectedOptions[0].textContent.trim() : '';
 
-            document.querySelectorAll('.precio-lista').forEach((celda) => {
+            tablaProductos.querySelectorAll('td.precio-lista').forEach((celda) => {
                 const listas = JSON.parse(celda.dataset.listas || '[]');
                 const precio = celda.querySelector('.precio-lista-valor');
                 const lista = listas.find((item) => String(item.id ?? item.id_lista ?? '') === idLista)
@@ -819,7 +854,7 @@
                 const tienePrecioTexto = precioTexto !== '' && !precioTexto.toUpperCase().includes('SIN PRECIO');
 
                 if (valor > 0) {
-                    precio.textContent = '$ ' + valor.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    precio.textContent = formatearMonedaPrincipal(valor);
                     precio.classList.remove('sin-precio');
                 } else if (tienePrecioTexto) {
                     precio.textContent = precioTexto;
@@ -831,21 +866,10 @@
             });
         };
 
-        const parametrosProductos = () => {
-            const parametros = new URLSearchParams();
-
-            parametros.set('q', campo.value.trim());
-            parametros.set('codigo', document.getElementById('codigo-producto').value.trim());
-            parametros.set('stock', document.getElementById('stock-producto').value);
-            parametros.set('activo', document.getElementById('activo-producto').value);
-
-            return parametros;
-        };
-
         const refrescarProductos = async () => {
-            const respuesta = await fetch(`{{ url('/productos/buscar') }}?${parametrosProductos().toString()}`);
-            const payload = await respuesta.json();
-            renderizar(payload.data || []);
+            if (listadoAjaxProductos !== null) {
+                await listadoAjaxProductos.actualizar();
+            }
         };
 
         const limpiarErroresProducto = () => {
@@ -859,13 +883,15 @@
             formProducto.reset();
             document.getElementById('producto-id').value = '';
             document.getElementById('producto-factor').value = '1';
-            document.getElementById('producto-moneda').value = 'ARS';
+            document.getElementById('producto-moneda').value = codigoMonedaPrincipal;
             document.getElementById('producto-activo-form').value = '1';
-            document.getElementById('producto-dolar-venta').value = configuracionMonedas.dolar_venta || 1220;
-            document.querySelector('input[name="tipo_stock_producto"][value="general"]').checked = true;
+
+            if (stockGeneralHabilitado) {
+                document.querySelector('input[name="tipo_stock_producto"][value="general"]').checked = true;
+            }
             document.getElementById('panelProductoLabel').textContent = 'Nuevo Producto';
             limpiarErroresProducto();
-            actualizarTipoStock('general');
+            actualizarTipoStock(stockGeneralHabilitado ? 'general' : 'unico');
             renderizarListasPrecios([]);
             recalcularPrecio();
             recalcularPreciosListas();
@@ -885,17 +911,33 @@
             document.getElementById('panelProductoLabel').textContent = id > 0 ? 'Editar Producto' : 'Nuevo Producto';
             document.getElementById('producto-codigo').value = producto.codigo_barras || producto.cod_barras || '';
             document.getElementById('producto-nombre').value = producto.nombre || '';
-            document.getElementById('producto-costo').value = producto.precio_costo || producto.stock_costo_origen || producto.stock_precio_costo || 0;
-            document.getElementById('producto-moneda').value = producto.moneda_costo || producto.stock_moneda_costo || 'ARS';
-            document.getElementById('producto-dolar-venta').value = configuracionMonedas.dolar_venta || producto.dolar_venta || 1220;
-            document.getElementById('producto-costo-ars').value = producto.precio_costo_ars || producto.stock_precio_costo || 0;
-            document.getElementById('producto-precio').value = producto.precio || producto.precio_final || 0;
-            const tipoStock = (producto.stock_tipo_stock || producto.tipo_stock || '') === 'propio' ? 'unico' : (producto.id_stock ? 'general' : 'unico');
-            document.querySelector(`input[name="tipo_stock_producto"][value="${tipoStock}"]`).checked = true;
-            await actualizarTipoStock();
+            document.getElementById('producto-costo').value = window.sistemaPresentacionVisual.decimalEntrada(
+                producto.precio_costo || producto.stock_costo_origen || producto.stock_precio_costo || 0
+            );
+            document.getElementById('producto-moneda').value = producto.moneda_costo || producto.stock_moneda_costo || codigoMonedaPrincipal;
+            document.getElementById('producto-costo-principal').value = window.sistemaPresentacionVisual.decimalEntrada(
+                producto.precio_costo_principal || producto.stock_precio_costo || 0
+            );
+            document.getElementById('producto-precio').value = window.sistemaPresentacionVisual.decimalEntrada(
+                producto.precio || producto.precio_final || 0
+            );
+            const tipoStockPersistido = (producto.stock_tipo_stock || producto.tipo_stock || '') === 'propio'
+                ? 'unico'
+                : (producto.id_stock ? 'general' : 'unico');
+            const tipoStock = stockGeneralHabilitado ? tipoStockPersistido : 'unico';
+
+            if (stockGeneralHabilitado) {
+                document.querySelector(`input[name="tipo_stock_producto"][value="${tipoStock}"]`).checked = true;
+            }
+            await actualizarTipoStock(tipoStock);
             document.getElementById('id_stock').value = tipoStock === 'general' ? (producto.id_stock || '') : '';
-            stockBuscar.value = tipoStock === 'general' ? (producto.stock_nombre || '') : '';
-            document.getElementById('producto-factor').value = producto.factor_conversion || 1;
+
+            if (stockBuscar !== null) {
+                stockBuscar.value = tipoStock === 'general' ? (producto.stock_nombre || '') : '';
+            }
+            document.getElementById('producto-factor').value = stockGeneralHabilitado
+                ? window.sistemaPresentacionVisual.decimalEntrada(producto.factor_conversion || 1)
+                : '1';
             document.getElementById('producto-activo-form').value = producto.activo === true
                 || Number(producto.activo) === 1 ? '1' : '0';
             recalcularPrecio();
@@ -909,30 +951,10 @@
             return producto;
         };
 
-        campo.addEventListener('input', () => {
-            window.clearTimeout(espera);
-            espera = window.setTimeout(async () => {
-                await refrescarProductos();
-            }, 250);
-        });
-        document.getElementById('limpiar-productos').addEventListener('click', () => {
-            campo.value = '';
-            document.getElementById('codigo-producto').value = '';
-            document.getElementById('stock-producto').value = '';
-            document.getElementById('activo-producto').value = '';
-            window.location.href = '{{ url('/productos') }}';
-        });
-
-        ['codigo-producto', 'stock-producto', 'activo-producto'].forEach((id) => {
-            const elemento = document.getElementById(id);
-            const evento = elemento.tagName === 'SELECT' ? 'change' : 'input';
-
-            elemento.addEventListener(evento, () => {
-                window.clearTimeout(espera);
-                espera = window.setTimeout(refrescarProductos, 250);
-            });
-        });
-        document.getElementById('lista-global').addEventListener('change', actualizarPreciosListaGlobal);
+        const selectorListaGlobal = document.getElementById('lista-global');
+        if (selectorListaGlobal !== null) {
+            selectorListaGlobal.addEventListener('change', actualizarPreciosListaGlobal);
+        }
         document.getElementById('producto-codigo').addEventListener('input', () => {
             errorCodigoProducto.textContent = '';
             errorCodigoProducto.classList.remove('is-visible');
@@ -949,44 +971,46 @@
         });
         document.getElementById('panelProducto').addEventListener('shown.bs.modal', actualizarTipoStock);
         let esperaStockProducto = null;
-        stockBuscar.addEventListener('input', () => {
-            stockSelect.value = '';
-            window.clearTimeout(esperaStockProducto);
-            esperaStockProducto = window.setTimeout(() => cargarStocksGenerales(stockBuscar.value.trim()), 120);
-        });
-        stockBuscar.addEventListener('focus', () => {
-            cargarStocksGenerales(stockBuscar.value.trim());
-        });
-        stockBuscar.addEventListener('keydown', (event) => {
-            const hayResultados = !stockResultados.hidden && stocksGeneralesActuales.length > 0;
+        if (stockGeneralHabilitado) {
+            stockBuscar.addEventListener('input', () => {
+                stockSelect.value = '';
+                window.clearTimeout(esperaStockProducto);
+                esperaStockProducto = window.setTimeout(() => cargarStocksGenerales(stockBuscar.value.trim()), 120);
+            });
+            stockBuscar.addEventListener('focus', () => {
+                cargarStocksGenerales(stockBuscar.value.trim());
+            });
+            stockBuscar.addEventListener('keydown', (event) => {
+                const hayResultados = !stockResultados.hidden && stocksGeneralesActuales.length > 0;
 
-            if (hayResultados && event.key === 'ArrowDown') {
-                event.preventDefault();
-                indiceStockActivo = Math.min(indiceStockActivo + 1, stocksGeneralesActuales.length - 1);
-                actualizarStockActivo();
-            }
+                if (hayResultados && event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    indiceStockActivo = Math.min(indiceStockActivo + 1, stocksGeneralesActuales.length - 1);
+                    actualizarStockActivo();
+                }
 
-            if (hayResultados && event.key === 'ArrowUp') {
-                event.preventDefault();
-                indiceStockActivo = Math.max(indiceStockActivo - 1, 0);
-                actualizarStockActivo();
-            }
+                if (hayResultados && event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    indiceStockActivo = Math.max(indiceStockActivo - 1, 0);
+                    actualizarStockActivo();
+                }
 
-            if (hayResultados && event.key === 'Enter' && indiceStockActivo >= 0) {
-                event.preventDefault();
-                seleccionarStockGeneral(stocksGeneralesActuales[indiceStockActivo]);
-            }
+                if (hayResultados && event.key === 'Enter' && indiceStockActivo >= 0) {
+                    event.preventDefault();
+                    seleccionarStockGeneral(stocksGeneralesActuales[indiceStockActivo]);
+                }
 
-            if (event.key === 'Escape') {
-                stockResultados.hidden = true;
-            }
-        });
-        document.addEventListener('click', (event) => {
-            if (!event.target.closest('.stock-search-wrap')) {
-                stockResultados.hidden = true;
-            }
-        });
-        [costo, moneda, dolarVenta, factor].forEach((elemento) => {
+                if (event.key === 'Escape') {
+                    stockResultados.hidden = true;
+                }
+            });
+            document.addEventListener('click', (event) => {
+                if (!event.target.closest('.stock-search-wrap')) {
+                    stockResultados.hidden = true;
+                }
+            });
+        }
+        [costo, moneda, factor].forEach((elemento) => {
             elemento.addEventListener('input', () => {
                 recalcularPrecio();
                 recalcularPreciosListas();
@@ -1027,9 +1051,13 @@
 
         const datosProductoFormulario = () => {
             const datos = new FormData(formProducto);
-            const radioTipo = document.querySelector('input[name="tipo_stock_producto"]:checked');
-            const tipoProducto = radioTipo ? String(radioTipo.value).trim().toLowerCase() : '';
+            const tipoProducto = tipoStockSeleccionado();
             datos.set('tipo_stock_producto', tipoProducto);
+
+            if (!stockGeneralHabilitado) {
+                datos.set('id_stock', '');
+                datos.set('factor_conversion', '1');
+            }
 
             return datos;
         };
@@ -1046,7 +1074,7 @@
                     const datos = new FormData();
                     datos.set('activo', control.checked ? '1' : '0');
                     datos.set('_method', 'PATCH');
-                    const respuesta = await fetch(`{{ url('/productos') }}/${id}/activo`, {
+                    const respuesta = await window.operacionesERP.solicitar(`{{ url('/productos') }}/${id}/activo`, {
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',
@@ -1085,7 +1113,7 @@
             }
 
             if (eliminar && window.confirm('¿Eliminar este producto?')) {
-                const respuesta = await fetch(`{{ url('/productos') }}/${eliminar.dataset.eliminarProducto}`, {
+                const respuesta = await window.operacionesERP.solicitar(`{{ url('/productos') }}/${eliminar.dataset.eliminarProducto}`, {
                     method: 'DELETE',
                     headers: {
                         'Accept': 'application/json',
@@ -1113,7 +1141,7 @@
                 errorCodigoProducto.classList.add('is-visible');
                 document.getElementById('producto-codigo').classList.add('campo-codigo-error');
             } else {
-                estadoProducto.textContent = mensaje;
+                window.mostrarAlertaGlobal(mensaje, 'error');
             }
         };
 
@@ -1174,7 +1202,7 @@
                     datos.append('_method', 'PUT');
                 }
 
-                const respuesta = await fetch(url, {
+                const respuesta = await window.operacionesERP.solicitar(url, {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
@@ -1210,7 +1238,7 @@
 
                 } else {
 
-                    estadoProducto.textContent = 'Producto guardado correctamente.';
+
 
                     bootstrap.Modal.getOrCreateInstance(
                         document.getElementById('panelProducto')
@@ -1229,6 +1257,14 @@
                 botonGuardar.disabled = false;
             }
         });
+    listadoAjaxProductos = window.crearListadoAjax({
+        formulario: '#form-productos',
+        contenedor: '#listado-productos',
+        limpiar: '#limpiar-productos',
+        filtrosInmediatos: 'select:not(#lista-global)',
+        filtrosConDemora: 'input[type="search"]',
+        despuesActualizar: actualizarPreciosListaGlobal,
+    });
     actualizarPreciosListaGlobal();
 </script>
 @endpush

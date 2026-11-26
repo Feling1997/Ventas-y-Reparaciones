@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Importacion\Infrastructure;
 
+use InvalidArgumentException;
 use PDO;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -11,14 +12,17 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
 use Ventas\Importacion\Domain\Repositorios\ImportacionExcelRepository;
+use Ventas\Importacion\Domain\Servicios\NormalizadorDecimalImportacion;
 
 final class MySQLImportacionExcelRepository implements ImportacionExcelRepository
 {
     private const MAX_FILAS_ANALISIS = 2000;
     private const MAX_PREVIEW = 80;
 
-    public function __construct(private readonly PDO $pdo)
-    {
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly NormalizadorDecimalImportacion $normalizadorDecimal
+    ) {
     }
 
     public function hojas(string $ruta): array
@@ -42,8 +46,11 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
     public function analizar(string $ruta, int $indiceHoja): array
     {
         $resultado = $this->resultadoBase();
+        $esCsv = strtolower(pathinfo($ruta, PATHINFO_EXTENSION)) === 'csv';
 
-        if (!class_exists(IOFactory::class)) {
+        if ($esCsv && is_file($ruta)) {
+            $resultado = $this->analizarCsv($ruta, $resultado);
+        } elseif (!class_exists(IOFactory::class)) {
             $resultado["errores"][] = ["fila" => 0, "mensaje" => "PhpSpreadsheet no esta instalado."];
         } elseif (!is_file($ruta)) {
             $resultado["errores"][] = ["fila" => 0, "mensaje" => "Archivo no encontrado."];
@@ -83,7 +90,7 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
             "hoja" => 0,
             "hoja_nombre" => "",
             "hojas" => [],
-            "columnas" => ["codigo" => "", "nombre" => "", "listas" => []],
+            "columnas" => ["codigo" => "", "nombre" => "", "moneda" => "", "listas" => []],
             "filas" => [],
             "preview" => [],
             "advertencias" => [],
@@ -113,6 +120,7 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
             $resultado["columnas"] = [
                 "codigo" => (string) ($encabezados["nombres"][$encabezados["codigo"]] ?? ""),
                 "nombre" => (string) ($encabezados["nombres"][$encabezados["nombre"]] ?? ""),
+                "moneda" => (string) ($encabezados["nombres"][$encabezados["moneda"]] ?? ""),
                 "listas" => $encabezados["listas"],
             ];
 
@@ -134,7 +142,7 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
 
     private function detectarEncabezados(Worksheet $hoja, int $highestRow, int $highestColumnIndex): array
     {
-        $detectado = ["fila" => 0, "codigo" => 0, "nombre" => 0, "listas" => [], "nombres" => [], "desconocidas" => []];
+        $detectado = ["fila" => 0, "codigo" => 0, "nombre" => 0, "moneda" => 0, "listas" => [], "nombres" => [], "desconocidas" => []];
         $listas = $this->listasNormalizadas();
         $limite = min($highestRow, 30);
 
@@ -142,6 +150,7 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
             $nombres = [];
             $codigo = 0;
             $nombre = 0;
+            $moneda = 0;
             $listasDetectadas = [];
             $desconocidas = [];
 
@@ -159,18 +168,22 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
                         $nombre = $col;
                     }
 
+                    if ($moneda === 0 && in_array($normal, ["moneda", "codigomoneda", "monedaiso", "currency"], true)) {
+                        $moneda = $col;
+                    }
+
                     $idLista = $this->idListaPorNormalizado($normal, $listas);
 
                     if ($idLista > 0) {
                         $listasDetectadas[$col] = ["id" => $idLista, "nombre" => $listas[$idLista]["nombre"], "columna" => $valor];
-                    } elseif (!in_array($normal, ["codigo", "cod", "codigobarras", "ean", "plu", "codbarras", "nombre", "descripcion", "producto"], true)) {
+                    } elseif (!in_array($normal, ["codigo", "cod", "codigobarras", "ean", "plu", "codbarras", "nombre", "descripcion", "producto", "moneda", "codigomoneda", "monedaiso", "currency"], true)) {
                         $desconocidas[$col] = $valor;
                     }
                 }
             }
 
             if (($codigo > 0 && $nombre > 0) || ($nombre > 0 && count($listasDetectadas) > 0)) {
-                $detectado = ["fila" => $fila, "codigo" => $codigo, "nombre" => $nombre, "listas" => $listasDetectadas, "nombres" => $nombres, "desconocidas" => $desconocidas];
+                $detectado = ["fila" => $fila, "codigo" => $codigo, "nombre" => $nombre, "moneda" => $moneda, "listas" => $listasDetectadas, "nombres" => $nombres, "desconocidas" => $desconocidas];
             }
         }
 
@@ -196,6 +209,9 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
             if (!$filaVacia && !$esTituloRepetido) {
                 $codigo = $this->limpiarCodigo($this->celdaTexto($hoja, $fila, (int) $encabezados["codigo"]));
                 $nombre = $this->limpiarNombre($this->celdaTexto($hoja, $fila, (int) $encabezados["nombre"]));
+                $moneda = (int) ($encabezados["moneda"] ?? 0) > 0
+                    ? strtoupper(trim($this->celdaTexto($hoja, $fila, (int) $encabezados["moneda"])))
+                    : "";
                 $detalle = [];
                 $accion = "Nuevo";
                 $idProducto = 0;
@@ -238,6 +254,7 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
                     "fila" => $fila,
                     "codigo" => $codigo,
                     "nombre" => $nombre,
+                    "moneda" => $moneda,
                     "accion" => $accion,
                     "accion_base" => $accionBase,
                     "id_producto" => $idProducto,
@@ -276,10 +293,15 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
             $precio = $this->parsearPrecio($raw);
 
             if ($precio["estado"] === "ok") {
-                $precios[] = ["id_lista" => (int) $lista["id"], "lista" => (string) $lista["nombre"], "precio" => (float) $precio["valor"]];
+                $precios[] = ["id_lista" => (int) $lista["id"], "lista" => (string) $lista["nombre"], "precio" => (string) $precio["valor"]];
             } elseif ($precio["estado"] === "invalido") {
                 $detalle[] = "Precio invalido en lista " . (string) $lista["nombre"];
-                $resultado["advertencias"][] = ["fila" => $fila, "mensaje" => "Precio invalido en lista " . (string) $lista["nombre"]];
+                $resultado["errores"][] = [
+                    "fila" => $fila,
+                    "campo" => (string) $lista["nombre"],
+                    "valor" => $raw,
+                    "mensaje" => 'Fila '.$fila.': precio "'.$raw.'" inválido en lista '.(string) $lista["nombre"].'.',
+                ];
             }
         }
 
@@ -468,49 +490,226 @@ final class MySQLImportacionExcelRepository implements ImportacionExcelRepositor
 
     private function parsearPrecio(string $valor): array
     {
-        $resultado = ["estado" => "vacio", "valor" => 0.0];
+        $resultado = ["estado" => "vacio", "valor" => "0"];
         $texto = trim($valor);
         $normal = $this->normalizarClave($texto);
 
         if ($texto !== "" && !in_array($normal, ["sinstock", "sinprecio", "n/a", "na"], true)) {
-            $limpio = preg_replace('/[^0-9,\.\-]/', '', $texto) ?? "";
-
-            if ($limpio === "" || $limpio === "-" || substr_count($limpio, "-") > 1) {
+            try {
+                $limpio = $this->normalizadorDecimal->normalizar($texto);
+                $esPositivo = bccomp($limpio, '0', 30) >= 0;
+                $resultado["estado"] = $esPositivo ? "ok" : "invalido";
+                $resultado["valor"] = $esPositivo ? $limpio : "0";
+            } catch (InvalidArgumentException) {
                 $resultado["estado"] = "invalido";
-            } else {
-                $limpio = $this->normalizarNumero($limpio);
-
-                if (is_numeric($limpio) && (float) $limpio >= 0) {
-                    $resultado["estado"] = "ok";
-                    $resultado["valor"] = round((float) $limpio, 2);
-                } else {
-                    $resultado["estado"] = "invalido";
-                }
             }
         }
 
         return $resultado;
     }
 
-    private function normalizarNumero(string $limpio): string
+    private function analizarCsv(string $ruta, array $resultado): array
     {
-        $resultado = $limpio;
-        $posPunto = strrpos($resultado, ".");
-        $posComa = strrpos($resultado, ",");
+        $filas = $this->leerCsv($ruta);
+        $encabezados = $this->detectarEncabezadosCsv($filas);
 
-        if ($posPunto !== false && $posComa !== false) {
-            if ($posComa > $posPunto) {
-                $resultado = str_replace(".", "", $resultado);
-                $resultado = str_replace(",", ".", $resultado);
-            } else {
-                $resultado = str_replace(",", "", $resultado);
+        if ((int) ($encabezados['fila'] ?? -1) < 0) {
+            $resultado['errores'][] = ['fila' => 0, 'mensaje' => 'No se encontro una fila de encabezados reconocible.'];
+        } else {
+            $resultado['hoja_nombre'] = 'CSV';
+            $resultado['hojas'] = ['CSV'];
+            $resultado['columnas'] = [
+                'codigo' => (string) ($encabezados['nombres'][$encabezados['codigo']] ?? ''),
+                'nombre' => (string) ($encabezados['nombres'][$encabezados['nombre']] ?? ''),
+                'moneda' => (string) ($encabezados['nombres'][$encabezados['moneda']] ?? ''),
+                'listas' => $encabezados['listas'],
+            ];
+            $resultado = $this->analizarFilasCsv($filas, $encabezados, $resultado);
+        }
+
+        return $resultado;
+    }
+
+    /** @return array<int, array<int, string>> */
+    private function leerCsv(string $ruta): array
+    {
+        $filas = [];
+        $delimitador = $this->detectarDelimitadorCsv($ruta);
+        $recurso = fopen($ruta, 'rb');
+
+        if ($recurso !== false) {
+            while (($fila = fgetcsv($recurso, 0, $delimitador)) !== false && count($filas) < self::MAX_FILAS_ANALISIS) {
+                $filas[] = array_map(static fn (mixed $valor): string => trim((string) $valor), $fila);
             }
-        } elseif ($posComa !== false) {
-            $resultado = str_replace(".", "", $resultado);
-            $resultado = str_replace(",", ".", $resultado);
-        } elseif (substr_count($resultado, ".") > 1) {
-            $ultimo = strrpos($resultado, ".");
-            $resultado = str_replace(".", "", substr($resultado, 0, $ultimo)) . substr($resultado, $ultimo);
+
+            fclose($recurso);
+        }
+
+        return $filas;
+    }
+
+    private function detectarDelimitadorCsv(string $ruta): string
+    {
+        $lineas = file($ruta, FILE_IGNORE_NEW_LINES);
+        $primeraLinea = (string) ($lineas[0] ?? '');
+        $candidatos = [',', ';', "\t"];
+        $delimitador = ',';
+        $cantidadColumnas = 0;
+
+        foreach ($candidatos as $candidato) {
+            $cantidad = count(str_getcsv($primeraLinea, $candidato));
+
+            if ($cantidad > $cantidadColumnas) {
+                $cantidadColumnas = $cantidad;
+                $delimitador = $candidato;
+            }
+        }
+
+        return $delimitador;
+    }
+
+    /** @param array<int, array<int, string>> $filas */
+    private function detectarEncabezadosCsv(array $filas): array
+    {
+        $detectado = ['fila' => -1, 'codigo' => -1, 'nombre' => -1, 'moneda' => -1, 'listas' => [], 'nombres' => []];
+        $listas = $this->listasNormalizadas();
+        $limite = min(count($filas), 30);
+
+        for ($indiceFila = 0; $indiceFila < $limite && (int) $detectado['fila'] < 0; $indiceFila++) {
+            $codigo = -1;
+            $nombre = -1;
+            $moneda = -1;
+            $listasDetectadas = [];
+
+            foreach ($filas[$indiceFila] as $indiceColumna => $valor) {
+                $normal = $this->normalizarClave($valor);
+                $codigo = $codigo < 0 && in_array($normal, ['codigo', 'cod', 'codigobarras', 'ean', 'plu', 'codbarras'], true)
+                    ? $indiceColumna
+                    : $codigo;
+                $nombre = $nombre < 0 && in_array($normal, ['nombre', 'descripcion', 'producto'], true)
+                    ? $indiceColumna
+                    : $nombre;
+                $moneda = $moneda < 0 && in_array($normal, ['moneda', 'codigomoneda', 'monedaiso', 'currency'], true)
+                    ? $indiceColumna
+                    : $moneda;
+                $idLista = $this->idListaPorNormalizado($normal, $listas);
+
+                if ($idLista > 0) {
+                    $listasDetectadas[$indiceColumna] = [
+                        'id' => $idLista,
+                        'nombre' => $listas[$idLista]['nombre'],
+                        'columna' => $valor,
+                    ];
+                }
+            }
+
+            if (($codigo >= 0 && $nombre >= 0) || ($nombre >= 0 && count($listasDetectadas) > 0)) {
+                $detectado = [
+                    'fila' => $indiceFila,
+                    'codigo' => $codigo,
+                    'nombre' => $nombre,
+                    'moneda' => $moneda,
+                    'listas' => $listasDetectadas,
+                    'nombres' => $filas[$indiceFila],
+                ];
+            }
+        }
+
+        return $detectado;
+    }
+
+    /** @param array<int, array<int, string>> $filas */
+    private function analizarFilasCsv(array $filas, array $encabezados, array $resultado): array
+    {
+        $productos = $this->productosPorCodigo();
+        $codigosVistos = [];
+
+        for ($indice = (int) $encabezados['fila'] + 1; $indice < count($filas); $indice++) {
+            $datos = $filas[$indice];
+            $codigo = $this->limpiarCodigo((string) ($datos[$encabezados['codigo']] ?? ''));
+            $nombre = $this->limpiarNombre((string) ($datos[$encabezados['nombre']] ?? ''));
+            $moneda = (int) $encabezados['moneda'] >= 0
+                ? strtoupper(trim((string) ($datos[$encabezados['moneda']] ?? '')))
+                : '';
+            $detalle = [];
+            $accion = 'Nuevo';
+            $idProducto = 0;
+            $numeroFila = $indice + 1;
+
+            if ($codigo === '' || $nombre === '') {
+                $accion = 'Ignorar';
+                $detalle[] = $codigo === '' ? 'Codigo vacio' : 'Nombre o descripcion vacio';
+            }
+
+            if ($accion !== 'Ignorar' && isset($codigosVistos[$codigo])) {
+                $accion = 'Ignorar';
+                $detalle[] = 'Codigo duplicado en el archivo';
+            }
+
+            if ($accion !== 'Ignorar') {
+                $codigosVistos[$codigo] = true;
+            }
+
+            if ($accion !== 'Ignorar' && isset($productos[$codigo])) {
+                $accion = 'Actualizar';
+                $idProducto = (int) $productos[$codigo]['id'];
+            }
+
+            $accionBase = $accion;
+            $precios = $this->preciosFilaCsv($datos, $numeroFila, $encabezados, $detalle, $resultado);
+            $filaResultado = [
+                'fila' => $numeroFila,
+                'codigo' => $codigo,
+                'nombre' => $nombre,
+                'moneda' => $moneda,
+                'accion' => $accion !== 'Ignorar' && count($detalle) > 0 ? 'Advertencia' : $accion,
+                'accion_base' => $accionBase,
+                'id_producto' => $idProducto,
+                'precios' => $precios,
+                'detalle' => $detalle,
+            ];
+            $resultado['filas'][] = $filaResultado;
+
+            if (count($resultado['preview']) < self::MAX_PREVIEW) {
+                $resultado['preview'][] = $filaResultado;
+            }
+        }
+
+        $resultado = $this->actualizarResumenFilas($resultado);
+
+        return $resultado;
+    }
+
+    private function preciosFilaCsv(array $datos, int $fila, array $encabezados, array &$detalle, array &$resultado): array
+    {
+        $precios = [];
+
+        foreach ($encabezados['listas'] as $columna => $lista) {
+            $raw = (string) ($datos[$columna] ?? '');
+            $precio = $this->parsearPrecio($raw);
+
+            if ($precio['estado'] === 'ok') {
+                $precios[] = ['id_lista' => (int) $lista['id'], 'lista' => (string) $lista['nombre'], 'precio' => (string) $precio['valor']];
+            } elseif ($precio['estado'] === 'invalido') {
+                $detalle[] = 'Precio invalido en lista '.(string) $lista['nombre'];
+                $resultado['errores'][] = [
+                    'fila' => $fila,
+                    'campo' => (string) $lista['nombre'],
+                    'valor' => $raw,
+                    'mensaje' => 'Fila '.$fila.': precio "'.$raw.'" inválido en lista '.(string) $lista['nombre'].'.',
+                ];
+            }
+        }
+
+        return $precios;
+    }
+
+    private function actualizarResumenFilas(array $resultado): array
+    {
+        foreach ($resultado['filas'] as $fila) {
+            $accion = (string) ($fila['accion_base'] ?? $fila['accion']);
+            $clave = $accion === 'Nuevo' ? 'nuevos' : ($accion === 'Actualizar' ? 'actualizados' : 'omitidos');
+            $resultado['resumen'][$clave]++;
         }
 
         return $resultado;

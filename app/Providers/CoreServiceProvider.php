@@ -14,6 +14,7 @@ use Ventas\Core\Contactos\Application\CrearContacto;
 use Ventas\Core\Contactos\Application\DesactivarContacto;
 use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Core\Contactos\Infrastructure\Repositories\EloquentContactoRepository;
+use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Permisos\Application\ActivarPermisoRol;
 use Ventas\Core\Permisos\Application\QuitarPermisoRol;
 use Ventas\Core\Permisos\Application\VerificarPermisoSistema;
@@ -28,6 +29,9 @@ use Ventas\Core\Usuarios\Application\GuardarUsuarioCore;
 use Ventas\Core\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Core\Usuarios\Application\ListarPanelUsuarios;
 use Ventas\Core\Usuarios\Application\SincronizarUsuarioLegacy;
+use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Auth\Application\IniciarAccesoAdministrativo;
+use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
 use Ventas\Core\Usuarios\Infrastructure\Repositories\EloquentUsuarioCoreRepository;
 
@@ -65,6 +69,13 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(QuitarPermisoRol::class);
         $this->app->bind(VerificarPermisoSistema::class);
         $this->app->bind(SincronizarUsuarioLegacy::class);
+        $this->app->bind(VerificarUsuarioSistema::class);
+        $this->app->bind(IniciarAccesoAdministrativo::class, function ($aplicacion): IniciarAccesoAdministrativo {
+            return new IniciarAccesoAdministrativo(
+                $aplicacion->make(UsuarioRepository::class),
+                $aplicacion->make(Container::class)->get(SesionAuthRepository::class)
+            );
+        });
     }
 
     private function configurarConexionSistemaCore(): void

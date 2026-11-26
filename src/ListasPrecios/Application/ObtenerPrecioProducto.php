@@ -12,7 +12,7 @@ final class ObtenerPrecioProducto
     {
     }
 
-    public function ejecutar(int $idProducto, int $idLista): ?float
+    public function ejecutar(int $idProducto, int $idLista): ?string
     {
         $resultado = $this->listaPrecioRepository->precioProducto($idProducto, $idLista);
 

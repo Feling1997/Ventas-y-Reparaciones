@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ventas\Configuracion\Infrastructure;
 
 use PDO;
+use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
+use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Application\GuardarArchivoConfiguracion;
 use Ventas\Configuracion\Application\GuardarConfiguracion;
 use Ventas\Configuracion\Application\InicializarEsquemaConfiguracion;
@@ -19,11 +21,13 @@ use Ventas\Configuracion\Application\ProcesarLogoTermicoConfiguracion;
 use Ventas\Configuracion\Application\ProcesarLogoTicketTermicoConfiguracion;
 use Ventas\Configuracion\Application\ProcesarLogoTicketTermicoHDConfiguracion;
 use Ventas\Configuracion\Application\RestablecerGrupoConfiguracion;
+use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Configuracion\Domain\Repositorios\ArchivoConfiguracionRepository;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
+use Ventas\Stock\Domain\Repositorios\StockRepository;
 
 final class RegistroConfiguracion
 {
@@ -53,6 +57,28 @@ final class RegistroConfiguracion
         ));
 
         $container->bind(ObtenerConfiguracionGeneral::class, fn (Container $container): ObtenerConfiguracionGeneral => new ObtenerConfiguracionGeneral($container->get(ConfiguracionRepository::class)));
+
+        $container->bind(
+            ConsultarStockGeneralHabilitado::class,
+            fn (Container $container): ConsultarStockGeneralHabilitado => new ConsultarStockGeneralHabilitado(
+                $container->get(ConfiguracionRepository::class)
+            )
+        );
+
+        $container->bind(
+            ValidarCambioStockGeneral::class,
+            fn (Container $container): ValidarCambioStockGeneral => new ValidarCambioStockGeneral(
+                $container->get(ConfiguracionRepository::class),
+                $container->get(StockRepository::class)
+            )
+        );
+
+        $container->bind(
+            EstadoFuncionalidades::class,
+            fn (Container $container): EstadoFuncionalidades => new EstadoFuncionalidades(
+                $container->get(ConfiguracionRepository::class)
+            )
+        );
 
         $container->bind(ObtenerConfiguracionFiscal::class, fn (Container $container): ObtenerConfiguracionFiscal => new ObtenerConfiguracionFiscal($container->get(ConfiguracionRepository::class)));
 

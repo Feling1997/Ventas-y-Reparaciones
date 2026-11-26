@@ -11,6 +11,8 @@ use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Application\ObtenerContextoMonedaPrincipal;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
 use Ventas\Presupuestos\Application\CrearPresupuestoDesdeCarrito;
 use Ventas\Presupuestos\Application\GenerarPdfPresupuesto;
@@ -21,6 +23,7 @@ use Ventas\Presupuestos\Application\RenderizarTicketPresupuesto;
 use Ventas\Presupuestos\Domain\Repositorios\ComprobantePresupuestoRepository;
 use Ventas\Presupuestos\Domain\Repositorios\PresupuestoRepository;
 use Ventas\Ventas\Domain\NuevaVenta\Repositorios\CarritoVentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class RegistroPresupuestos
 {
@@ -38,7 +41,10 @@ final class RegistroPresupuestos
             $container->singleton(PDO::class, fn (Container $container): PDO => $container->get(PdoConnectionFactory::class)->create());
         }
 
-        $container->singleton(PresupuestoRepository::class, fn (Container $container): PresupuestoRepository => new MySQLPresupuestoRepository($container->get(PDO::class)));
+        $container->singleton(PresupuestoRepository::class, fn (Container $container): PresupuestoRepository => new MySQLPresupuestoRepository(
+            $container->get(PDO::class),
+            $container->get(CalculadoraImportesVenta::class)
+        ));
 
         if (! $container->has(ConfiguracionRepository::class)) {
             RegistroConfiguracion::registrar($container);
@@ -46,14 +52,22 @@ final class RegistroPresupuestos
 
         $container->singleton(ComprobantePresupuestoRepository::class, fn (Container $container): ComprobantePresupuestoRepository => new HtmlPdfPresupuestoRepository(
             $container->get(ConfiguracionRepository::class),
-            new FormatoImpresionComprobante
+            new FormatoImpresionComprobante,
+            $container->get(FormateadorMoneda::class)
         ));
 
-        $container->bind(CrearPresupuestoDesdeCarrito::class, fn (Container $container): CrearPresupuestoDesdeCarrito => new CrearPresupuestoDesdeCarrito($container->get(PresupuestoRepository::class), $container->get(CarritoVentaRepository::class)));
+        $container->bind(CrearPresupuestoDesdeCarrito::class, fn (Container $container): CrearPresupuestoDesdeCarrito => new CrearPresupuestoDesdeCarrito(
+            $container->get(PresupuestoRepository::class),
+            $container->get(CarritoVentaRepository::class),
+            $container->get(ObtenerContextoMonedaPrincipal::class)
+        ));
 
         $container->bind(BuscarPresupuestoPorId::class, fn (Container $container): BuscarPresupuestoPorId => new BuscarPresupuestoPorId($container->get(PresupuestoRepository::class)));
 
-        $container->bind(ListarPresupuestosVista::class, fn (Container $container): ListarPresupuestosVista => new ListarPresupuestosVista($container->get(PresupuestoRepository::class)));
+        $container->bind(ListarPresupuestosVista::class, fn (Container $container): ListarPresupuestosVista => new ListarPresupuestosVista(
+            $container->get(PresupuestoRepository::class),
+            $container->get(FormateadorMoneda::class)
+        ));
 
         $container->bind(ObtenerDetallePresupuesto::class, fn (Container $container): ObtenerDetallePresupuesto => new ObtenerDetallePresupuesto($container->get(PresupuestoRepository::class)));
 

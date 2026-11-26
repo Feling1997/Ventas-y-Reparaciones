@@ -209,14 +209,13 @@ const campo = document.getElementById('buscar-contacto');
                 const confirmado = window.confirm('Desactivar este contacto?');
 
             if (confirmado) {
-                    const respuesta = await fetch(`{{ url('/contactos') }}/${id}`, {
+                    const respuesta = await window.operacionesERP.solicitar(`{{ url('/contactos') }}/${id}`, {
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': token,
                         },
                     });
-                    estadoContacto.textContent = respuesta.ok ? 'Contacto desactivado.' : 'No se pudo desactivar.';
                     const item = ultimosItems.find((contacto) => Number(contacto.id) === id);
                     if (item && campo.value.trim() === '') {
                         campo.value = item.nombre || item.telefono || item.documento || '';
@@ -236,7 +235,7 @@ const campo = document.getElementById('buscar-contacto');
                 datos.append('_method', 'PUT');
             }
 
-            const respuesta = await fetch(url, {
+            const respuesta = await window.operacionesERP.solicitar(url, {
                 method: metodo,
                 headers: {
                     'Accept': 'application/json',
@@ -245,7 +244,6 @@ const campo = document.getElementById('buscar-contacto');
                 body: datos,
             });
             const payload = await respuesta.json();
-            estadoContacto.textContent = respuesta.ok ? 'Contacto guardado.' : 'No se pudo guardar.';
 
             if (respuesta.ok) {
                 const contacto = payload.contacto ?? payload;

@@ -36,6 +36,7 @@
 .configuracion-ventas{max-width:1100px;margin:0 auto}.configuracion-ventas .seccion-compacta{border:1px solid #e2e8f0;border-radius:.75rem;background:#fff;padding:1rem}.configuracion-ventas .seccion-titulo{font-size:1rem;font-weight:700;margin:0}.configuracion-ventas .campo-config{height:100%;border:1px solid #e2e8f0;border-radius:.65rem;background:#f8fafc;padding:.7rem}.configuracion-ventas .campo-config__cabecera{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:1.5rem}.configuracion-ventas .campo-config__cabecera label{color:#334155;font-size:.8rem;font-weight:700;margin:0}.configuracion-ventas .campo-config__cuerpo{margin-top:.55rem}.configuracion-ventas .campo-config .form-control{height:2.25rem;font-size:.875rem}.configuracion-ventas .vista-imagen{display:flex;align-items:center;justify-content:center;min-height:125px;max-height:185px;border:1px dashed #cbd5e1;border-radius:.65rem;background:#f8fafc;overflow:hidden;padding:.6rem}.configuracion-ventas .vista-imagen img{display:block;width:100%;height:auto;max-height:165px;object-fit:contain}.configuracion-ventas .vista-imagen img.monocromatica{filter:grayscale(1) contrast(1.45) brightness(1.06)}.configuracion-ventas .vista-imagen__vacia{color:#64748b;font-size:.85rem;text-align:center}.configuracion-ventas .pie-corto{min-height:4.5rem!important;resize:vertical}.configuracion-ventas .acciones-config{position:sticky;bottom:0;z-index:5;background:rgba(255,255,255,.96);border-top:1px solid #e2e8f0;padding:.8rem 0}.configuracion-ventas .acciones-config .btn{min-height:2.4rem;border-radius:.55rem;padding:.45rem 1rem}.configuracion-ventas .horarios-lista{display:grid;gap:.55rem}.configuracion-ventas .horario-item{align-items:end;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.65rem;display:grid;gap:.55rem;grid-template-columns:minmax(180px,1.5fr) minmax(115px,.7fr) minmax(115px,.7fr) auto;padding:.65rem}.configuracion-ventas .horario-item .form-label{color:#334155;font-size:.75rem;font-weight:700;margin-bottom:.25rem}.configuracion-ventas .horario-vacio{border:1px dashed #cbd5e1;border-radius:.65rem;color:#64748b;font-size:.82rem;padding:.7rem;text-align:center}.configuracion-ventas .oculto{display:none!important}@media(max-width:767.98px){.configuracion-ventas .horario-item{grid-template-columns:1fr 1fr}.configuracion-ventas .horario-dias{grid-column:1/-1}.configuracion-ventas .horario-eliminar{grid-column:1/-1;justify-self:end}}@media(max-width:575.98px){.configuracion-ventas .seccion-compacta{padding:.8rem}}
 .configuracion-ventas .vista-imagen{align-items:center;max-height:none;min-height:0;padding:0}
 .configuracion-ventas .vista-imagen img{display:block;height:auto;max-height:none;max-width:100%;object-fit:contain;width:100%}
+.configuracion-ventas .pais-moneda-sugerida{color:#475569;font-size:.8rem;margin-top:.4rem;min-height:1.2rem}
 </style>
 
 <div class="configuracion-ventas pb-3">
@@ -104,6 +105,20 @@
             <h2 class="seccion-titulo">Datos del negocio</h2>
             <p class="small text-muted mb-0">Activá los datos que deben imprimirse debajo de la imagen.</p>
         </div>
+
+        <section class="seccion-compacta mb-3">
+            <label class="form-label small fw-semibold" for="ventas-pais-comercio">País del comercio</label>
+            <select class="form-select form-select-sm" id="ventas-pais-comercio" name="pais_comercio">
+                <option value="">Seleccionar país</option>
+                @foreach ($paises as $pais)
+                    <option value="{{ $pais['codigo'] }}" @selected(($configuracion['pais_comercio'] ?? 'AR') === $pais['codigo'])>
+                        {{ $pais['nombre'] }}
+                    </option>
+                @endforeach
+            </select>
+            <div class="pais-moneda-sugerida" id="ventas-moneda-sugerida" aria-live="polite"></div>
+            <div class="invalid-feedback d-block" id="ventas-pais-error"></div>
+        </section>
 
         <div class="row g-2 mb-3">
             @foreach ($campos as $campo)
@@ -211,7 +226,18 @@
     const opcionesDiasHorario = @json($opcionesDiasHorario);
     const horariosIniciales = @json($horariosAtencion);
     const formatosLogo = @json($formatosLogo);
+    const paises = @json($paises);
+    const paisComercio = document.getElementById('ventas-pais-comercio');
+    const monedaSugerida = document.getElementById('ventas-moneda-sugerida');
     let urlTemporal = null;
+
+    const mostrarMonedaSugerida = () => {
+        const pais = paises.find((item) => item.codigo === paisComercio.value);
+        const tieneMoneda = pais && pais.moneda_codigo;
+        monedaSugerida.textContent = tieneMoneda
+            ? `Moneda oficial sugerida: ${pais.moneda_nombre} (${pais.moneda_codigo}) · ${pais.simbolo} · ${pais.decimales} decimales. Podés personalizar estos datos en Monedas.`
+            : 'El país seleccionado no posee una moneda oficial disponible en el catálogo.';
+    };
 
     const sincronizarHorarios = () => {
         const horarios = [...listaHorarios.querySelectorAll('[data-ventas-horario]')].map((bloque) => ({
@@ -296,6 +322,11 @@
     adaptarMonocromatica.addEventListener('change', actualizarMonocromatica);
     formatoImpresion.addEventListener('change', actualizarEscalaLogo);
     actualizarEscalaLogo();
+    paisComercio.addEventListener('change', () => {
+        document.getElementById('ventas-pais-error').textContent = '';
+        mostrarMonedaSugerida();
+    });
+    mostrarMonedaSugerida();
     inputImagen.addEventListener('change', () => {
         const archivo = inputImagen.files[0];
 
@@ -324,10 +355,11 @@
     form.addEventListener('submit', async (evento) => {
         evento.preventDefault();
         estado.className = 'small text-muted me-auto';
-        estado.textContent = 'Guardando…';
+
         botonGuardar.disabled = true;
         document.getElementById('ventas-imagen-error').textContent = '';
         document.getElementById('ventas-formato-error').textContent = '';
+        document.getElementById('ventas-pais-error').textContent = '';
         horariosError.textContent = '';
         sincronizarHorarios();
 
@@ -336,7 +368,7 @@
                 form.reportValidity();
                 throw new Error('Revisá los horarios de atención.');
             }
-            const respuesta = await fetch('{{ route('configuracion.ventas.guardar') }}', {
+            const respuesta = await window.operacionesERP.solicitar('{{ route('configuracion.ventas.guardar') }}', {
                 method: 'POST',
                 headers: {'X-CSRF-TOKEN': token, 'Accept': 'application/json'},
                 body: new FormData(form),
@@ -346,11 +378,12 @@
             if (! respuesta.ok || ! datos.ok) {
                 document.getElementById('ventas-imagen-error').textContent = datos.errors?.imagen_encabezado ?? '';
                 document.getElementById('ventas-formato-error').textContent = datos.errors?.formato_impresion ?? '';
+                document.getElementById('ventas-pais-error').textContent = datos.errors?.pais_comercio ?? '';
                 horariosError.textContent = datos.errors?.horario_comercial ?? '';
                 throw new Error(datos.mensaje || 'No se pudo guardar.');
             }
             estado.className = 'small text-success me-auto';
-            estado.textContent = datos.mensaje;
+
             eliminarImagen.value = '0';
             inputImagen.value = '';
 
@@ -359,7 +392,7 @@
             }
         } catch (error) {
             estado.className = 'small text-danger me-auto';
-            estado.textContent = error.message || 'No se pudo guardar.';
+            window.mostrarAlertaGlobal(error.message || 'No se pudo guardar.', 'error');
         } finally {
             botonGuardar.disabled = false;
         }

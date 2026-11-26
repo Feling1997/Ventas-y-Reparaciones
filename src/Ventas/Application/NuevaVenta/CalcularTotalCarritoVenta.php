@@ -4,31 +4,18 @@ declare(strict_types=1);
 
 namespace Ventas\Ventas\Application\NuevaVenta;
 
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
+
 final class CalcularTotalCarritoVenta
 {
-    public function ejecutar(array $carrito): float
+    public function __construct(private readonly CalculadoraImportesVenta $calculadoraImportes)
     {
-        $total = 0.0;
-
-        foreach ($carrito as $item) {
-            $cantidad = (float) ($item['cantidad'] ?? 0);
-            $precioUnit = (float) ($item['precio_unit'] ?? 0);
-            $descuento = (float) ($item['descuento'] ?? 0);
-            $total += $this->calcularSubtotal($cantidad, $precioUnit, $descuento);
-        }
-
-        return $total;
     }
 
-    private function calcularSubtotal(float $cantidad, float $precioUnit, float $descuento): float
+    public function ejecutar(array $carrito, int $decimales = 2): string
     {
-        $cantidadNormalizada = max(0.0, $cantidad);
-        $precioNormalizado = max(0.0, $precioUnit);
-        $descuentoNormalizado = max(0.0, min(100.0, $descuento));
-        $bruto = $cantidadNormalizada * $precioNormalizado;
-        $montoDescuento = ($bruto * $descuentoNormalizado) / 100;
-        $subtotal = max(0.0, $bruto - $montoDescuento);
+        $total = $this->calculadoraImportes->totalCarrito($carrito, $decimales);
 
-        return $subtotal;
+        return $total;
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ventas\Ventas\Domain\Entidades;
 
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
+
 final class Venta
 {
     public function __construct(
@@ -11,7 +13,8 @@ final class Venta
         private readonly string $fecha,
         private readonly int $idCliente,
         private readonly int $idUsuario,
-        private readonly float $total
+        private readonly string $total,
+        private readonly ContextoMonetario $contextoMonetario
     ) {
     }
 
@@ -35,8 +38,13 @@ final class Venta
         return $this->idUsuario;
     }
 
-    public function total(): float
+    public function total(): string
     {
         return $this->total;
+    }
+
+    public function contextoMonetario(): ContextoMonetario
+    {
+        return $this->contextoMonetario;
     }
 }

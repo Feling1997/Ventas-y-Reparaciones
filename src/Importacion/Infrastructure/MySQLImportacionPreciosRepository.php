@@ -13,17 +13,17 @@ final class MySQLImportacionPreciosRepository implements ImportacionPreciosRepos
     {
     }
 
-    public function obtenerPrecioActual(int $idProducto, int $idLista): float
+    public function obtenerPrecioActual(int $idProducto, int $idLista): string
     {
         $statement = $this->pdo->prepare("SELECT precio FROM producto_precios WHERE id_producto = ? AND id_lista = ? LIMIT 1");
         $statement->execute([$idProducto, $idLista]);
         $actual = $statement->fetch(PDO::FETCH_ASSOC);
-        $resultado = $actual ? (float) $actual["precio"] : 0.0;
+        $resultado = $actual ? (string) $actual["precio"] : '0';
 
         return $resultado;
     }
 
-    public function guardarPrecio(int $idProducto, int $idLista, float $precio): void
+    public function guardarPrecio(int $idProducto, int $idLista, string $precio): void
     {
         $statement = $this->pdo->prepare("INSERT INTO producto_precios (id_producto, id_lista, porcentaje, precio) VALUES (?, ?, 0, ?) ON DUPLICATE KEY UPDATE precio = VALUES(precio)");
         $statement->execute([$idProducto, $idLista, $precio]);

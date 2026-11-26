@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('titulo', config('app.name', 'Sistema de Ventas'))</title>
+    @if (request()->routeIs('inicio.index'))
+    <link href="{{ asset('vendor/adminlte4/plugins/bootstrap/dist/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/adminlte4/plugins/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
+    @else
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    @endif
     <style>
         :root {
             --app-sidebar-expanded: 248px;
@@ -40,30 +45,43 @@
         .app-sidebar {
             background: var(--erp-sidebar);
             border-right: 1px solid rgba(255, 255, 255, .08);
+            box-sizing: border-box;
+            display: flex;
+            flex: 0 0 var(--app-sidebar-width);
+            flex-direction: column;
             height: 100vh;
+            max-width: var(--app-sidebar-width);
+            min-width: var(--app-sidebar-width);
             overflow-x: hidden;
-            overflow-y: auto;
+            overflow-y: hidden;
             position: sticky;
             top: 0;
-            transition: width 150ms ease;
+            transition: flex-basis 150ms ease, max-width 150ms ease, min-width 150ms ease, width 150ms ease;
             width: var(--app-sidebar-width);
+        }
+
+        .app-sidebar .offcanvas-body {
             scrollbar-color: rgba(255, 255, 255, .25) transparent;
+            scrollbar-gutter: stable;
             scrollbar-width: thin;
         }
 
-        .app-sidebar::-webkit-scrollbar {
+        .app-sidebar .offcanvas-body::-webkit-scrollbar {
             width: 7px;
         }
 
-        .app-sidebar::-webkit-scrollbar-thumb {
+        .app-sidebar .offcanvas-body::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, .25);
             border-radius: 999px;
         }
 
         .app-sidebar .offcanvas-body {
+            flex: 1 1 auto;
             min-height: 0;
+            min-width: 0;
             overflow-x: hidden;
             overflow-y: auto;
+            width: 100%;
         }
 
         .app-sidebar .nav-link {
@@ -96,10 +114,13 @@
         .tree-menu {
             display: grid;
             gap: .25rem;
+            min-width: 0;
+            width: 100%;
         }
 
         .tree-section {
             border-radius: .55rem;
+            min-width: 0;
         }
 
         .tree-section-direct .tree-actions,
@@ -117,6 +138,7 @@
             gap: .45rem;
             grid-template-columns: 22px minmax(0, 1fr) 18px;
             min-height: 36px;
+            min-width: 0;
             padding: .35rem .5rem;
             text-align: left;
             transition: background 150ms ease, color 150ms ease;
@@ -129,9 +151,28 @@
             color: #fff;
         }
 
+        .app-sidebar .inicio-enlace.tree-toggle {
+            color: rgba(255, 255, 255, .82);
+            text-decoration: none;
+        }
+
+        .app-sidebar .inicio-enlace.tree-toggle:hover,
+        .app-sidebar .tree-section-active > .inicio-enlace.tree-toggle {
+            color: #fff;
+            text-decoration: none;
+        }
+
         .tree-chevron {
             font-size: .78rem;
+            justify-self: end;
             transition: transform 150ms ease;
+        }
+
+        .tree-toggle > .bi:first-child,
+        .tree-chevron,
+        .stock-alert-badge,
+        .tree-lock {
+            flex-shrink: 0;
         }
 
         .tree-section-open > .tree-toggle .tree-chevron {
@@ -142,13 +183,15 @@
             display: grid;
             gap: .1rem;
             max-height: 0;
+            min-width: 0;
             overflow: hidden;
             padding-left: 1.85rem;
             transition: max-height 150ms ease;
+            width: 100%;
         }
 
         .tree-section-open > .tree-actions {
-            max-height: 420px;
+            max-height: none;
             padding-bottom: .25rem;
         }
 
@@ -159,8 +202,18 @@
             display: flex;
             gap: .35rem;
             min-height: 30px;
+            min-width: 0;
             padding: .25rem .45rem;
             text-decoration: none;
+            width: 100%;
+        }
+
+        .tree-action > span:not(.stock-alert-badge) {
+            flex: 1 1 auto;
+            line-height: 1.2;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: normal;
         }
 
         .tree-action:hover,
@@ -182,9 +235,17 @@
 
         .tree-label {
             align-items: center;
-            display: flex;
+            display: grid;
             gap: .4rem;
+            grid-template-columns: minmax(0, 1fr) auto;
             min-width: 0;
+        }
+
+        .tree-label-text {
+            line-height: 1.2;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: normal;
         }
 
         .stock-alert-badge {
@@ -268,6 +329,18 @@
 
         .sidebar-collapsed .app-sidebar .nav-link i {
             margin-right: 0 !important;
+        }
+
+        .sidebar-collapsed .app-sidebar .navbar-brand {
+            justify-content: center;
+            min-width: 0;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .sidebar-collapsed .app-sidebar .navbar-brand .sidebar-text {
+            overflow: hidden;
+            white-space: nowrap;
         }
 
         .sidebar-collapsed .sidebar-module,
@@ -790,9 +863,46 @@
             }
 
             .app-sidebar {
+                flex-basis: min(85vw, 320px);
                 height: 100vh;
+                max-width: min(85vw, 320px);
+                min-width: min(85vw, 320px);
                 position: fixed;
                 width: min(85vw, 320px);
+            }
+
+            .sidebar-collapsed .app-sidebar {
+                flex-basis: min(85vw, 320px);
+                max-width: min(85vw, 320px);
+                min-width: min(85vw, 320px);
+                width: min(85vw, 320px);
+            }
+
+            .sidebar-collapsed .sidebar-text,
+            .sidebar-collapsed .sidebar-title {
+                opacity: 1;
+                pointer-events: auto;
+                width: auto;
+            }
+
+            .sidebar-collapsed .sidebar-module {
+                display: block;
+            }
+
+            .sidebar-collapsed .tree-label,
+            .sidebar-collapsed .tree-actions {
+                display: grid;
+            }
+
+            .sidebar-collapsed .tree-chevron {
+                display: block;
+            }
+
+            .sidebar-collapsed .tree-toggle {
+                grid-template-columns: 22px minmax(0, 1fr) 18px;
+                justify-items: stretch;
+                padding-left: .5rem;
+                padding-right: .5rem;
             }
 
             .app-content {
@@ -873,6 +983,7 @@
             display: flex !important;
         }
     </style>
+    @stack('styles')
 </head>
 <body>
 @php
@@ -885,34 +996,28 @@
     if ($usuarioSesion === [] && isset($_SESSION['usuario_logueado']) && is_array($_SESSION['usuario_logueado'])) {
         $usuarioSesion = $_SESSION['usuario_logueado'];
     }
-    $rbacDisponible = static function (array $usuarioActual): bool {
-        $disponible = false;
+    $estadoFuncionalidades = app(\Ventas\Configuracion\Application\EstadoFuncionalidades::class);
+    $usuarioIdSesion = (int) ($usuarioSesion['id'] ?? 0);
+    $esSistema = $usuarioIdSesion > 0
+        && app(\Ventas\Core\Usuarios\Application\VerificarUsuarioSistema::class)->ejecutar($usuarioIdSesion);
+    $esAdminInterno = $esSistema;
+    $puedeVer = static function (
+        ?string $permiso,
+        string|array|null $funcionalidad = null,
+        bool $soloSistema = false
+    ) use ($usuarioSesion, $esSistema, $estadoFuncionalidades): bool {
+        $modulos = is_array($funcionalidad)
+            ? $funcionalidad
+            : [$funcionalidad ?? ($permiso !== null ? $estadoFuncionalidades->moduloDePermiso($permiso) : null)];
+        $habilitada = true;
 
-        try {
-            $disponible = \Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel::query()->where('activo', true)->exists()
-                && \Ventas\Core\Roles\Infrastructure\Models\RolModel::query()->where('activo', true)->exists()
-                && \Ventas\Core\Permisos\Infrastructure\Models\PermisoModel::query()->where('activo', true)->exists();
-        } catch (\Throwable) {
-            $disponible = false;
+        foreach ($modulos as $modulo) {
+            $habilitada = $habilitada
+                && ($modulo === null || $estadoFuncionalidades->habilitada((string) $modulo));
         }
+        $permitido = $habilitada && (!$soloSistema || $esSistema) && $esSistema;
 
-        return $disponible;
-    };
-    $modoLibre = !$rbacDisponible($usuarioSesion);
-    if ($modoLibre && $usuarioSesion === []) {
-        $usuarioSesion = [
-            'id' => 0,
-            'usuario' => 'ADMIN_LOCAL',
-            'rol' => 'ADMIN_LOCAL',
-            'permisos' => ['*'],
-        ];
-    }
-    $esAdminInterno = (string) ($usuarioSesion['rol'] ?? '') === 'ADMIN_INTERNO';
-    $esAdminLegacy = in_array((string) ($usuarioSesion['rol'] ?? ''), ['ADMIN', 'ADMIN_INTERNO'], true);
-    $puedeVer = static function (?string $permiso) use ($usuarioSesion, $esAdminLegacy, $modoLibre): bool {
-        $permitido = $modoLibre || ($permiso !== null && $esAdminLegacy);
-
-        if (!$permitido && isset($usuarioSesion['id'])) {
+        if (!$permitido && !$soloSistema && $habilitada && isset($usuarioSesion['id']) && $permiso !== null) {
             try {
                 $permitido = app(\Ventas\Core\Permisos\Application\VerificarPermisoSistema::class)
                     ->ejecutar((int) $usuarioSesion['id'], (string) $permiso);
@@ -922,6 +1027,16 @@
         }
 
         return $permitido;
+    };
+    $puedeVerAccion = static function (array $accion) use ($puedeVer, $usuarioSesion): bool {
+        $visibleAccesoLocal = ! empty($accion['acceso_local']) && ! empty($usuarioSesion['acceso_local']);
+        $visible = $visibleAccesoLocal || $puedeVer(
+            $accion['permiso'] ?? null,
+            $accion['funcionalidad'] ?? null,
+            (bool) ($accion['solo_sistema'] ?? false)
+        );
+
+        return $visible;
     };
     $menuVentas = [
         [
@@ -958,7 +1073,6 @@
             'actions' => [
                 ['label' => 'Ver stock', 'url' => url('/stock'), 'match' => 'stock*', 'real' => true, 'permiso' => 'stock.ver'],
                 ['label' => 'Nuevo stock', 'url' => url('/stock') . '#nuevo', 'match' => 'stock/nuevo*', 'real' => true, 'permiso' => 'stock.crear'],
-                ['label' => 'Alertas', 'url' => url('/stock') . '#alertas', 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'stock.ver'],
             ],
         ],
         [
@@ -966,7 +1080,8 @@
             'label' => 'Cuentas Corrientes',
             'icon' => 'bi-credit-card',
             'actions' => [
-                ['label' => 'Ver cuentas', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes*', 'real' => true, 'permiso' => 'cuentascorrientes.ver'],
+                ['label' => 'Ver cuentas', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes', 'real' => true, 'permiso' => 'cuentascorrientes.ver'],
+                ['label' => 'Recibos', 'url' => route('cuentas-corrientes.recibos'), 'match' => 'cuentas-corrientes/recibos*', 'real' => true, 'permiso' => 'cuentascorrientes.ver', 'funcionalidad' => 'recibos'],
             ],
         ],
         [
@@ -983,7 +1098,15 @@
             'icon' => 'bi-arrow-left-right',
             'actions' => [
                 ['label' => 'Centro de reportes', 'url' => url('/exportaciones'), 'match' => 'exportaciones*', 'real' => true, 'permiso' => 'exportaciones.ver'],
-                ['label' => 'Importaciones', 'url' => url('/exportaciones'), 'match' => 'importaciones*', 'real' => true, 'permiso' => 'importaciones.ver'],
+                ['label' => 'Importaciones', 'url' => url('/exportaciones'), 'match' => 'importaciones*', 'real' => true, 'permiso' => 'importaciones.ver', 'funcionalidad' => ['importaciones', 'exportaciones']],
+            ],
+        ],
+        [
+            'id' => 'estadisticas',
+            'label' => 'Estadísticas',
+            'icon' => 'bi-bar-chart-line',
+            'actions' => [
+                ['label' => 'Análisis comercial', 'url' => route('estadisticas.index'), 'match' => 'estadisticas*', 'real' => true, 'permiso' => 'estadisticas.ver'],
             ],
         ],
         [
@@ -994,21 +1117,17 @@
                 [
                     'label' => 'Negocio',
                     'actions' => [
+                        ['label' => 'Funcionalidades', 'url' => route('configuracion.funcionalidades.index'), 'match' => 'configuracion/funcionalidades*', 'real' => true, 'permiso' => null, 'solo_sistema' => true],
+                        ['label' => 'Acceso', 'url' => route('configuracion.acceso.index'), 'match' => 'configuracion/acceso*', 'real' => true, 'permiso' => null, 'solo_sistema' => true, 'acceso_local' => true],
                         ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'real' => true, 'permiso' => 'usuarios.ver'],
                         ['label' => 'Datos del negocio', 'url' => url('/configuracion/ventas'), 'match' => 'configuracion/ventas*', 'real' => true, 'permiso' => 'configuracion.negocio'],
-                    ],
-                ],
-                [
-                    'label' => 'Ventas',
-                    'actions' => [
-                        ['label' => 'Moneda principal', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.monedas'],
-                        ['label' => 'Valor del dolar', 'url' => url('/configuracion'), 'match' => 'configuracion*', 'real' => true, 'permiso' => 'configuracion.monedas'],
-                    ],
-                ],
-                [
-                    'label' => 'Stock',
-                    'actions' => [
-                        ['label' => 'Alertas de stock', 'url' => url('/stock') . '#alertas', 'match' => 'stock/alertas*', 'real' => true, 'permiso' => 'configuracion.alertas'],
+                        [
+                            'label' => 'Monedas',
+                            'url' => url('/configuracion/monedas'),
+                            'match' => 'configuracion/monedas*',
+                            'real' => true,
+                            'permiso' => 'configuracion.monedas',
+                        ],
                     ],
                 ],
             ],
@@ -1074,12 +1193,17 @@
                 <i class="bi {{ $iconoSistema }} me-1"></i>{{ $nombreSistema }}
             </div>
             <nav class="tree-menu" aria-label="Menu {{ $nombreSistema }}">
+                <div class="tree-section tree-section-direct {{ request()->routeIs('inicio.index') ? 'tree-section-active' : '' }}" data-tree-section="inicio">
+                    <a class="tree-toggle inicio-enlace" href="{{ route('inicio.index') }}" data-tree-direct-url="{{ route('inicio.index') }}" title="Inicio" @if(request()->routeIs('inicio.index')) aria-current="page" @endif>
+                        <i class="bi bi-house-door" aria-hidden="true"></i><span class="tree-label sidebar-text"><span class="tree-label-text">Inicio</span></span>
+                    </a>
+                </div>
                 @foreach ($menu as $section)
                     @php
                         $sectionActions = collect($section['actions'] ?? []);
                         $sectionGroups = collect($section['groups'] ?? []);
                         $groupActions = $sectionGroups->flatMap(fn ($group) => $group['actions'] ?? []);
-                        $allSectionActions = $sectionActions->merge($groupActions)->filter(fn ($action) => $puedeVer($action['permiso'] ?? null));
+                        $allSectionActions = $sectionActions->merge($groupActions)->filter(fn ($action) => $puedeVerAccion($action));
                         $sectionActive = $allSectionActions->contains(fn ($action) => request()->is($action['match']));
                         $sectionId = $sistemaActivo . '-' . $section['id'];
                     @endphp
@@ -1088,7 +1212,7 @@
                         <button class="tree-toggle" type="button" aria-expanded="{{ $sectionActive ? 'true' : 'false' }}" title="{{ $section['label'] }}" data-tree-direct-url="{{ ($section['direct'] ?? false) ? ($sectionActions->first()['url'] ?? '') : '' }}">
                             <i class="bi {{ $section['icon'] }}"></i>
                             <span class="tree-label sidebar-text">
-                                {{ $section['label'] }}
+                                <span class="tree-label-text">{{ $section['label'] }}</span>
                                 @if (($section['id'] ?? '') === 'stock')
                                     <span
                                         class="stock-alert-badge"
@@ -1117,11 +1241,11 @@
                                     $actionActive = request()->is($action['match']);
                                     $actionReal = (bool) $action['real'];
                                 @endphp
-                                @if ($puedeVer($action['permiso'] ?? null) && $actionReal)
+                                @if ($puedeVerAccion($action) && $actionReal)
                                     <a class="tree-action {{ $actionActive ? 'tree-action-active' : '' }}" href="{{ $action['url'] }}">
                                         <span>{{ $action['label'] }}</span>
                                     </a>
-                                @elseif ($puedeVer($action['permiso'] ?? null))
+                                @elseif ($puedeVerAccion($action))
                                     <span class="tree-action tree-action-disabled" aria-disabled="true">
                                         <span>{{ $action['label'] }}</span>
                                         <i class="bi bi-lock tree-lock" aria-hidden="true"></i>
@@ -1130,7 +1254,7 @@
                             @endforeach
                             @foreach ($sectionGroups as $group)
                                 @php
-                                    $accionesGrupo = collect($group['actions'] ?? [])->filter(fn ($action) => $puedeVer($action['permiso'] ?? null));
+                                    $accionesGrupo = collect($group['actions'] ?? [])->filter(fn ($action) => $puedeVerAccion($action));
                                 @endphp
                                 @if (!$accionesGrupo->isEmpty())
                                 <div class="tree-subgroup sidebar-text">{{ $group['label'] }}</div>
@@ -1198,7 +1322,11 @@
         </main>
     </div>
 </div>
+@if (request()->routeIs('inicio.index'))
+<script src="{{ asset('vendor/adminlte4/plugins/bootstrap/dist/js/bootstrap.bundle.min.js') }}"></script>
+@else
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@endif
 <script>
 (() => {
     const key = 'sistema.sidebar';
@@ -1327,12 +1455,61 @@
         }
     };
 
+    const normalizarDecimalVisual = (valor, maximoDecimales, separadorDecimal) => {
+        const texto = String(valor ?? '').trim();
+        const normalizado = texto.replace(',', '.');
+        let resultado = texto;
+
+        if (/^-?\d+(?:\.\d+)?$/.test(normalizado)) {
+            const partes = normalizado.split('.', 2);
+            const decimales = (partes[1] || '').slice(0, Math.max(0, maximoDecimales)).replace(/0+$/, '');
+            resultado = partes[0] + (decimales ? separadorDecimal + decimales : '');
+        }
+
+        return resultado;
+    };
+
+    window.sistemaPresentacionVisual = {
+        decimal: (valor, maximoDecimales = 3) => {
+            const resultado = normalizarDecimalVisual(valor, maximoDecimales, ',');
+
+            return resultado;
+        },
+        decimalEntrada: (valor, maximoDecimales = 3) => {
+            const resultado = normalizarDecimalVisual(valor, maximoDecimales, '.');
+
+            return resultado;
+        },
+        identificador: (id) => {
+            const texto = String(id ?? '').trim();
+            const resultado = texto ? `Nº ${texto}` : '—';
+
+            return resultado;
+        },
+        unidad: (unidad) => {
+            const texto = String(unidad ?? '').trim();
+            const resultado = texto
+                ? texto.charAt(0).toLocaleUpperCase('es-AR') + texto.slice(1)
+                : '';
+
+            return resultado;
+        },
+        documento: (tipo, numero) => {
+            const tipoLimpio = String(tipo ?? '').trim().toLocaleUpperCase('es-AR');
+            const numeroLimpio = String(numero ?? '').trim();
+            const etiqueta = tipoLimpio || 'DOCUMENTO';
+            const resultado = numeroLimpio ? `${etiqueta}: ${numeroLimpio}` : '';
+
+            return resultado;
+        },
+    };
+
     document.addEventListener('input', (event) => {
         const elemento = event.target;
         const selector = 'input[type="text"], input[type="search"], textarea, input[name*="descripcion"], input[name*="nombre"], input[name*="unidad"], input[name*="localidad"], input[name*="ciudad"], input[name*="barrio"], input[name*="cliente"], input[name*="proveedor"], input[name*="producto"], input[name*="stock"], input[name*="marca"], input[name*="modelo"], input[name*="observaciones"], input[name*="reparacion"]';
 
         if (elemento instanceof HTMLInputElement || elemento instanceof HTMLTextAreaElement) {
-            if (elemento.matches(selector) && !elemento.readOnly && !elemento.disabled) {
+            if (elemento.matches(selector) && !elemento.hasAttribute('data-preservar-texto') && !elemento.readOnly && !elemento.disabled) {
                 window.sistemaCapitalizarPrimerCaracter(elemento);
             }
         }

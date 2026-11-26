@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace Ventas\Presupuestos\Infrastructure;
 
 use PDO;
+use RuntimeException;
+use Throwable;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Domain\Entidades\DetallePresupuesto;
 use Ventas\Presupuestos\Domain\Entidades\Presupuesto;
 use Ventas\Presupuestos\Domain\Repositorios\PresupuestoRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class MySQLPresupuestoRepository implements PresupuestoRepository
 {
     public function __construct(
-        private readonly PDO $pdo
+        private readonly PDO $pdo,
+        private readonly CalculadoraImportesVenta $calculadoraImportes
     ) {}
 
     public function crear(int $idCliente, int $idUsuario, array $items, array $condiciones): array
@@ -20,15 +25,25 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
         $resultado = ['ok' => false, 'id_presupuesto' => 0, 'error' => ''];
 
         try {
+            $contexto = $condiciones['contexto_monetario'] ?? null;
+
+            if (! $contexto instanceof ContextoMonetario) {
+                throw new RuntimeException('No se recibió un contexto monetario válido para el presupuesto.');
+            }
+
             $this->pdo->beginTransaction();
+            $this->validarContextoVigente($contexto);
             $idCliente = $idCliente > 0 ? $idCliente : 1;
             $idUsuario = $this->asegurarUsuario($idUsuario);
-            $total = $this->total($items);
+            $total = $this->calculadoraImportes->totalCarrito($items, $contexto->decimales());
             $idFormaPago = $this->obtenerIdFormaPago((string) ($condiciones['medio_pago'] ?? ''));
+            $datosMonetarios = $contexto->aDatosPersistencia();
             $cabecera = $this->pdo->prepare(
                 "INSERT INTO presupuestos
-                    (fecha, id_cliente, id_usuario, id_lista_precio, plan_pago, id_forma_pago, total, estado)
-                 VALUES (NOW(), ?, ?, ?, ?, ?, ?, 'ABIERTO')"
+                    (fecha, id_cliente, id_usuario, id_lista_precio, plan_pago, id_forma_pago, total, estado,
+                     moneda_id, moneda_codigo, moneda_nombre, moneda_simbolo, moneda_decimales,
+                     moneda_separador_decimal, moneda_separador_miles, moneda_posicion_simbolo)
+                 VALUES (NOW(), ?, ?, ?, ?, ?, ?, 'ABIERTO', ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $cabecera->execute([
                 $idCliente,
@@ -37,6 +52,14 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
                 (string) ($condiciones['plan_pago'] ?? 'CONTADO'),
                 $idFormaPago > 0 ? $idFormaPago : null,
                 $total,
+                $datosMonetarios['moneda_id'],
+                $datosMonetarios['moneda_codigo'],
+                $datosMonetarios['moneda_nombre'],
+                $datosMonetarios['moneda_simbolo'],
+                $datosMonetarios['moneda_decimales'],
+                $datosMonetarios['moneda_separador_decimal'],
+                $datosMonetarios['moneda_separador_miles'],
+                $datosMonetarios['moneda_posicion_simbolo'],
             ]);
             $idPresupuesto = (int) $this->pdo->lastInsertId();
             $detalle = $this->pdo->prepare(
@@ -47,10 +70,15 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
             $ok = $idPresupuesto > 0;
 
             foreach ($items as $item) {
-                $cantidad = max(0.0, (float) ($item['cantidad'] ?? 0));
-                $precio = max(0.0, (float) ($item['precio_unit'] ?? 0));
-                $descuento = min(100.0, max(0.0, (float) ($item['descuento'] ?? 0)));
-                $subtotal = max(0.0, ($cantidad * $precio) * (1 - ($descuento / 100)));
+                $cantidad = $this->calculadoraImportes->normalizarImporte((string) ($item['cantidad'] ?? '0'));
+                $precio = $this->calculadoraImportes->normalizarImporte((string) ($item['precio_unit'] ?? '0'));
+                $descuento = $this->descuentoNormalizado((string) ($item['descuento'] ?? '0'));
+                $subtotal = $this->calculadoraImportes->subtotal(
+                    $cantidad,
+                    $precio,
+                    $descuento,
+                    $contexto->decimales()
+                );
                 $insertado = $detalle->execute([
                     $idPresupuesto,
                     (int) ($item['id_producto'] ?? 0),
@@ -70,7 +98,7 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
                 $this->pdo->rollBack();
                 $resultado['error'] = 'No se pudo guardar el detalle del presupuesto.';
             }
-        } catch (\Throwable $throwable) {
+        } catch (Throwable $throwable) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
@@ -85,18 +113,15 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
     {
         $presupuesto = null;
         $statement = $this->pdo->prepare(
-            'SELECT p.id,
-                    p.fecha,
-                    p.total,
-                    c.nombre AS cliente_nombre,
-                    u.usuario AS usuario_nombre
+            'SELECT p.id, p.fecha, p.total, c.nombre AS cliente_nombre, u.usuario AS usuario_nombre,
+                    p.moneda_id, p.moneda_codigo, p.moneda_nombre, p.moneda_simbolo, p.moneda_decimales,
+                    p.moneda_separador_decimal, p.moneda_separador_miles, p.moneda_posicion_simbolo
              FROM presupuestos p
              INNER JOIN clientes c ON c.id = p.id_cliente
              INNER JOIN usuarios u ON u.id = p.id_usuario
              WHERE p.id = ?
              LIMIT 1'
         );
-
         $statement->execute([$id]);
         $fila = $statement->fetch();
 
@@ -104,9 +129,10 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
             $presupuesto = new Presupuesto(
                 (int) $fila['id'],
                 (string) $fila['fecha'],
-                (float) $fila['total'],
+                (string) $fila['total'],
                 (string) $fila['cliente_nombre'],
-                (string) $fila['usuario_nombre']
+                (string) $fila['usuario_nombre'],
+                ContextoMonetario::desdeDatosPersistidos($fila)
             );
         }
 
@@ -123,33 +149,26 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
 
         if ($buscarLimpio !== '') {
             $where = 'WHERE (
-                CAST(p.id AS CHAR) LIKE ?
-                OR c.nombre LIKE ?
-                OR EXISTS (
-                    SELECT 1
-                    FROM detalle_presupuesto dp_busqueda
-                    WHERE dp_busqueda.id_presupuesto = p.id
-                        AND dp_busqueda.producto_nombre LIKE ?
+                CAST(p.id AS CHAR) LIKE ? OR c.nombre LIKE ? OR EXISTS (
+                    SELECT 1 FROM detalle_presupuesto dp_busqueda
+                    WHERE dp_busqueda.id_presupuesto = p.id AND dp_busqueda.producto_nombre LIKE ?
                 )
             )';
             $coincidencia = '%'.$buscarLimpio.'%';
-            $parametros[] = $coincidencia;
-            $parametros[] = $coincidencia;
-            $parametros[] = $coincidencia;
+            $parametros = [$coincidencia, $coincidencia, $coincidencia];
         }
 
         $statement = $this->pdo->prepare(
-            "SELECT p.id,
-                    p.fecha,
-                    p.total,
-                    c.nombre AS cliente,
-                    COALESCE(SUM(dp.cantidad * dp.precio_unit), 0) AS subtotal,
-                    COALESCE(SUM((dp.cantidad * dp.precio_unit) - dp.subtotal), 0) AS descuento
+            "SELECT p.id, p.fecha, p.total, c.nombre AS cliente,
+                    p.moneda_id, p.moneda_codigo, p.moneda_nombre, p.moneda_simbolo, p.moneda_decimales,
+                    p.moneda_separador_decimal, p.moneda_separador_miles, p.moneda_posicion_simbolo,
+                    COALESCE((SELECT SUM(dp.cantidad * dp.precio_unit)
+                        FROM detalle_presupuesto dp WHERE dp.id_presupuesto = p.id), 0) AS subtotal,
+                    COALESCE((SELECT SUM(GREATEST((dp.cantidad * dp.precio_unit) - dp.subtotal, 0))
+                        FROM detalle_presupuesto dp WHERE dp.id_presupuesto = p.id), 0) AS descuento
              FROM presupuestos p
              INNER JOIN clientes c ON c.id = p.id_cliente
-             LEFT JOIN detalle_presupuesto dp ON dp.id_presupuesto = p.id
              {$where}
-             GROUP BY p.id, p.fecha, p.total, c.nombre
              ORDER BY {$ordenColumna} {$direccionSql}, p.id DESC"
         );
         $statement->execute($parametros);
@@ -163,12 +182,11 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
     {
         $detalles = [];
         $statement = $this->pdo->prepare(
-            'SELECT *
+            'SELECT id, id_presupuesto, id_producto, producto_nombre, cantidad, precio_unit, descuento, subtotal
              FROM detalle_presupuesto
              WHERE id_presupuesto = ?
              ORDER BY id ASC'
         );
-
         $statement->execute([$idPresupuesto]);
         $filas = $statement->fetchAll();
 
@@ -178,10 +196,10 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
                 (int) $fila['id_presupuesto'],
                 (int) $fila['id_producto'],
                 (string) $fila['producto_nombre'],
-                (float) $fila['cantidad'],
-                (float) $fila['precio_unit'],
-                (float) $fila['descuento'],
-                (float) $fila['subtotal']
+                (string) $fila['cantidad'],
+                (string) $fila['precio_unit'],
+                (string) $fila['descuento'],
+                (string) $fila['subtotal']
             );
         }
 
@@ -192,15 +210,11 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
     {
         $comprobante = null;
         $statement = $this->pdo->prepare(
-            'SELECT p.id,
-                    p.fecha,
-                    p.total,
-                    p.estado,
-                    p.plan_pago,
-                    c.nombre AS cliente_nombre,
-                    u.usuario AS usuario_nombre,
-                    lp.nombre AS lista_precio_nombre,
-                    fp.nombre AS forma_pago_nombre
+            'SELECT p.id, p.fecha, p.total, p.estado, p.plan_pago,
+                    p.moneda_id, p.moneda_codigo, p.moneda_nombre, p.moneda_simbolo, p.moneda_decimales,
+                    p.moneda_separador_decimal, p.moneda_separador_miles, p.moneda_posicion_simbolo,
+                    c.nombre AS cliente_nombre, u.usuario AS usuario_nombre,
+                    lp.nombre AS lista_precio_nombre, fp.nombre AS forma_pago_nombre
              FROM presupuestos p
              INNER JOIN clientes c ON c.id = p.id_cliente
              INNER JOIN usuarios u ON u.id = p.id_usuario
@@ -214,14 +228,7 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
 
         if (is_array($presupuesto)) {
             $statementDetalle = $this->pdo->prepare(
-                'SELECT id,
-                        id_presupuesto,
-                        id_producto,
-                        producto_nombre,
-                        cantidad,
-                        precio_unit,
-                        descuento,
-                        subtotal
+                'SELECT id, id_presupuesto, id_producto, producto_nombre, cantidad, precio_unit, descuento, subtotal
                  FROM detalle_presupuesto
                  WHERE id_presupuesto = ?
                  ORDER BY id ASC'
@@ -235,6 +242,32 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
         }
 
         return $comprobante;
+    }
+
+    private function validarContextoVigente(ContextoMonetario $contexto): void
+    {
+        $statement = $this->pdo->query(
+            'SELECT id, codigo FROM monedas WHERE es_base = 1 AND activa = 1 LIMIT 1 FOR UPDATE'
+        );
+        $fila = $statement !== false ? $statement->fetch() : false;
+        $coincide = is_array($fila)
+            && (int) ($fila['id'] ?? 0) === (int) $contexto->monedaId()
+            && (string) ($fila['codigo'] ?? '') === $contexto->codigo();
+
+        if (! $coincide) {
+            throw new RuntimeException('La moneda principal cambió durante la operación. Actualice el presupuesto antes de guardarlo para recalcular los importes correctamente.');
+        }
+    }
+
+    private function descuentoNormalizado(string $descuento): string
+    {
+        $resultado = $this->calculadoraImportes->normalizarPorcentaje($descuento);
+
+        if ($this->calculadoraImportes->comparar($resultado, '100') === 1) {
+            $resultado = '100';
+        }
+
+        return $resultado;
     }
 
     private function asegurarUsuario(int $idUsuario): int
@@ -277,19 +310,5 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
         }
 
         return $id;
-    }
-
-    private function total(array $items): float
-    {
-        $total = 0.0;
-
-        foreach ($items as $item) {
-            $cantidad = max(0.0, (float) ($item['cantidad'] ?? 0));
-            $precio = max(0.0, (float) ($item['precio_unit'] ?? 0));
-            $descuento = min(100.0, max(0.0, (float) ($item['descuento'] ?? 0)));
-            $total += max(0.0, ($cantidad * $precio) * (1 - ($descuento / 100)));
-        }
-
-        return $total;
     }
 }

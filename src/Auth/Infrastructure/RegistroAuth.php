@@ -7,11 +7,8 @@ namespace Ventas\Auth\Infrastructure;
 use PDO;
 use Ventas\Auth\Application\AutenticarUsuario;
 use Ventas\Auth\Application\CerrarSesionAuth;
-use Ventas\Auth\Application\CrearSesionSinLogin;
 use Ventas\Auth\Application\IniciarSesionAuth;
 use Ventas\Auth\Application\ObtenerSesionActual;
-use Ventas\Auth\Application\VerificarModoSinLogin;
-use Ventas\Auth\Domain\Repositorios\ConfiguracionAuthRepository;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
@@ -41,8 +38,6 @@ final class RegistroAuth
 
         $container->singleton(SesionAuthRepository::class, fn (): SesionAuthRepository => new SesionPhpAuthRepository());
 
-        $container->singleton(ConfiguracionAuthRepository::class, fn (Container $container): ConfiguracionAuthRepository => new MySQLConfiguracionAuthRepository($container->get(PDO::class), dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'almacenamiento' . DIRECTORY_SEPARATOR . 'configuracion_sistema.json'));
-
         $container->bind(AutenticarUsuario::class, fn (Container $container): AutenticarUsuario => new AutenticarUsuario($container->get(UsuarioRepository::class), $container->get(SesionAuthRepository::class)));
 
         $container->bind(ObtenerSesionActual::class, fn (Container $container): ObtenerSesionActual => new ObtenerSesionActual($container->get(SesionAuthRepository::class)));
@@ -51,8 +46,5 @@ final class RegistroAuth
 
         $container->bind(CerrarSesionAuth::class, fn (Container $container): CerrarSesionAuth => new CerrarSesionAuth($container->get(SesionAuthRepository::class)));
 
-        $container->bind(VerificarModoSinLogin::class, fn (Container $container): VerificarModoSinLogin => new VerificarModoSinLogin($container->get(ConfiguracionAuthRepository::class)));
-
-        $container->bind(CrearSesionSinLogin::class, fn (Container $container): CrearSesionSinLogin => new CrearSesionSinLogin($container->get(SesionAuthRepository::class)));
     }
 }

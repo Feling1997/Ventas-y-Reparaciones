@@ -202,7 +202,8 @@
             </div>
 
             <div class="permisos-seccion">
-                <h6>Permisos</h6>
+                <h6 id="titulo-permisos-usuario">Permisos de: seleccione un usuario</h6>
+                <p class="small text-muted mb-0">Sólo se ofrecen permisos de funcionalidades habilitadas y delegables por el usuario actual.</p>
                 <div class="permisos-grid">
                     @foreach ($permisosPorModulo as $modulo => $permisosModulo)
                         <div class="erp-card permiso-bloque">
@@ -291,7 +292,7 @@ function requestUsuarios(url, metodo, datos = null) {
         opciones.body = JSON.stringify(datos);
     }
 
-    return fetch(url, opciones).then(async respuesta => {
+    return window.operacionesERP.solicitar(url, opciones).then(async respuesta => {
         const payload = await respuesta.json().catch(() => ({ ok: respuesta.ok }));
 
         if (!respuesta.ok) {
@@ -329,6 +330,7 @@ function limpiarUsuarioUi() {
     aplicarPermisos([]);
     estadoUsuarioUi.textContent = '';
     selectorUsuario.value = '';
+    document.getElementById('titulo-permisos-usuario').textContent = 'Permisos de: nuevo usuario';
     formularioUsuario.querySelectorAll('input, button[type="submit"]').forEach(control => {
         control.disabled = !puedeGestionarUsuarios;
     });
@@ -349,6 +351,7 @@ function cargarFormularioUsuario(usuario) {
     actualizarPermisosRol.checked = false;
     aplicarPermisos(usuario.permisos || []);
     estadoUsuarioUi.textContent = '';
+    document.getElementById('titulo-permisos-usuario').textContent = `Permisos de: ${usuario.nombre || usuario.usuario}`;
     formularioUsuario.querySelectorAll('input, button[type="submit"]').forEach(control => {
         control.disabled = !puedeGestionarUsuarios;
     });
@@ -362,7 +365,7 @@ function cargarUsuario(id) {
             selectorUsuario.value = String(payload.usuario.id);
         })
         .catch(error => {
-            estadoUsuarioUi.textContent = error.message;
+            window.mostrarAlertaGlobal(error.message, 'error');
         });
 }
 
@@ -408,9 +411,9 @@ formularioUsuario.addEventListener('submit', event => {
     }
 
     requestUsuarios(id === '' ? urlUsuarios : `${urlUsuarios}/${id}`, 'POST', datos)
-        .then(() => window.location.reload())
+        .then(() => { window.operacionesERP.conservarAviso(); window.location.reload(); })
         .catch(error => {
-            estadoUsuarioUi.textContent = error.message;
+            window.mostrarAlertaGlobal(error.message, 'error');
         });
 });
 
@@ -430,12 +433,12 @@ document.getElementById('form-clave-propia').addEventListener('submit', event =>
 
     requestUsuarios(formulario.dataset.url, 'POST', datos)
         .then(payload => {
-            estado.textContent = payload.message || 'Contraseña actualizada.';
+
             estado.className = 'mt-2 text-success';
             formulario.reset();
         })
         .catch(error => {
-            estado.textContent = error.message;
+            window.mostrarAlertaGlobal(error.message, 'error');
             estado.className = 'mt-2 text-danger';
         });
 });

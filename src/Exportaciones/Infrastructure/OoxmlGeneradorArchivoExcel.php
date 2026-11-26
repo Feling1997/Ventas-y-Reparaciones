@@ -57,6 +57,9 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
         $columnas = is_array($reporte['columnas'] ?? null) ? $reporte['columnas'] : [];
         $filas = is_array($reporte['filas'] ?? null) ? $reporte['filas'] : [];
         $totales = is_array($reporte['totales'] ?? null) ? $reporte['totales'] : [];
+        $totalesMonetarios = is_array($reporte['totales_monetarios'] ?? null)
+            ? $reporte['totales_monetarios']
+            : [];
         $cantidadColumnas = max(count($columnas), 1);
         $ultimaColumna = $this->letraColumna($cantidadColumnas);
         $filasXml = [];
@@ -122,6 +125,16 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
             $numeroFila++;
         }
 
+        foreach ($totalesMonetarios as $totalMonetario) {
+            $grupo = is_array($totalMonetario) ? $totalMonetario : [];
+            $valores = is_array($grupo['valores_formateados'] ?? null)
+                ? $grupo['valores_formateados']
+                : [];
+            $etiqueta = 'Total '.(string) ($grupo['codigo'] ?? '');
+            $filasXml[] = $this->filaTotales($numeroFila, $columnas, $valores, $etiqueta);
+            $numeroFila++;
+        }
+
         $ultimaFila = max($filaEncabezado, $numeroFila - 1);
         $dimensiones = 'A1:'.$ultimaColumna.$ultimaFila;
         $rangoFiltro = 'A'.$filaEncabezado.':'.$ultimaColumna.$ultimaFilaDatos;
@@ -183,7 +196,10 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
             $clave = (string) ($columna['clave'] ?? '');
             $tipo = (string) ($columna['tipo'] ?? 'texto');
             $referencia = $this->letraColumna($indice + 1).$numeroFila;
-            $celdas[] = $this->celdaTipada($referencia, $fila[$clave] ?? '', $tipo);
+            $valor = $tipo === 'moneda'
+                ? ($fila[$clave.'_formateado'] ?? '')
+                : ($fila[$clave] ?? '');
+            $celdas[] = $this->celdaTipada($referencia, $valor, $tipo);
         }
 
         $xml = '<row r="'.$numeroFila.'">'.implode('', $celdas).'</row>';
@@ -191,7 +207,12 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
         return $xml;
     }
 
-    private function filaTotales(int $numeroFila, array $columnas, array $totales): string
+    private function filaTotales(
+        int $numeroFila,
+        array $columnas,
+        array $totales,
+        string $etiqueta = 'Totales'
+    ): string
     {
         $celdas = [];
 
@@ -199,10 +220,10 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
             $clave = (string) ($columna['clave'] ?? '');
             $tipo = (string) ($columna['tipo'] ?? 'texto');
             $referencia = $this->letraColumna($indice + 1).$numeroFila;
-            $valor = $indice === 0 ? 'Totales' : ($totales[$clave] ?? '');
+            $valor = $indice === 0 ? $etiqueta : ($totales[$clave] ?? '');
             $estilo = $this->estiloTotal($tipo, $indice === 0);
             $celdas[] = is_numeric($valor)
-                ? $this->celdaNumero($referencia, (float) $valor, $estilo)
+                ? $this->celdaNumero($referencia, (string) $valor, $estilo)
                 : $this->celdaTexto($referencia, (string) $valor, $estilo);
         }
 
@@ -217,8 +238,8 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
 
         if (in_array($tipo, ['numero', 'entero'], true) && is_numeric($valor)) {
             $celda = $this->celdaNumero($referencia, (float) $valor, 6);
-        } elseif ($tipo === 'moneda' && is_numeric($valor)) {
-            $celda = $this->celdaNumero($referencia, (float) $valor, 7);
+        } elseif ($tipo === 'moneda') {
+            $celda = $this->celdaTexto($referencia, (string) $valor, 7);
         } elseif (in_array($tipo, ['fecha', 'fecha_hora'], true) && trim((string) $valor) !== '') {
             $fecha = new DateTimeImmutable((string) $valor);
             $estilo = $tipo === 'fecha_hora' ? 9 : 8;
@@ -238,9 +259,10 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
         return $xml;
     }
 
-    private function celdaNumero(string $referencia, float $valor, int $estilo): string
+    private function celdaNumero(string $referencia, float|string $valor, int $estilo): string
     {
-        $numero = rtrim(rtrim(number_format($valor, 10, '.', ''), '0'), '.');
+        $texto = trim((string) $valor);
+        $numero = preg_match('/^-?\d+(?:\.\d+)?$/D', $texto) === 1 ? $texto : '0';
         $numero = $numero === '-0' || $numero === '' ? '0' : $numero;
         $xml = '<c r="'.$referencia.'" s="'.$estilo.'" t="n"><v>'.$numero.'</v></c>';
 
@@ -480,9 +502,8 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
     {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<numFmts count="4">'
+            .'<numFmts count="3">'
             .'<numFmt numFmtId="165" formatCode="#,##0.###"/>'
-            .'<numFmt numFmtId="166" formatCode="[$$-es-AR] #,##0.00"/>'
             .'<numFmt numFmtId="167" formatCode="dd/mm/yyyy"/>'
             .'<numFmt numFmtId="168" formatCode="dd/mm/yyyy hh:mm"/>'
             .'</numFmts>'
@@ -512,12 +533,12 @@ final class OoxmlGeneradorArchivoExcel implements GeneradorArchivoExcel
             .'<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             .'<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right"/></xf>'
-            .'<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right"/></xf>'
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="right"/></xf>'
             .'<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center"/></xf>'
             .'<xf numFmtId="168" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center"/></xf>'
             .'<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="left"/></xf>'
             .'<xf numFmtId="165" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right"/></xf>'
-            .'<xf numFmtId="166" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right"/></xf>'
+            .'<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="right"/></xf>'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" wrapText="1"/></xf>'
             .'</cellXfs>'
             .'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'

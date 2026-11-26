@@ -149,7 +149,6 @@ final class MySQLProductoRepository implements ProductoRepository
                 $precios[(int) $fila['id_lista']] = $fila;
             }
 
-            $precios = $this->normalizarPreciosProducto($idProducto, $precios);
         }
 
         return $precios;
@@ -211,15 +210,18 @@ final class MySQLProductoRepository implements ProductoRepository
 
         foreach ($filas as $fila) {
             $precioInfo = $this->precioProductoCargado((int) $fila['id'], $idListaPrecio);
-            $precio = $precioInfo !== null ? (float) $precioInfo['precio'] : 0.0;
+            $precio = $precioInfo !== null ? (string) $precioInfo['precio'] : '0';
             $productos[] = [
                 'id' => (int) $fila['id'],
                 'nombre' => (string) $fila['nombre'],
                 'cod_barras' => (string) ($fila['cod_barras'] ?? ''),
                 'precio' => $precio,
-                'precio_texto' => $precio > 0 ? $this->precioParaMostrar($precio) : 'SIN PRECIO',
+                'sin_precio' => $precioInfo === null,
                 'precios_lista' => (string) ($fila['precios_lista'] ?? ''),
+                'id_stock' => isset($fila['id_stock']) ? (int) $fila['id_stock'] : null,
+                'factor_conversion' => (float) ($fila['factor_conversion'] ?? 1),
                 'stock_unidad' => (string) ($fila['stock_unidad'] ?? 'u'),
+                'stock_tipo_stock' => (string) ($fila['stock_tipo_stock'] ?? ''),
                 'stock_cantidad' => (float) ($fila['stock_cantidad'] ?? 0),
                 'unidad_decimales' => (int) ($fila['unidad_decimales'] ?? 3),
             ];
@@ -405,9 +407,18 @@ final class MySQLProductoRepository implements ProductoRepository
         int $activo
     ): bool {
         $ok = false;
+        $transaccionPropia = false;
+        $savepoint = false;
 
         try {
-            $this->pdo->beginTransaction();
+            $transaccionPropia = ! $this->pdo->inTransaction();
+
+            if ($transaccionPropia) {
+                $this->pdo->beginTransaction();
+            } else {
+                $this->pdo->exec('SAVEPOINT actualizar_producto');
+                $savepoint = true;
+            }
             $statementAnterior = $this->pdo->prepare(
                 'SELECT p.nombre,
                         p.id_stock,
@@ -458,16 +469,30 @@ final class MySQLProductoRepository implements ProductoRepository
             ]);
 
             if ($ok) {
-                $this->pdo->commit();
+                if ($transaccionPropia) {
+                    $this->pdo->commit();
+                } elseif ($savepoint) {
+                    $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
+                }
             } else {
-                $this->pdo->rollBack();
+                if ($transaccionPropia) {
+                    $this->pdo->rollBack();
+                } elseif ($savepoint) {
+                    $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_producto');
+                    $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
+                }
             }
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($transaccionPropia && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
+            } elseif ($savepoint && $this->pdo->inTransaction()) {
+                $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_producto');
+                $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
             }
 
-            registrar_log('Producto::actualizar', $e->getMessage());
+            if (function_exists('registrar_log')) {
+                \registrar_log('Producto::actualizar', $e->getMessage());
+            }
             $ok = false;
         }
 
@@ -649,42 +674,45 @@ final class MySQLProductoRepository implements ProductoRepository
         if ($texto === '') {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        s.unidad AS stock_unidad, s.tipo_stock AS stock_tipo_stock,
+                        s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
                         GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
                  WHERE p.activo = 1
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.tipo_stock, s.cantidad, um.decimales
                  ORDER BY p.nombre ASC
                  LIMIT '.$limite
             );
         } elseif ($soloCodigo) {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        s.unidad AS stock_unidad, s.tipo_stock AS stock_tipo_stock,
+                        s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
                         GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
                  WHERE p.activo = 1 AND (CAST(p.id AS CHAR) LIKE ? OR p.cod_barras LIKE ?)
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.tipo_stock, s.cantidad, um.decimales
                  ORDER BY CHAR_LENGTH(p.cod_barras) ASC, p.nombre ASC
                  LIMIT '.$limite
             );
         } else {
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado,
-                        s.unidad AS stock_unidad, s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
+                        s.unidad AS stock_unidad, s.tipo_stock AS stock_tipo_stock,
+                        s.cantidad AS stock_cantidad, COALESCE(um.decimales, 3) AS unidad_decimales,
                         GROUP_CONCAT(CONCAT(pp.id_lista, '."':'".', pp.precio) SEPARATOR '."'|'".') AS precios_lista
                  FROM productos p
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
                  WHERE p.activo = 1 AND (p.nombre LIKE ? OR p.cod_barras LIKE ?)
-                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.cantidad, um.decimales
+                 GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.tipo_stock, s.cantidad, um.decimales
                  ORDER BY p.nombre ASC
                  LIMIT '.$limite
             );
@@ -717,16 +745,9 @@ final class MySQLProductoRepository implements ProductoRepository
 
         if ($idProducto > 0 && $idLista > 0) {
             $statement = $this->pdo->prepare(
-                "SELECT l.nombre AS lista_nombre, COALESCE(pp.porcentaje, 0) AS porcentaje,
-                        COALESCE(pp.precio, 0) AS precio,
-                        COALESCE(s.precio_costo, 0) AS costo_stock,
-                        COALESCE(pc.precio, 0) AS costo_lista
+                "SELECT pp.id_producto AS precio_configurado, pp.porcentaje, pp.precio
                  FROM productos p
-                 INNER JOIN listas_precios l ON l.id = ?
-                 LEFT JOIN stock s ON s.id = p.id_stock
-                 LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = l.id
-                 LEFT JOIN listas_precios lc ON LOWER(lc.nombre) = 'costo' AND lc.activo = 1
-                 LEFT JOIN producto_precios pc ON pc.id_producto = p.id AND pc.id_lista = lc.id
+                 LEFT JOIN producto_precios pp ON pp.id_producto = p.id AND pp.id_lista = ?
                  WHERE p.id = ?
                  LIMIT 1"
             );
@@ -744,43 +765,14 @@ final class MySQLProductoRepository implements ProductoRepository
     private function mapearPrecioProductoCargado(array $fila): ?array
     {
         $precio = null;
-        $nombreLista = strtolower(trim((string) ($fila['lista_nombre'] ?? '')));
-
-        if ($nombreLista === 'costo') {
-            $costo = (float) ($fila['precio'] ?? 0);
-
-            if ($costo <= 0) {
-                $costo = (float) ($fila['costo_stock'] ?? 0);
-            }
-
+        if ($fila['precio_configurado'] !== null) {
             $precio = [
-                'porcentaje' => 0.0,
-                'precio' => $costo,
-            ];
-        } elseif ((float) ($fila['precio'] ?? 0) > 0) {
-            $porcentaje = (float) $fila['porcentaje'];
-            $costoBase = (float) ($fila['costo_lista'] ?? 0);
-
-            if ($costoBase <= 0) {
-                $costoBase = (float) ($fila['costo_stock'] ?? 0);
-            }
-
-            if ($porcentaje <= 0 && $costoBase > 0) {
-                $porcentaje = (((float) $fila['precio'] / $costoBase) - 1) * 100;
-            }
-
-            $precio = [
-                'porcentaje' => $porcentaje,
-                'precio' => (float) $fila['precio'],
+                'porcentaje' => (string) $fila['porcentaje'],
+                'precio' => (string) $fila['precio'],
             ];
         }
 
         return $precio;
-    }
-
-    private function precioParaMostrar(float $precio): string
-    {
-        return '$'.number_format($precio, 2, ',', '.');
     }
 
     private function columnaOrdenVista(string $ordenCampo): string
@@ -791,8 +783,7 @@ final class MySQLProductoRepository implements ProductoRepository
             'codigo_barras' => 'p.cod_barras',
             'nombre' => 'p.nombre',
             'costo' => 'COALESCE(s.costo_origen, s.precio_costo, 0)',
-            'moneda' => "COALESCE(s.moneda_costo, 'ARS')",
-            'costo_ars' => 'COALESCE(s.precio_costo, 0)',
+            'moneda' => 's.moneda_costo',
             'precio' => 'p.precio_final',
             'precios' => 'p.precio_final',
             'stock' => 'COALESCE(s.cantidad, 0)',
@@ -808,8 +799,8 @@ final class MySQLProductoRepository implements ProductoRepository
     private function mapearProductoVista(array $fila, int $idListaPrecio): array
     {
         $precioLista = $this->precioProductoCargado((int) $fila['id'], $idListaPrecio);
-        $precio = $precioLista !== null ? (float) $precioLista['precio'] : 0.0;
-        $porcentaje = $precioLista !== null ? (float) $precioLista['porcentaje'] : 0.0;
+        $precio = $precioLista !== null ? (string) $precioLista['precio'] : '0';
+        $porcentaje = $precioLista !== null ? (string) $precioLista['porcentaje'] : '0';
 
         return [
             'id' => (int) $fila['id'],
@@ -817,6 +808,7 @@ final class MySQLProductoRepository implements ProductoRepository
             'cod_barras' => (string) ($fila['cod_barras'] ?? ''),
             'id_stock' => isset($fila['id_stock']) ? (int) $fila['id_stock'] : null,
             'factor_conversion' => (float) $fila['factor_conversion'],
+            'factor_conversion_decimal' => (string) $fila['factor_conversion'],
             'ganancia' => (float) $fila['ganancia'],
             'precio_final' => (float) $fila['precio_final'],
             'activo' => (int) $fila['activo'],
@@ -828,8 +820,10 @@ final class MySQLProductoRepository implements ProductoRepository
             'stock_minimo' => (float) ($fila['stock_minimo'] ?? 0),
             'stock_maximo' => (float) ($fila['stock_maximo'] ?? 0),
             'stock_precio_costo' => (float) ($fila['stock_precio_costo'] ?? 0),
-            'stock_moneda_costo' => (string) ($fila['stock_moneda_costo'] ?? 'ARS'),
+            'stock_precio_costo_decimal' => (string) ($fila['stock_precio_costo'] ?? '0'),
+            'stock_moneda_costo' => (string) ($fila['stock_moneda_costo'] ?? ''),
             'stock_costo_origen' => (float) ($fila['stock_costo_origen'] ?? 0),
+            'stock_costo_origen_decimal' => (string) ($fila['stock_costo_origen'] ?? '0'),
             'porcentaje_lista' => $porcentaje,
             'precio_lista' => $precio,
         ];
@@ -863,52 +857,4 @@ final class MySQLProductoRepository implements ProductoRepository
         return $usaStockGeneral;
     }
 
-    private function normalizarPreciosProducto(int $idProducto, array $precios): array
-    {
-        $costo = $this->costoProducto($idProducto, $precios);
-
-        foreach ($precios as $idLista => $precio) {
-            $nombreLista = strtolower(trim((string) ($precio['lista_nombre'] ?? '')));
-
-            if ($nombreLista === 'costo') {
-                $precios[$idLista]['porcentaje'] = 0;
-
-                if ((float) ($precio['precio'] ?? 0) <= 0) {
-                    $precios[$idLista]['precio'] = $costo;
-                }
-            } elseif ((float) ($precio['porcentaje'] ?? 0) <= 0 && $costo > 0 && (float) ($precio['precio'] ?? 0) > 0) {
-                $precios[$idLista]['porcentaje'] = (((float) $precio['precio'] / $costo) - 1) * 100;
-            }
-        }
-
-        return $precios;
-    }
-
-    private function costoProducto(int $idProducto, array $precios): float
-    {
-        $costo = 0.0;
-
-        foreach ($precios as $precio) {
-            $nombreLista = strtolower(trim((string) ($precio['lista_nombre'] ?? '')));
-
-            if ($nombreLista === 'costo' && $costo <= 0) {
-                $costo = (float) ($precio['precio'] ?? 0);
-            }
-        }
-
-        if ($costo <= 0) {
-            $statement = $this->pdo->prepare(
-                'SELECT COALESCE(s.precio_costo, 0) AS costo_stock
-                 FROM productos p
-                 LEFT JOIN stock s ON s.id = p.id_stock
-                 WHERE p.id = ?
-                 LIMIT 1'
-            );
-            $statement->execute([$idProducto]);
-            $fila = $statement->fetch();
-            $costo = is_array($fila) ? (float) ($fila['costo_stock'] ?? 0) : 0.0;
-        }
-
-        return $costo;
-    }
 }

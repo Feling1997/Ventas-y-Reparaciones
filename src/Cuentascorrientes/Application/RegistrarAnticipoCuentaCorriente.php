@@ -12,7 +12,7 @@ final class RegistrarAnticipoCuentaCorriente
     {
     }
 
-    public function ejecutar(int $idCliente, float $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array
+    public function ejecutar(int $idCliente, string $importe, string $observacion, int $idUsuario, string $formaPago = 'contado'): array
     {
         $resultado = $this->cuentaCorrienteRepository->registrarAnticipo($idCliente, $importe, $observacion, $idUsuario, $formaPago);
 

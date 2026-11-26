@@ -9,34 +9,46 @@ use Ventas\Ventas\Domain\Valores\TipoInteresVenta;
 
 final class CalculadoraFinanciacionVenta
 {
+    public function __construct(private readonly CalculadoraImportesVenta $calculadoraImportes)
+    {
+    }
+
     /**
-     * @return array{capital: float, interes: float, total: float, cuotas: array<int, array{numero: int, monto: float, vencimiento: string, saldo_pendiente: float, estado: string}>}
+     * @return array{capital: string, interes: string, total: string, cuotas: array<int, array{numero: int, monto: string, vencimiento: string, saldo_pendiente: string, estado: string}>}
      */
     public function calcular(
-        float $capital,
+        string $capital,
         int $cantidadCuotas,
         string $fechaInicio,
         TipoInteresVenta $tipoInteres,
-        float $porcentajeInteres,
+        string $porcentajeInteres,
         string $modalidadVencimiento = 'INTERVALO',
         int $intervaloCantidad = 1,
         string $intervaloUnidad = 'MESES',
-        ?int $diaFijo = null
+        ?int $diaFijo = null,
+        int $decimales = 2
     ): array {
-        $capitalNormalizado = round(max(0.0, $capital), 2);
+        $capitalNormalizado = $this->calculadoraImportes->redondear(
+            $this->calculadoraImportes->normalizarImporte($capital),
+            $decimales
+        );
         $cuotasNormalizadas = max(1, $cantidadCuotas);
-        $porcentajeNormalizado = max(0.0, $porcentajeInteres);
+        $porcentajeNormalizado = $this->calculadoraImportes->normalizarPorcentaje($porcentajeInteres);
         $periodos = $tipoInteres === TipoInteresVenta::MENSUAL ? $cuotasNormalizadas : 1;
-        $interes = round($capitalNormalizado * ($porcentajeNormalizado / 100) * $periodos, 2);
-        $total = round($capitalNormalizado + $interes, 2);
-        $montoBase = round($total / $cuotasNormalizadas, 2);
+        $factor = $this->calculadoraImportes->dividir($porcentajeNormalizado, '100', 30);
+        $factorPeriodos = $this->calculadoraImportes->multiplicar($factor, (string) $periodos, 30);
+        $interes = $this->calculadoraImportes->multiplicar($capitalNormalizado, $factorPeriodos, $decimales);
+        $total = $this->calculadoraImportes->sumar($capitalNormalizado, $interes, $decimales);
+        $montoBase = $this->calculadoraImportes->dividir($total, (string) $cuotasNormalizadas, $decimales);
         $fecha = new DateTimeImmutable($fechaInicio);
-        $acumulado = 0.0;
+        $acumulado = $this->calculadoraImportes->redondear('0', $decimales);
         $cuotas = [];
 
         for ($numero = 1; $numero <= $cuotasNormalizadas; $numero++) {
-            $monto = $numero === $cuotasNormalizadas ? round($total - $acumulado, 2) : $montoBase;
-            $acumulado = round($acumulado + $monto, 2);
+            $monto = $numero === $cuotasNormalizadas
+                ? $this->calculadoraImportes->sumar($total, '-'.$acumulado, $decimales)
+                : $montoBase;
+            $acumulado = $this->calculadoraImportes->sumar($acumulado, $monto, $decimales);
             $cuotas[] = [
                 'numero' => $numero,
                 'monto' => $monto,

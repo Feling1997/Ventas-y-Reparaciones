@@ -13,10 +13,10 @@ final class DetallePresupuesto
         private readonly int $idPresupuesto,
         private readonly int $idProducto,
         private readonly string $productoNombre,
-        private readonly float $cantidad,
-        private readonly float $precioUnit,
-        private readonly float $descuento,
-        private readonly float $subtotal
+        private readonly string $cantidad,
+        private readonly string $precioUnit,
+        private readonly string $descuento,
+        private readonly string $subtotal
     ) {
         $this->validar();
     }
@@ -41,22 +41,22 @@ final class DetallePresupuesto
         return $this->productoNombre;
     }
 
-    public function cantidad(): float
+    public function cantidad(): string
     {
         return $this->cantidad;
     }
 
-    public function precioUnit(): float
+    public function precioUnit(): string
     {
         return $this->precioUnit;
     }
 
-    public function descuento(): float
+    public function descuento(): string
     {
         return $this->descuento;
     }
 
-    public function subtotal(): float
+    public function subtotal(): string
     {
         return $this->subtotal;
     }
@@ -79,20 +79,28 @@ final class DetallePresupuesto
             throw new InvalidArgumentException('El nombre del producto es obligatorio.');
         }
 
-        if ($this->cantidad < 0) {
+        if (! $this->decimalNoNegativo($this->cantidad)) {
             throw new InvalidArgumentException('La cantidad no puede ser negativa.');
         }
 
-        if ($this->precioUnit < 0) {
+        if (! $this->decimalNoNegativo($this->precioUnit)) {
             throw new InvalidArgumentException('El precio unitario no puede ser negativo.');
         }
 
-        if ($this->descuento < 0) {
+        if (! $this->decimalNoNegativo($this->descuento)) {
             throw new InvalidArgumentException('El descuento no puede ser negativo.');
         }
 
-        if ($this->subtotal < 0) {
+        if (! $this->decimalNoNegativo($this->subtotal)) {
             throw new InvalidArgumentException('El subtotal no puede ser negativo.');
         }
+    }
+
+    private function decimalNoNegativo(string $valor): bool
+    {
+        $valido = preg_match('/^\d+(?:\.\d+)?$/D', $valor) === 1
+            && bccomp($valor, '0', 30) !== -1;
+
+        return $valido;
     }
 }

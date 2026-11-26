@@ -82,7 +82,7 @@
 </style>
 @php
     $columnasOrdenables = [
-        'id' => 'ID',
+        'id' => 'Venta',
         'fecha' => 'Fecha',
         'comprobante' => 'Comprobante',
         'cliente' => 'Cliente',
@@ -95,7 +95,7 @@
     <div class="ventas-consulta-barra">
         <div class="dato ventas-consulta-total">
             <span>Ventas:</span>
-            <strong>{{ $ventas->total() }}</strong>
+            <strong id="total-ventas-consulta">{{ $ventas->total() }}</strong>
         </div>
 
         <form class="filter-strip erp-card" id="filtros-ventas" method="get" action="{{ route('ventas.consultar') }}">
@@ -133,6 +133,9 @@
         </form>
     </div>
 
+    <div id="listado-ventas">
+    @fragment('listado')
+    <span data-total-ventas hidden>{{ $ventas->total() }}</span>
     <div class="fill-panel table-responsive">
         <table>
             <thead>
@@ -150,15 +153,15 @@
             <tbody>
                 @forelse ($ventas as $venta)
                     <tr>
-                        <td>{{ $venta['id'] }}</td>
+                        <td>{{ \Ventas\Core\Domain\Servicios\PresentacionVisual::identificador($venta['id']) }}</td>
                         <td>{{ $venta['fecha'] }}</td>
                         <td>{{ $tiposComprobante[(int) $venta['tipo_comprobante']] ?? 'Comprobante' }}</td>
                         <td>{{ $venta['cliente_nombre'] }}</td>
                         <td>{{ $planesPago[$venta['plan_pago']] ?? $venta['plan_pago'] }}</td>
                         <td>{{ $venta['forma_pago_nombre'] !== '' ? $venta['forma_pago_nombre'] : 'No aplica' }}</td>
-                        <td>{{ number_format((float) $venta['total'], 2, ',', '.') }}</td>
+                        <td>{{ $venta['total_formateado'] }}</td>
                         <td class="acciones">
-                            <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('ventas.imprimir', ['id' => $venta['id']]) }}" data-comprobante-titulo="Ticket #{{ $venta['id'] }}">Ver detalle</button>
+                            <button class="btn btn-light-action btn-sm" type="button" data-comprobante-url="{{ route('ventas.imprimir', ['id' => $venta['id']]) }}" data-comprobante-titulo="Ticket Nº {{ $venta['id'] }}">Ver detalle</button>
                             <button class="btn btn-light-action btn-sm" type="button" data-imprimir-venta-url="{{ route('ventas.imprimir', ['id' => $venta['id']]) }}">Imprimir</button>
                         </td>
                     </tr>
@@ -171,10 +174,15 @@
         </table>
     </div>
 
-    {{ $ventas->links() }}
+    <div data-paginacion>
+        {{ $ventas->links() }}
+    </div>
+    @endfragment
+    </div>
 </div>
 
 <x-comprobante-flotante />
+<x-listado-ajax />
 @endsection
 
 @push('scripts')
@@ -182,31 +190,20 @@
     (() => {
         'use strict';
 
-        const formulario = document.getElementById('filtros-ventas');
-        const busqueda = document.getElementById('buscar-venta');
         let impresionEnCurso = false;
-        const filtrosInmediatos = [
-            document.getElementById('fecha-desde-venta'),
-            document.getElementById('fecha-hasta-venta'),
-            document.getElementById('tipo-comprobante-venta'),
-        ];
-        let temporizadorBusqueda = null;
-        const aplicarFiltros = () => {
-            const parametros = new URLSearchParams(new FormData(formulario));
-            window.location.assign(`${formulario.action}?${parametros.toString()}`);
-        };
-        const programarBusqueda = () => {
-            window.clearTimeout(temporizadorBusqueda);
-            temporizadorBusqueda = window.setTimeout(aplicarFiltros, 300);
-        };
+        window.crearListadoAjax({
+            formulario: '#filtros-ventas',
+            contenedor: '#listado-ventas',
+            limpiar: '.ventas-consulta-limpiar',
+            filtrosInmediatos: 'input[type="date"], select',
+            filtrosConDemora: 'input[type="search"]',
+            despuesActualizar: (documento) => {
+                const total = documento.querySelector('[data-total-ventas]');
 
-        busqueda.addEventListener('input', programarBusqueda);
-
-        filtrosInmediatos.forEach((filtro) => {
-            filtro.addEventListener('change', () => {
-                window.clearTimeout(temporizadorBusqueda);
-                aplicarFiltros();
-            });
+                if (total !== null) {
+                    document.getElementById('total-ventas-consulta').textContent = total.textContent;
+                }
+            },
         });
 
         document.addEventListener('click', (evento) => {

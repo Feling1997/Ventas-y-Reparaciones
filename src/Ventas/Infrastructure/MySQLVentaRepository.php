@@ -11,9 +11,11 @@ use Ventas\CuentasCorrientes\Domain\Repositorios\SaldoFavorClienteRepository as 
 use Ventas\CuentasCorrientes\Infrastructure\MySQLAplicarSaldoFavorRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLCuentaCorrienteVentaRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLSaldoFavorClienteRepository;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Ventas\Domain\Entidades\DetalleVenta;
 use Ventas\Ventas\Domain\Entidades\Venta;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
+use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class MySQLVentaRepository implements VentaRepository
 {
@@ -21,11 +23,13 @@ final class MySQLVentaRepository implements VentaRepository
         private readonly PDO $pdo,
         private ?CuentaCorrienteSaldoFavorClienteRepository $saldoFavorClienteRepository = null,
         private ?CrearCuentaCorrienteVentaRepository $crearCuentaCorrienteVentaRepository = null,
-        private ?AplicarSaldoFavorRepository $aplicarSaldoFavorRepository = null
+        private ?AplicarSaldoFavorRepository $aplicarSaldoFavorRepository = null,
+        private ?CalculadoraImportesVenta $calculadoraImportes = null
     ) {
         $this->saldoFavorClienteRepository ??= new MySQLSaldoFavorClienteRepository($this->pdo);
         $this->crearCuentaCorrienteVentaRepository ??= new MySQLCuentaCorrienteVentaRepository($this->pdo);
         $this->aplicarSaldoFavorRepository ??= new MySQLAplicarSaldoFavorRepository($this->pdo, $this->saldoFavorClienteRepository);
+        $this->calculadoraImportes ??= new CalculadoraImportesVenta;
     }
 
     public function listar(): array
@@ -36,7 +40,15 @@ final class MySQLVentaRepository implements VentaRepository
                     v.fecha,
                     v.id_cliente,
                     v.id_usuario,
-                    v.total
+                    v.total,
+                    v.moneda_id,
+                    v.moneda_codigo,
+                    v.moneda_nombre,
+                    v.moneda_simbolo,
+                    v.moneda_decimales,
+                    v.moneda_separador_decimal,
+                    v.moneda_separador_miles,
+                    v.moneda_posicion_simbolo
              FROM ventas v
              ORDER BY v.fecha DESC, v.id DESC'
         );
@@ -50,7 +62,8 @@ final class MySQLVentaRepository implements VentaRepository
                 (string) $fila['fecha'],
                 (int) $fila['id_cliente'],
                 (int) $fila['id_usuario'],
-                (float) $fila['total']
+                (string) $fila['total'],
+                ContextoMonetario::desdeDatosPersistidos($fila)
             );
         }
 
@@ -65,7 +78,15 @@ final class MySQLVentaRepository implements VentaRepository
                     v.fecha,
                     v.id_cliente,
                     v.id_usuario,
-                    v.total
+                    v.total,
+                    v.moneda_id,
+                    v.moneda_codigo,
+                    v.moneda_nombre,
+                    v.moneda_simbolo,
+                    v.moneda_decimales,
+                    v.moneda_separador_decimal,
+                    v.moneda_separador_miles,
+                    v.moneda_posicion_simbolo
              FROM ventas v
              WHERE v.id = :id
              LIMIT 1'
@@ -80,7 +101,8 @@ final class MySQLVentaRepository implements VentaRepository
                 (string) $fila['fecha'],
                 (int) $fila['id_cliente'],
                 (int) $fila['id_usuario'],
-                (float) $fila['total']
+                (string) $fila['total'],
+                ContextoMonetario::desdeDatosPersistidos($fila)
             );
         }
 
@@ -113,10 +135,10 @@ final class MySQLVentaRepository implements VentaRepository
                 (int) $fila['id_venta'],
                 (int) $fila['id_producto'],
                 (float) $fila['cantidad'],
-                (float) $fila['precio_unit'],
-                (float) $fila['costo_unit'],
+                (string) $fila['precio_unit'],
+                (string) $fila['costo_unit'],
                 (float) $fila['descuento'],
-                (float) $fila['subtotal']
+                (string) $fila['subtotal']
             );
         }
 
@@ -130,6 +152,14 @@ final class MySQLVentaRepository implements VentaRepository
             'SELECT v.id,
                     v.fecha,
                     v.total,
+                    v.moneda_id,
+                    v.moneda_codigo,
+                    v.moneda_nombre,
+                    v.moneda_simbolo,
+                    v.moneda_decimales,
+                    v.moneda_separador_decimal,
+                    v.moneda_separador_miles,
+                    v.moneda_posicion_simbolo,
                     v.id_cliente,
                     v.tipo_comprobante,
                     v.plan_pago,
@@ -144,6 +174,8 @@ final class MySQLVentaRepository implements VentaRepository
                     fp.nombre AS forma_pago_nombre,
                     vp.tipo_tarjeta,
                     vp.cuotas_tarjeta,
+                    vp.importe AS pago_importe,
+                    vp.saldo_nuevo AS pago_saldo,
                     cc.importe_financiado,
                     cc.saldo_inicial,
                     cc.fecha_inicio,
@@ -211,7 +243,6 @@ final class MySQLVentaRepository implements VentaRepository
              LEFT JOIN formas_pago fp ON fp.id = vp.id_forma_pago
              LEFT JOIN usuarios u ON u.id = vp.id_usuario
              WHERE vp.id_venta = ?
-               AND vp.id_cuenta IS NOT NULL
              ORDER BY COALESCE(r.fecha, vp.fecha, vp.created_at) DESC, vp.id DESC"
         );
         $statement->execute([$idVenta]);
@@ -249,6 +280,14 @@ final class MySQLVentaRepository implements VentaRepository
         $sql = 'SELECT v.id,
                        v.fecha,
                        v.total,
+                       v.moneda_id,
+                       v.moneda_codigo,
+                       v.moneda_nombre,
+                       v.moneda_simbolo,
+                       v.moneda_decimales,
+                       v.moneda_separador_decimal,
+                       v.moneda_separador_miles,
+                       v.moneda_posicion_simbolo,
                        c.nombre AS cliente_nombre,
                        u.usuario AS usuario_nombre
                 FROM ventas v
@@ -293,6 +332,14 @@ final class MySQLVentaRepository implements VentaRepository
                     v.tipo_comprobante,
                     v.plan_pago,
                     v.total,
+                    v.moneda_id,
+                    v.moneda_codigo,
+                    v.moneda_nombre,
+                    v.moneda_simbolo,
+                    v.moneda_decimales,
+                    v.moneda_separador_decimal,
+                    v.moneda_separador_miles,
+                    v.moneda_posicion_simbolo,
                     c.nombre AS cliente_nombre,
                     c.numero_documento AS cliente_documento,
                     COALESCE(fp.nombre, \'\') AS forma_pago_nombre,
@@ -409,15 +456,28 @@ final class MySQLVentaRepository implements VentaRepository
             if (count($carrito) === 0) {
                 $resultado['error'] = 'El carrito esta vacio.';
             } else {
+                $contexto = $condiciones['contexto_monetario'] ?? null;
+
+                if (! $contexto instanceof ContextoMonetario || ! $this->contextoPrincipalCoincide($contexto)) {
+                    throw new \RuntimeException('La moneda principal cambio durante la operacion. Actualice la venta antes de confirmar para recalcular los importes correctamente.');
+                }
+
                 $idCliente = $idCliente > 0 ? $idCliente : 1;
                 $idUsuario = $this->asegurarUsuarioSistema($idUsuario);
-                $totalProductos = $this->calcularTotalCarrito($carrito);
+                $totalProductos = $this->calculadoraImportes->totalCarrito($carrito, $contexto->decimales());
                 $esCuentaCorriente = (string) ($condiciones['plan_pago'] ?? '') === 'CUENTA_CORRIENTE';
                 $total = $esCuentaCorriente
-                    ? (float) ($condiciones['financiacion']['total'] ?? $totalProductos)
+                    ? (string) ($condiciones['financiacion']['total'] ?? $totalProductos)
                     : $totalProductos;
                 $idFormaPago = $this->obtenerIdFormaPago((string) ($condiciones['medio_pago'] ?? ''));
-                $statementVenta = $this->pdo->prepare('INSERT INTO ventas (id_cliente, id_usuario, tipo_comprobante, plan_pago, id_forma_pago, id_lista_precio, total) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $statementVenta = $this->pdo->prepare(
+                    'INSERT INTO ventas
+                        (id_cliente, id_usuario, tipo_comprobante, plan_pago, id_forma_pago, id_lista_precio, total,
+                         moneda_id, moneda_codigo, moneda_nombre, moneda_simbolo, moneda_decimales,
+                         moneda_separador_decimal, moneda_separador_miles, moneda_posicion_simbolo)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $snapshot = $contexto->aDatosPersistencia();
                 $ventaCreada = $statementVenta->execute([
                     $idCliente,
                     $idUsuario,
@@ -425,14 +485,22 @@ final class MySQLVentaRepository implements VentaRepository
                     (string) ($condiciones['plan_pago'] ?? 'CONTADO'),
                     $idFormaPago > 0 ? $idFormaPago : null,
                     (int) ($condiciones['id_lista_precio'] ?? 0) > 0 ? (int) $condiciones['id_lista_precio'] : null,
-                    $total,
+                    (string) $total,
+                    $snapshot['moneda_id'],
+                    $snapshot['moneda_codigo'],
+                    $snapshot['moneda_nombre'],
+                    $snapshot['moneda_simbolo'],
+                    $snapshot['moneda_decimales'],
+                    $snapshot['moneda_separador_decimal'],
+                    $snapshot['moneda_separador_miles'],
+                    $snapshot['moneda_posicion_simbolo'],
                 ]);
 
                 if (! $ventaCreada) {
                     $resultado['error'] = 'No se pudo crear la venta.';
                 } else {
                     $idVenta = (int) $this->pdo->lastInsertId();
-                    $resultado = $this->insertarDetalleVenta($idVenta, $carrito, $controlarStock);
+                    $resultado = $this->insertarDetalleVenta($idVenta, $carrito, $controlarStock, $contexto);
 
                     if (($resultado['ok'] ?? false) === true) {
                         $this->registrarCondicionesVenta($idVenta, $idCliente, $idUsuario, $total, $idFormaPago, $condiciones);
@@ -489,7 +557,7 @@ final class MySQLVentaRepository implements VentaRepository
         int $idVenta,
         int $idCliente,
         int $idUsuario,
-        float $total,
+        string $total,
         int $idFormaPago,
         array $condiciones
     ): void {
@@ -501,21 +569,22 @@ final class MySQLVentaRepository implements VentaRepository
                 $idVenta,
                 $idCliente,
                 'Venta #'.$idVenta,
-                (float) ($financiacion['total'] ?? $total),
+                (string) ($financiacion['total'] ?? $total),
                 (int) count((array) ($financiacion['cuotas'] ?? [])),
                 (string) ($condiciones['fecha_inicio'] ?? date('Y-m-d')),
                 (array) ($financiacion['cuotas'] ?? []),
-                (float) ($financiacion['capital'] ?? $total),
+                (string) ($financiacion['capital'] ?? $total),
                 (string) ($condiciones['observaciones'] ?? ''),
                 (string) ($condiciones['tipo_interes'] ?? 'TOTAL'),
-                (float) ($condiciones['porcentaje_interes'] ?? 0),
-                (float) ($financiacion['interes'] ?? 0),
+                (string) ($condiciones['porcentaje_interes'] ?? '0'),
+                (string) ($financiacion['interes'] ?? '0'),
                 (string) ($condiciones['modalidad_vencimiento'] ?? 'INTERVALO'),
                 (int) ($condiciones['intervalo_cantidad'] ?? 1),
                 (string) ($condiciones['intervalo_unidad'] ?? 'MESES'),
                 isset($condiciones['dia_fijo']) ? (int) $condiciones['dia_fijo'] : null,
                 $idUsuario
             );
+            $this->copiarContextoVentaACuentaCorriente($idVenta);
         } else {
             $statement = $this->pdo->prepare(
                 'INSERT INTO ventas_pagos
@@ -549,9 +618,45 @@ final class MySQLVentaRepository implements VentaRepository
         return $id;
     }
 
-    public function saldoFavorCliente(int $idCliente): float
+    private function contextoPrincipalCoincide(ContextoMonetario $contexto): bool
     {
-        $saldo = 0.0;
+        $statement = $this->pdo->prepare(
+            'SELECT id, codigo
+             FROM monedas
+             WHERE es_base = 1 AND activa = 1
+             LIMIT 1
+             FOR UPDATE'
+        );
+        $statement->execute();
+        $fila = $statement->fetch();
+        $coincide = is_array($fila)
+            && (int) ($fila['id'] ?? 0) === (int) $contexto->monedaId()
+            && (string) ($fila['codigo'] ?? '') === $contexto->codigo();
+
+        return $coincide;
+    }
+
+    private function copiarContextoVentaACuentaCorriente(int $idVenta): void
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE cuentas_corrientes cc
+             INNER JOIN ventas v ON v.id = cc.id_venta
+             SET cc.moneda_id = v.moneda_id,
+                 cc.moneda_codigo = v.moneda_codigo,
+                 cc.moneda_nombre = v.moneda_nombre,
+                 cc.moneda_simbolo = v.moneda_simbolo,
+                 cc.moneda_decimales = v.moneda_decimales,
+                 cc.moneda_separador_decimal = v.moneda_separador_decimal,
+                 cc.moneda_separador_miles = v.moneda_separador_miles,
+                 cc.moneda_posicion_simbolo = v.moneda_posicion_simbolo
+             WHERE cc.id_venta = ?'
+        );
+        $statement->execute([$idVenta]);
+    }
+
+    public function saldoFavorCliente(int $idCliente): string
+    {
+        $saldo = '0';
 
         if ($idCliente > 0) {
             $saldo = $this->saldoFavorClienteRepository->obtenerSaldoFavorCliente($idCliente);
@@ -626,15 +731,15 @@ final class MySQLVentaRepository implements VentaRepository
                     (int) ($idVenta ?? 0),
                     $idCliente,
                     $concepto,
-                    $total,
+                    (string) $total,
                     $cuotas,
                     $primerVencimiento,
                     $cuotasNormalizadas,
-                    $total,
+                    (string) $total,
                     '',
                     'TOTAL',
-                    0,
-                    0,
+                    '0',
+                    '0',
                     'INTERVALO',
                     1,
                     'MESES',
@@ -650,11 +755,11 @@ final class MySQLVentaRepository implements VentaRepository
         return $ok;
     }
 
-    public function aplicarSaldoFavor(int $idCliente, int $idVenta, float $monto): bool
+    public function aplicarSaldoFavor(int $idCliente, int $idVenta, string $monto): bool
     {
         $ok = false;
 
-        if ($idCliente > 0 && $idVenta > 0 && $monto > 0) {
+        if ($idCliente > 0 && $idVenta > 0 && $this->calculadoraImportes->comparar($monto, '0') === 1) {
             try {
                 $this->aplicarSaldoFavorRepository->aplicarSaldoFavorVenta($idCliente, $idVenta, $monto);
                 $ok = true;
@@ -734,7 +839,12 @@ final class MySQLVentaRepository implements VentaRepository
         return $cuotas;
     }
 
-    private function insertarDetalleVenta(int $idVenta, array $carrito, bool $controlarStock): array
+    private function insertarDetalleVenta(
+        int $idVenta,
+        array $carrito,
+        bool $controlarStock,
+        ContextoMonetario $contexto
+    ): array
     {
         $resultado = ['ok' => true, 'id_venta' => $idVenta, 'error' => ''];
         $statementProducto = $this->pdo->prepare(
@@ -745,7 +855,7 @@ final class MySQLVentaRepository implements VentaRepository
              WHERE p.id = ?
              LIMIT 1'
         );
-        $statementStock = $this->pdo->prepare('SELECT id, cantidad FROM stock WHERE id = ? LIMIT 1');
+        $statementStock = $this->pdo->prepare('SELECT id, cantidad FROM stock WHERE id = ? LIMIT 1 FOR UPDATE');
         $statementDescuento = $this->pdo->prepare('UPDATE stock SET cantidad = cantidad - ? WHERE id = ?');
         $statementDetalle = $this->pdo->prepare(
             'INSERT INTO detalle_venta (id_venta, id_producto, cantidad, precio_unit, costo_unit, descuento, subtotal)
@@ -755,8 +865,8 @@ final class MySQLVentaRepository implements VentaRepository
             if (($resultado['ok'] ?? false) === true) {
                 $idProducto = (int) ($item['id_producto'] ?? 0);
                 $cantidad = (float) ($item['cantidad'] ?? 0);
-                $precioUnitario = (float) ($item['precio_unit'] ?? 0);
-                $descuento = (float) ($item['descuento'] ?? 0);
+                $precioUnitario = (string) ($item['precio_unit'] ?? '0');
+                $descuento = (string) ($item['descuento'] ?? '0');
 
                 if ($idProducto <= 0 || $cantidad <= 0) {
                     $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Item invalido en carrito.'];
@@ -775,8 +885,17 @@ final class MySQLVentaRepository implements VentaRepository
                         }
 
                         if (($resultado['ok'] ?? false) === true) {
-                            $subtotal = $this->calcularSubtotal($cantidad, $precioUnitario, $descuento);
-                            $costoUnitario = $this->normalizarMinimoCero((float) ($producto['precio_costo_stock'] ?? 0)) * $factor;
+                            $subtotal = $this->calculadoraImportes->subtotal(
+                                (string) $cantidad,
+                                $precioUnitario,
+                                $descuento,
+                                $contexto->decimales()
+                            );
+                            $costoUnitario = $this->calculadoraImportes->multiplicar(
+                                (string) ($producto['precio_costo_stock'] ?? '0'),
+                                (string) $factor,
+                                $contexto->decimales()
+                            );
                             $okDetalle = $statementDetalle->execute([$idVenta, $idProducto, $cantidad, $precioUnitario, $costoUnitario, $descuento, $subtotal]);
 
                             if (! $okDetalle) {
@@ -845,32 +964,6 @@ final class MySQLVentaRepository implements VentaRepository
         return $id;
     }
 
-    private function calcularTotalCarrito(array $carrito): float
-    {
-        $total = 0.0;
-
-        foreach ($carrito as $item) {
-            $total += $this->calcularSubtotal(
-                (float) ($item['cantidad'] ?? 0),
-                (float) ($item['precio_unit'] ?? 0),
-                (float) ($item['descuento'] ?? 0)
-            );
-        }
-
-        return $total;
-    }
-
-    private function calcularSubtotal(float $cantidad, float $precioUnitario, float $descuento): float
-    {
-        $cantidad = $this->normalizarMinimoCero($cantidad);
-        $precioUnitario = $this->normalizarMinimoCero($precioUnitario);
-        $descuento = $this->normalizarDescuento($descuento);
-        $bruto = $cantidad * $precioUnitario;
-        $subtotal = $this->normalizarMinimoCero($bruto - (($bruto * $descuento) / 100));
-
-        return $subtotal;
-    }
-
     private function calcularConsumoStock(float $cantidadProducto, float $factorConversion): float
     {
         $cantidad = $this->normalizarMinimoCero($cantidadProducto);
@@ -919,7 +1012,7 @@ final class MySQLVentaRepository implements VentaRepository
                 'venta' => [
                     'id' => (int) $venta['id'],
                     'fecha' => (string) $venta['fecha'],
-                    'total' => (float) $venta['total'],
+                    'total' => (string) $venta['total'],
                 ],
                 'emisor' => $configFiscal['empresa'] ?? [],
                 'comprobante' => $comprobante,
@@ -946,9 +1039,9 @@ final class MySQLVentaRepository implements VentaRepository
             $items[] = [
                 'producto' => (string) $detalle['producto_nombre'],
                 'cantidad' => (float) $detalle['cantidad'],
-                'precio_unitario' => (float) $detalle['precio_unit'],
+                'precio_unitario' => (string) $detalle['precio_unit'],
                 'descuento' => (float) $detalle['descuento'],
-                'subtotal' => (float) $detalle['subtotal'],
+                'subtotal' => (string) $detalle['subtotal'],
             ];
         }
 

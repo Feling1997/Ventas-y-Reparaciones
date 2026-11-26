@@ -8,13 +8,17 @@ use Dompdf\Dompdf;
 use Throwable;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Core\Domain\Servicios\PresentacionVisual;
+use Ventas\Monedas\Application\FormateadorMoneda;
+use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Domain\Repositorios\ComprobantePresupuestoRepository;
 
 final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoRepository
 {
     public function __construct(
         private readonly ConfiguracionRepository $configuracionRepository,
-        private readonly FormatoImpresionComprobante $formatoImpresionComprobante
+        private readonly FormatoImpresionComprobante $formatoImpresionComprobante,
+        private readonly FormateadorMoneda $formateadorMoneda
     ) {}
 
     public function renderizarTicket(array $presupuesto, array $items, bool $paraPdf, bool $autoPrint): string
@@ -23,7 +27,12 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
         $fecha = htmlspecialchars((string) $presupuesto['fecha']);
         $cliente = htmlspecialchars((string) $presupuesto['cliente_nombre']);
         $usuario = htmlspecialchars((string) $presupuesto['usuario_nombre']);
-        $total = htmlspecialchars($this->formatearImporte($presupuesto['total'] ?? 0));
+        $contexto = ContextoMonetario::desdeDatosPersistidos($presupuesto);
+        $moneda = htmlspecialchars($contexto->codigo());
+        $total = htmlspecialchars($this->formateadorMoneda->formatearContexto(
+            (string) ($presupuesto['total'] ?? '0'),
+            $contexto
+        ));
         $listaPrecio = htmlspecialchars((string) ($presupuesto['lista_precio_nombre'] ?? 'No registrada'));
         $planPagoRaw = (string) ($presupuesto['plan_pago'] ?? 'CONTADO');
         $planPago = htmlspecialchars($planPagoRaw === 'CUENTA_CORRIENTE' ? 'Cuenta corriente' : 'Contado');
@@ -36,7 +45,10 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
             'configuracion' => $empresa,
             'medidas' => $medidas,
         ])->render();
-        $ticketFuenteRaw = in_array((string) ($empresa['ticket_fuente'] ?? 'Arial'), ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true) ? (string) $empresa['ticket_fuente'] : 'Arial';
+        $ticketFuenteConfigurada = (string) ($empresa['ticket_fuente'] ?? 'Arial');
+        $ticketFuenteRaw = in_array($ticketFuenteConfigurada, ['Arial', 'Verdana', 'Courier New', 'Tahoma'], true)
+            ? $ticketFuenteConfigurada
+            : 'Arial';
         $ticketFuente = $ticketFuenteRaw === 'Courier New' ? "'Courier New'" : htmlspecialchars($ticketFuenteRaw);
         $ticketTamano = max(10, min(18, (int) ($empresa['ticket_tamano_fuente'] ?? 12)));
         $marcaPresupuesto = $encabezadoHtml;
@@ -44,11 +56,17 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
 
         foreach ($items as $item) {
             $producto = htmlspecialchars((string) $item['producto_nombre']);
-            $cantidad = htmlspecialchars((string) $item['cantidad']);
-            $precioUnitario = htmlspecialchars($this->formatearImporte($item['precio_unit'] ?? 0));
-            $descuento = htmlspecialchars((string) $item['descuento']);
-            $subtotal = htmlspecialchars($this->formatearImporte($item['subtotal'] ?? 0));
-            $filas .= "<tr><td>$producto<br><span>$cantidad x $precioUnitario Desc $descuento%</span></td><td class='num'>$subtotal</td></tr>";
+            $cantidad = htmlspecialchars(PresentacionVisual::decimal((string) $item['cantidad']));
+            $precioUnitario = htmlspecialchars($this->formateadorMoneda->formatearContexto(
+                (string) ($item['precio_unit'] ?? '0'),
+                $contexto
+            ));
+            $descuento = htmlspecialchars(PresentacionVisual::decimal((string) $item['descuento']));
+            $subtotal = htmlspecialchars($this->formateadorMoneda->formatearContexto(
+                (string) ($item['subtotal'] ?? '0'),
+                $contexto
+            ));
+            $filas .= "<tr><td>$producto<br><span>$cantidad x <span class='money'>$precioUnitario</span> Desc $descuento%</span></td><td class='num'>$subtotal</td></tr>";
         }
 
         $accionesHtml = $paraPdf ? '' : "<div class='actions'><button type='button' onclick='window.print()'>Imprimir</button><button type='button' onclick='window.close()'>Cerrar</button></div>";
@@ -70,7 +88,9 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
             td { padding: 3px 0; border-bottom: 1px dotted #999; vertical-align: top; }
             td span { font-size: 8px; color: #333; }
             .num { text-align: right; white-space: nowrap; }
+            .money { white-space: nowrap; }
             .total { display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; }
+            .total b { white-space: nowrap; }
             .legal { border: 1px solid #111; padding: 4px; text-align: center; font-weight: bold; }
             @media print { .actions { display: none; } body { width: '.$medidas['body_width'].'; } .ticket { margin: 0 auto; } }
             </style></head><body>
@@ -83,6 +103,7 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
             <div class='sep'></div>
             <div><b>Fecha:</b> $fecha</div>
             <div><b>Cliente:</b> $cliente</div>
+            <div><b>Moneda:</b> $moneda</div>
             <div><b>Vendedor:</b> $usuario</div>
             <div><b>Lista de precios:</b> $listaPrecio</div>
             <div><b>Plan de pago:</b> $planPago</div>
@@ -168,13 +189,6 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
         );
 
         return $formato;
-    }
-
-    private function formatearImporte(mixed $valor): string
-    {
-        $importe = number_format((float) $valor, 2, ',', '.');
-
-        return '$ '.$importe;
     }
 
     private function raizProyecto(): string

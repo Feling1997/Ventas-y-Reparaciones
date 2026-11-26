@@ -10,4 +10,6 @@ return [
     CoreServiceProvider::class,
     ReparacionesServiceProvider::class,
     SistemaVentasServiceProvider::class,
+    App\Providers\BackupsServiceProvider::class,
+    App\Providers\InicioServiceProvider::class,
 ];

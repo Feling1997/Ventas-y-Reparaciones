@@ -12,9 +12,10 @@ final class ListarRecibosCuentaCorriente
     {
     }
 
-    public function ejecutar(int $limite = 50, string $ordenSql = 'r.fecha DESC'): array
+    /** @param array<string, string> $filtros */
+    public function ejecutar(array $filtros = [], string $orden = 'fecha', string $direccion = 'DESC'): array
     {
-        $recibos = $this->cuentaCorrienteRepository->listarRecibos($limite, $ordenSql);
+        $recibos = $this->cuentaCorrienteRepository->listarRecibos($filtros, $orden, $direccion);
 
         return $recibos;
     }

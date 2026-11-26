@@ -1,0 +1,10 @@
+{
+  "name": "Sistema de Ventas y Reparaciones",
+  "plan_schema_version": 1,
+  "profile": "laravel",
+  "source_root": "src",
+  "source_root_default": "src",
+  "source_root_override": false,
+  "sources_index": "docs/fuentes/README.md",
+  "stage": "preparacion"
+}

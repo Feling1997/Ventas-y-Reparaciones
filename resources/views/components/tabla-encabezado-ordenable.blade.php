@@ -34,7 +34,7 @@
             document.addEventListener('click', (evento) => {
                 const enlace = evento.target.closest('.js-tabla-orden');
 
-                if (enlace) {
+                if (enlace && !evento.defaultPrevented) {
                     evento.preventDefault();
                     const destino = new URL(enlace.href, window.location.origin);
                     const parametrosReservados = new Set([

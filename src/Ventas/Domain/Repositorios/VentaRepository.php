@@ -41,7 +41,7 @@ interface VentaRepository
 
     public function buscarClienteFactura(int $idCliente): ?array;
 
-    public function saldoFavorCliente(int $idCliente): float;
+    public function saldoFavorCliente(int $idCliente): string;
 
     public function crearFiscalPendiente(int $idVenta, string $tipoOperacion, int $tipoComprobante, array $configFiscal): bool;
 
@@ -55,7 +55,7 @@ interface VentaRepository
         array $vencimientos
     ): bool;
 
-    public function aplicarSaldoFavor(int $idCliente, int $idVenta, float $monto): bool;
+    public function aplicarSaldoFavor(int $idCliente, int $idVenta, string $monto): bool;
 
     public function inicializarEsquema(): bool;
 }
