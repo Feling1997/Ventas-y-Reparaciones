@@ -39,7 +39,7 @@ final class PresentacionVisualGlobalTest extends TestCase
         $stock = (string) file_get_contents(base_path('src/Stock/UI/Views/index.blade.php'));
         $productos = (string) file_get_contents(base_path('src/Productos/UI/Views/index.blade.php'));
         $clientes = (string) file_get_contents(base_path('src/Clientes/UI/Views/index.blade.php'));
-        $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
+        $layout = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/app.blade.php'));
 
         self::assertStringContainsString('PresentacionVisual::unidad($stock->unidad())', $stock);
         self::assertStringContainsString('sistemaPresentacionVisual.unidad(item.unidad)', $stock);

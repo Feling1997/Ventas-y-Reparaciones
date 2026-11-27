@@ -228,9 +228,9 @@ final class HerramientasSistemaTest extends TestCase
     {
         $rutas = app('router')->getRoutes();
         foreach (['backups.index', 'backups.crear', 'backups.descargar', 'backups.eliminar', 'backups.configuracion.guardar', 'sistema.diagnostico'] as $nombre) {
-            self::assertContains(\App\Http\Middleware\VerificarAutenticacionSistema::class, $rutas->getByName($nombre)->gatherMiddleware());
+            self::assertContains(\Ventas\Auth\UI\Http\Middleware\VerificarAutenticacionSistema::class, $rutas->getByName($nombre)->gatherMiddleware());
         }
-        $ref = new ReflectionClass(\App\Http\Middleware\VerificarPermisoRutaSistema::class);
+        $ref = new ReflectionClass(\Ventas\Core\Permisos\UI\Http\Middleware\VerificarPermisoRutaSistema::class);
         $objeto = $ref->newInstanceWithoutConstructor();
         self::assertSame('backups.crear', $ref->getMethod('permisoDeRuta')->invoke($objeto, 'backups.configuracion.guardar'));
         self::assertSame('backups.ver', $ref->getMethod('permisoDeRuta')->invoke($objeto, 'backups.descargar'));

@@ -130,8 +130,8 @@ final class EstadisticasTest extends TestCase
         $ruta = app('router')->getRoutes()->getByName('estadisticas.index');
         $middlewares = $ruta?->gatherMiddleware() ?? [];
 
-        self::assertContains(\App\Http\Middleware\VerificarAutenticacionSistema::class, $middlewares);
-        self::assertContains(\App\Http\Middleware\VerificarPermisoRutaSistema::class, $middlewares);
+        self::assertContains(\Ventas\Auth\UI\Http\Middleware\VerificarAutenticacionSistema::class, $middlewares);
+        self::assertContains(\Ventas\Core\Permisos\UI\Http\Middleware\VerificarPermisoRutaSistema::class, $middlewares);
     }
 
     /** @return array{producto_uno: int, producto_dos: int, stock_uno: int, cliente_uno: int} */

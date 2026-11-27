@@ -41,7 +41,7 @@ final class HtmlPdfPresupuestoRepository implements ComprobantePresupuestoReposi
         $empresa = is_array($config['empresa'] ?? null) ? $config['empresa'] : [];
         $pieTicket = nl2br(htmlspecialchars((string) ($empresa['texto_pie_ticket'] ?? '')));
         $medidas = $this->medidasImpresionTicket();
-        $encabezadoHtml = view('components.encabezado-comercio-ventas', [
+        $encabezadoHtml = view('core::components.encabezado-comercio-ventas', [
             'configuracion' => $empresa,
             'medidas' => $medidas,
         ])->render();

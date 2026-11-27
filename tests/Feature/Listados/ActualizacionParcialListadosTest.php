@@ -75,7 +75,7 @@ final class ActualizacionParcialListadosTest extends TestCase
     public function test_helper_comun_preserva_contenido_si_falla_ajax(): void
     {
         $contenido = (string) file_get_contents(
-            resource_path('views/components/listado-ajax.blade.php')
+            base_path('src/Core/UI/Views/components/listado-ajax.blade.php')
         );
 
         self::assertStringContainsString('if (!respuesta.ok)', $contenido);

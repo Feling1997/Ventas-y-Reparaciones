@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('core::layouts.app')
 @section('titulo', 'Inicio')
 @section('contenido')
 {{-- Documento aislado: los CSS/JS originales no alcanzan al encabezado ni al menú del ERP. --}}

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Auth\UI\Http\Controllers;
 
-use App\Http\Requests\Auth\LoginRequest;
+use Ventas\Auth\UI\Http\Requests\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;

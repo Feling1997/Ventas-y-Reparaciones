@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('core::layouts.app')
 @section('titulo', 'Diagnóstico del sistema')
 @section('contenido')
 @php

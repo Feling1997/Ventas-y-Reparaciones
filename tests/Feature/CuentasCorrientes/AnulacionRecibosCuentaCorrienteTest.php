@@ -229,7 +229,7 @@ final class AnulacionRecibosCuentaCorrienteTest extends TestCase
 
     public function test_menu_y_operacion_no_utilizan_eliminacion_fisica(): void
     {
-        $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
+        $layout = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/app.blade.php'));
         $repository = (string) file_get_contents(
             base_path('src/CuentasCorrientes/Infrastructure/MySQLCuentaCorrienteRepository.php')
         );

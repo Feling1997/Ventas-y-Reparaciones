@@ -6,7 +6,7 @@ import {rutaVista} from './vistas.mjs';
 
 const leer = ruta => readFileSync(new URL('../../' + ruta, import.meta.url), 'utf8');
 const fuente = leer('public/js/operaciones-erp.js');
-const componente = leer('resources/views/components/alerta-global.blade.php');
+const componente = leer(rutaVista('components/alerta-global'));
 class Nodo {
     constructor() {
         this.dataset = {}; this.hidden = true; this.disabled = false; this.textContent = ''; this.atributos = {}; this.eventos = {};
@@ -197,7 +197,7 @@ test('contratos representativos: ejecuta la llamada real de cada vista con trans
 });
 
 test('carga única desde layout; el carrito rápido sigue usando su API original', () => {
-    assert.equal((leer('resources/views/layouts/app.blade.php').match(/@include\('components.alerta-global'\)/g) || []).length, 1);
+    assert.equal((leer(rutaVista('layouts/app')).match(/@include\('core::components.alerta-global'\)/g) || []).length, 1);
     assert.equal((componente.match(/src=.*operaciones-erp\.js/g) || []).length, 1);
     const pos = leer(rutaVista('ventas/nueva'));
     assert.equal((pos.match(/operacionesERP.solicitar/g) || []).length, 1);

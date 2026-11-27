@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\UI;
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -278,5 +279,43 @@ final class UbicacionUiTest extends TestCase
         self::assertSame($controlador, $claseAccion, "La ruta {$ruta} no usa {$controlador}");
         self::assertTrue(class_exists($controlador));
         self::assertFileDoesNotExist(base_path($archivoViejo), "Quedó el archivo viejo {$archivoViejo}");
+    }
+
+    public function test_la_ui_compartida_vive_en_core(): void
+    {
+        $componentes = [
+            'alerta-global',
+            'badge-tipo-stock',
+            'comprobante-flotante',
+            'encabezado-comercio-ventas',
+            'impresion-directa',
+            'listado-ajax',
+            'tabla-encabezado-ordenable',
+        ];
+        $rutasAnonimas = array_column(Blade::getAnonymousComponentPaths(), 'path');
+
+        self::assertTrue(view()->exists('core::layouts.app'));
+        self::assertFileDoesNotExist(base_path('resources/views/layouts/app.blade.php'));
+        self::assertContains(base_path('src/Core/UI/Views/components'), $rutasAnonimas);
+
+        foreach ($componentes as $componente) {
+            self::assertTrue(view()->exists('core::components.' . $componente), "No se resuelve el componente {$componente}");
+            self::assertFileDoesNotExist(base_path('resources/views/components/' . $componente . '.blade.php'));
+        }
+    }
+
+    public function test_middleware_y_requests_viven_en_su_contexto(): void
+    {
+        $clases = [
+            'Ventas\\Auth\\UI\\Http\\Middleware\\VerificarAutenticacionSistema' => 'app/Http/Middleware/VerificarAutenticacionSistema.php',
+            'Ventas\\Core\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoSistema' => 'app/Http/Middleware/VerificarPermisoSistema.php',
+            'Ventas\\Core\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoRutaSistema' => 'app/Http/Middleware/VerificarPermisoRutaSistema.php',
+            'Ventas\\Auth\\UI\\Http\\Requests\\LoginRequest' => 'app/Http/Requests/Auth/LoginRequest.php',
+        ];
+
+        foreach ($clases as $clase => $archivoViejo) {
+            self::assertTrue(class_exists($clase), "No existe {$clase}");
+            self::assertFileDoesNotExist(base_path($archivoViejo), "Quedó el archivo viejo {$archivoViejo}");
+        }
     }
 }
