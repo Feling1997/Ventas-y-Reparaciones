@@ -6,11 +6,14 @@ namespace App\Providers;
 
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+use Ventas\Sistema\UI\Livewire\PruebaLivewire;
 
 /**
  * Composición de la UI por contexto (DEC-2026-11-26-03 y DEC-2026-11-26-06).
  * Cada contexto publica sus vistas desde src/<Contexto>/UI/Views con su propio prefijo: view('<prefijo>::vista').
  * La UI compartida (layout y componentes anónimos <x-...>) vive en src/Core/UI/Views con el prefijo core::.
+ * Los componentes Livewire viven en src/<Contexto>/UI/Livewire (DEC-2026-11-26-04) y se registran con alias '<prefijo>.<componente>'.
  */
 final class UiServiceProvider extends ServiceProvider
 {
@@ -44,5 +47,7 @@ final class UiServiceProvider extends ServiceProvider
         }
 
         Blade::anonymousComponentPath(base_path('src/Core/UI/Views/components'));
+
+        Livewire::component('sistema.prueba-livewire', PruebaLivewire::class);
     }
 }

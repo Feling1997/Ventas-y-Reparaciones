@@ -983,6 +983,7 @@
             display: flex !important;
         }
     </style>
+    @livewireStyles
     @stack('styles')
 </head>
 <body>
@@ -1610,6 +1611,7 @@
     });
 })();
 </script>
+@livewireScripts
 @stack('scripts')
 </body>
 </html>

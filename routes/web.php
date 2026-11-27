@@ -74,6 +74,9 @@ Route::post('/instalacion/modo', [InstalacionController::class, 'modo'])->name('
 Route::get('/sistema/diagnostico', [SistemaController::class, 'diagnostico'])
     ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':backups.ver'])
     ->name('sistema.diagnostico');
+Route::view('/sistema/livewire', 'sistema::prueba-livewire')
+    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':backups.ver'])
+    ->name('sistema.livewire');
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
 Route::post('/logout', LogoutController::class)->name('logout');

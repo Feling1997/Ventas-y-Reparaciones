@@ -90,7 +90,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** esperar el cierre de UI-003
 - **Evidencia actual:** AdminLTE 4.10.0 instalado y en uso
 
-### [PENDIENTE] UI-005 — Instalar y configurar Livewire 4
+### [HECHO] UI-005 — Instalar y configurar Livewire 4
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-04, mensaje del usuario del 2026-11-26 17:49
@@ -101,11 +101,11 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Invariantes:** composer.lock actualizado solo con Livewire y sus dependencias; sin JavaScript propio; la aplicación actual sigue funcionando
 - **Contratos y archivos previstos:** composer.json, composer.lock, config/livewire.php
 - **Criterios de aceptación:** composer show livewire/livewire informa 4.x; un componente de prueba renderiza y responde a una acción en el navegador; php artisan test en verde; ningún archivo .js propio agregado
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** confirmar la versión exacta con composer y ejecutar la instalación cuando el usuario autorice tomar la tarea
-- **Evidencia actual:** composer.json no incluye Livewire
+- **Responsable:** Claude — chat session_01P8yBwfww8qKQeHq9yuuqp4
+- **Fecha de inicio:** 2026-11-27
+- **Última actualización:** 2026-11-27
+- **Próximo paso:** ninguno en esta tarea; Livewire queda disponible para UI-002 (registro por contexto con Livewire::addNamespace) y UI-003
+- **Evidencia actual:** tomada el 2026-11-27 a pedido del usuario (reserva y liberación a mano en el plan: el agente no puede ejecutar roadmap.py ni comandos en la PC; el usuario ejecutó los comandos). composer require livewire/livewire instaló v4.4.10 (constraint ^4.4; la 4.2.0 quedó bloqueada por el aviso de seguridad PKSA-bgw4-5zmg-2njg) y composer show livewire/livewire informa * v4.4.10; composer.lock cambió solo con livewire/livewire. php artisan livewire:publish --config creó config/livewire.php (valores por defecto, sin ajustes). Componente de prueba Ventas\Sistema\UI\Livewire\PruebaLivewire con la vista sistema::livewire.prueba-livewire, registrado en UiServiceProvider con el alias sistema.prueba-livewire; pantalla /sistema/livewire (sistema.livewire, mismos middleware que el diagnóstico); @livewireStyles y @livewireScripts en core::layouts.app. Para cumplir InicioTest (todo script es un archivo local en public/) se publicó el JS de Livewire con php artisan livewire:publish --assets en public/vendor/livewire y se agregó vendor:publish --tag=livewire:assets a post-update-cmd de composer.json; es JavaScript de Livewire, no propio. Primera corrida: 331 pasadas y 1 falla (InicioTest, livewire.js no existía en public/); después de publicar los assets, php artisan test dio 332 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-005b.txt), incluida LivewireInstaladoTest (versión 4.x, render y acción, alias y recursos del layout). El usuario confirmó en el navegador que en /sistema/livewire el botón Sumar uno incrementa el contador sin recargar. Ningún .js propio agregado. Nota aparte: composer informó 39 avisos de seguridad en 10 paquetes ya instalados, fuera del alcance
 
 ### [PENDIENTE] UI-006 — Eliminar el JavaScript propio
 
