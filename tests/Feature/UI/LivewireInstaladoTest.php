@@ -30,9 +30,9 @@ final class LivewireInstaladoTest extends TestCase
             ->assertSee('Sumar uno');
     }
 
-    public function test_el_componente_esta_registrado_con_su_alias_de_contexto(): void
+    public function test_el_componente_se_resuelve_por_el_namespace_de_su_contexto(): void
     {
-        Livewire::test('sistema.prueba-livewire')->assertSet('contador', 0);
+        Livewire::test('sistema::prueba-livewire')->assertSet('contador', 0);
     }
 
     public function test_el_layout_carga_los_recursos_de_livewire(): void

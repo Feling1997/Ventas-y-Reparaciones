@@ -55,7 +55,7 @@ final class BaseVisualTailwindTest extends TestCase
             $this->assertStringContainsString("@vite('resources/css/app.css')", $contenido);
             $this->assertStringContainsString('@livewireStyles', $contenido);
             $this->assertStringContainsString('@livewireScripts', $contenido);
-            $this->assertStringContainsString('<livewire:core.aviso-global />', $contenido);
+            $this->assertStringContainsString('<livewire:core::aviso-global />', $contenido);
         }
     }
 

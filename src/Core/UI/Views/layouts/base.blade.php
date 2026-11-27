@@ -9,7 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('titulo', config('app.name', 'Sistema de Ventas'))</title>
+    <title>@yield('titulo', $title ?? config('app.name', 'Sistema de Ventas'))</title>
     @vite('resources/css/app.css')
     @livewireStyles
 </head>
@@ -62,7 +62,7 @@
             <button type="button" popovertarget="menu-lateral" class="rounded-md p-1.5 text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50 lg:hidden" aria-label="Abrir menú">
                 <x-ui.icono nombre="menu" class="size-5" />
             </button>
-            <h1 class="min-w-0 truncate text-base font-semibold text-slate-900">@yield('titulo', $navegacion['nombre'])</h1>
+            <h1 class="min-w-0 truncate text-base font-semibold text-slate-900">@yield('titulo', $title ?? $navegacion['nombre'])</h1>
             <div class="ms-auto flex items-center gap-2">
                 <nav aria-label="Selector de sistema" class="hidden gap-1 rounded-lg bg-slate-100 p-1 text-sm sm:flex">
                     @if ($puedeVerVentas)
@@ -91,7 +91,7 @@
                 </form>
             </div>
         </header>
-        <livewire:core.aviso-global />
+        <livewire:core::aviso-global />
         <main id="contenido" class="flex-1 p-4 lg:p-6">
             @yield('contenido')
         </main>

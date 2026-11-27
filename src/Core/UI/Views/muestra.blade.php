@@ -10,7 +10,7 @@
             Cambia el nombre de una moneda con el caso de uso real. Mientras guarda, el botón muestra la carga y se bloquea.
             Si elegís la moneda principal, el sistema lo rechaza y aparece el aviso de error.
         </p>
-        <livewire:monedas.editar-nombre-moneda />
+        <livewire:monedas::editar-nombre-moneda />
     </x-ui.tarjeta>
 
     <div class="grid gap-6 md:grid-cols-2">

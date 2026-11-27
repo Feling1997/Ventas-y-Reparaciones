@@ -5,24 +5,25 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
-use Ventas\Core\UI\Livewire\AvisoGlobal;
 use Ventas\Core\UI\Navegacion\ComposicionLayout;
-use Ventas\Monedas\UI\Livewire\EditarNombreMoneda;
-use Ventas\Sistema\UI\Livewire\PruebaLivewire;
 
 /**
- * Composición de la UI por contexto (DEC-2026-11-26-03 y DEC-2026-11-26-06).
- * Cada contexto publica sus vistas desde src/<Contexto>/UI/Views con su propio prefijo: view('<prefijo>::vista').
- * La UI compartida (layout y componentes anónimos <x-...>) vive en src/Core/UI/Views con el prefijo core::.
- * Los componentes Livewire viven en src/<Contexto>/UI/Livewire (DEC-2026-11-26-04) y se registran con alias '<prefijo>.<componente>'.
+ * Composición de la UI por contexto (DEC-2026-11-26-03, DEC-2026-11-26-04 y DEC-2026-11-26-06; UI-002).
+ *
+ * Por cada contexto de src/<Contexto>/UI registra, con el mismo prefijo:
+ * - las vistas de UI/Views: view('<prefijo>::vista');
+ * - los componentes Livewire de UI/Livewire (namespace Ventas\<Contexto>\UI\Livewire): <livewire:<prefijo>::componente />;
+ * - las rutas de UI/rutas.php, si existe, dentro del grupo web (allí se usa Route::livewire).
+ * La UI compartida (layout y componentes anónimos <x-...>) vive en src/Core/UI con el prefijo core::.
  */
 final class UiServiceProvider extends ServiceProvider
 {
-    /** @var array<string, string> prefijo de vistas => carpeta del contexto dentro de src/ */
-    private const CONTEXTOS = [
+    /** @var array<string, string> prefijo => carpeta del contexto dentro de src/ */
+    public const CONTEXTOS = [
         'core' => 'Core',
         'sistema' => 'Sistema',
         'instalacion' => 'Instalacion',
@@ -47,14 +48,21 @@ final class UiServiceProvider extends ServiceProvider
     public function boot(): void
     {
         foreach (self::CONTEXTOS as $prefijo => $carpeta) {
-            $this->loadViewsFrom(base_path('src/' . $carpeta . '/UI/Views'), $prefijo);
+            $ui = base_path('src/' . $carpeta . '/UI');
+            $this->loadViewsFrom($ui . '/Views', $prefijo);
+            Livewire::addNamespace(
+                $prefijo,
+                classNamespace: 'Ventas\\' . $carpeta . '\\UI\\Livewire',
+                classPath: $ui . '/Livewire',
+                classViewPath: $ui . '/Views/livewire'
+            );
+
+            if (is_file($ui . '/rutas.php') && ! $this->app->routesAreCached()) {
+                Route::middleware('web')->group($ui . '/rutas.php');
+            }
         }
 
         Blade::anonymousComponentPath(base_path('src/Core/UI/Views/components'));
-
-        Livewire::component('sistema.prueba-livewire', PruebaLivewire::class);
-        Livewire::component('core.aviso-global', AvisoGlobal::class);
-        Livewire::component('monedas.editar-nombre-moneda', EditarNombreMoneda::class);
 
         View::composer('core::layouts.base', ComposicionLayout::class);
     }
