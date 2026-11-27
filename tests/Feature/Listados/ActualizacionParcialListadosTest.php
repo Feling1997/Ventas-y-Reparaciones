@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Listados;
 
-use Ventas\Clientes\UI\Http\Controllers\ClientesController;
 use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
 use Ventas\Presupuestos\UI\Http\Controllers\PresupuestosController;
 use Ventas\Productos\UI\Http\Controllers\ProductosController;
@@ -24,7 +23,6 @@ final class ActualizacionParcialListadosTest extends TestCase
         $casos = [
             ['/productos?sort=nombre&direction=asc', ProductosController::class, 'index'],
             ['/stock?sort=nombre&direction=asc', StockController::class, 'index'],
-            ['/clientes?sort=cliente&direction=asc', ClientesController::class, 'index'],
             ['/ventas?sort=fecha&direction=desc', NuevaVentaController::class, 'consultar'],
             ['/presupuestos?sort=id&direction=desc', PresupuestosController::class, 'index'],
             ['/cuentas-corrientes?sort=vencimiento&direction=asc', CuentasCorrientesController::class, 'index'],

@@ -1,5 +1,5 @@
 {{-- Configuración › Acceso de la instalación (UI-009). --}}
-<div class="mx-auto max-w-4xl">
+<div>
     @if ($esSistema)
         <x-ui.tarjeta titulo="Acceso de la instalación">
             <x-slot:acciones>

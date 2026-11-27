@@ -1,5 +1,5 @@
 {{-- Configuración › Financiación de ventas (UI-009). --}}
-<div class="mx-auto max-w-5xl">
+<div>
     <x-ui.tarjeta titulo="Financiación de ventas">
         <p class="mb-4 text-sm text-slate-600">Valores predeterminados para nuevas cuentas corrientes.</p>
         <form wire:submit="guardar" class="space-y-4">

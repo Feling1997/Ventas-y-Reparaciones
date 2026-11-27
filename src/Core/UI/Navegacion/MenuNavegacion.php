@@ -111,8 +111,8 @@ final class MenuNavegacion
                 'id' => 'clientes',
                 'label' => 'Clientes',
                 'actions' => [
-                    ['label' => 'Ver clientes', 'url' => url('/clientes'), 'match' => 'clientes*', 'permiso' => 'clientes.ver'],
-                    ['label' => 'Nuevo cliente', 'url' => url('/clientes') . '#nuevo', 'match' => 'clientes/nuevo*', 'permiso' => 'clientes.crear'],
+                    ['label' => 'Ver clientes', 'url' => url('/clientes'), 'match' => 'clientes*', 'permiso' => 'clientes.ver', 'spa' => true],
+                    ['label' => 'Nuevo cliente', 'url' => url('/clientes') . '?nuevo=1', 'match' => 'clientes/nuevo*', 'permiso' => 'clientes.crear', 'spa' => true],
                 ],
             ],
             [

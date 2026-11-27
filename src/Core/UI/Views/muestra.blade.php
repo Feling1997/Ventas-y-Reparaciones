@@ -2,7 +2,7 @@
 @extends('core::layouts.base')
 @section('titulo', 'Muestra de la interfaz')
 @section('contenido')
-<div class="mx-auto max-w-5xl space-y-6">
+<div class="space-y-6">
     <x-ui.aviso tipo="info">Esta es la pantalla de muestra del diseño nuevo. Las demás pantallas siguen con el diseño anterior hasta su migración.</x-ui.aviso>
 
     <x-ui.tarjeta titulo="Mutación real con aviso global">

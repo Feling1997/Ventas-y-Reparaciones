@@ -96,13 +96,6 @@ final class UbicacionUiTest extends TestCase
                 'Ventas\\Inicio\\UI\\Http\\Controllers\\InicioController',
                 'resources/views/inicio/componentes/icono-3.blade.php',
             ],
-            'contactos' => [
-                'contactos::index',
-                'src/Contactos/UI/Views/index.blade.php',
-                'contactos.index',
-                'Ventas\\Contactos\\UI\\Http\\Controllers\\ContactosController',
-                'resources/views/contactos/index.blade.php',
-            ],
             'usuarios' => [
                 'usuarios::index',
                 'src/Usuarios/UI/Views/index.blade.php',
@@ -130,13 +123,6 @@ final class UbicacionUiTest extends TestCase
                 'configuracion.ventas',
                 'Ventas\\Configuracion\\UI\\Http\\Controllers\\ConfiguracionController',
                 'resources/views/configuracion/ventas.blade.php',
-            ],
-            'clientes' => [
-                'clientes::index',
-                'src/Clientes/UI/Views/index.blade.php',
-                'clientes.index',
-                'Ventas\\Clientes\\UI\\Http\\Controllers\\ClientesController',
-                'resources/views/clientes/index.blade.php',
             ],
             'presupuestos' => [
                 'presupuestos::index',

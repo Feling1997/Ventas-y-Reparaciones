@@ -4,9 +4,7 @@ use Ventas\Auth\UI\Http\Controllers\LoginController;
 use Ventas\Auth\UI\Http\Controllers\LogoutController;
 use Ventas\Auth\UI\Http\Controllers\AccesoAdministrativoController;
 use Ventas\Backups\UI\Http\Controllers\BackupsController;
-use Ventas\Clientes\UI\Http\Controllers\ClientesController;
 use Ventas\Configuracion\UI\Http\Controllers\ConfiguracionController;
-use Ventas\Contactos\UI\Http\Controllers\ContactosController;
 use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
 use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
 use Ventas\Exportaciones\UI\Http\Controllers\ExportacionesController;
@@ -131,33 +129,6 @@ Route::delete('/usuarios/roles/{rol}/permisos/{permiso}', [UsuariosController::c
     ->whereNumber('permiso')
     ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':usuarios.editar'])
     ->name('usuarios.roles.permisos.quitar');
-Route::get('/contactos', [ContactosController::class, 'index'])->name('contactos.index');
-Route::get('/clientes', [ClientesController::class, 'index'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
-    ->name('clientes.index');
-Route::get('/clientes/buscar', [ClientesController::class, 'buscar'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
-    ->name('clientes.buscar');
-Route::get('/clientes/{id}', [ClientesController::class, 'mostrar'])
-    ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.ver'])
-    ->name('clientes.mostrar');
-Route::post('/clientes', [ClientesController::class, 'store'])
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.crear'])
-    ->name('clientes.store');
-Route::put('/clientes/{id}', [ClientesController::class, 'update'])
-    ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.editar'])
-    ->name('clientes.update');
-Route::delete('/clientes/{id}', [ClientesController::class, 'destroy'])
-    ->whereNumber('id')
-    ->middleware([VerificarAutenticacionSistema::class, VerificarPermisoSistemaMiddleware::class.':clientes.eliminar'])
-    ->name('clientes.destroy');
-Route::get('/contactos/buscar', [ContactosController::class, 'buscar'])->name('contactos.buscar');
-Route::get('/contactos/autocompletar', [ContactosController::class, 'autocompletar'])->name('contactos.autocompletar');
-Route::post('/contactos', [ContactosController::class, 'store'])->name('contactos.store');
-Route::put('/contactos/{id}', [ContactosController::class, 'update'])->name('contactos.update');
-Route::delete('/contactos/{id}', [ContactosController::class, 'destroy'])->name('contactos.destroy');
 Route::get('/productos', [ProductosController::class, 'index'])->name('productos.index');
 Route::get('/productos/buscar', [ProductosController::class, 'buscar'])->name('productos.buscar');
 Route::get('/productos/autocompletar', [ProductosController::class, 'autocompletar'])->name('productos.autocompletar');

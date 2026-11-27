@@ -1,5 +1,5 @@
 {{-- Configuración › Funcionalidades de la instalación (UI-009). --}}
-<div class="mx-auto max-w-6xl">
+<div>
     <x-ui.tarjeta titulo="Funcionalidades de la instalación">
         <x-slot:acciones>
             <x-ui.boton tipo="submit" form="form-funcionalidades" accion="guardar">Guardar cambios</x-ui.boton>
