@@ -12,4 +12,5 @@ return [
     SistemaVentasServiceProvider::class,
     App\Providers\BackupsServiceProvider::class,
     App\Providers\InicioServiceProvider::class,
+    App\Providers\UiServiceProvider::class,
 ];

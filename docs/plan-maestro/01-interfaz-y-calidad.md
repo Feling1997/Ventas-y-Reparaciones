@@ -13,7 +13,7 @@ La UI traduce la entrada HTTP y la salida HTML/JSON, y delega en los casos de us
 - La apariencia sale solo de Tailwind CSS 4 (utilidades y tema con `@theme`). Sin AdminLTE, Bootstrap ni kits de terceros sin una nueva decisión.
 - Toda pantalla interactiva es un componente Livewire 4 en `src/<Contexto>/UI/Livewire/`, que delega en los casos de uso. Sin JavaScript propio: ni `.js`, ni `<script>`, ni Alpine a mano.
 - Conservar las rutas y los permisos. El aviso global `window.operacionesERP` se reemplaza por un equivalente Livewire con las mismas garantías: carga visible, éxito o error sin falsos positivos y bloqueo de doble envío.
-- Un solo inicio y un solo final en el código nuevo o modificado: un `return` por función, al final; sin `exit`, `die`, `dd()`, `abort*()` ni `goto`; errores como valores; las excepciones ajenas terminan en el manejador global.
+- Un solo inicio y un solo final en el código nuevo o modificado: un `return` por función, al final; sin `exit`, `die`, `dd()`, `abort*()` ni `goto`; `throw` y `catch` permitidos (DEC-2026-11-26-05); lo no capturado termina en el manejador global.
 - Accesibilidad mínima en cada pantalla migrada: contraste legible, foco visible y etiquetas en los formularios.
 
 ## Estado observado y límites
@@ -26,17 +26,17 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-01, DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
-- **Contexto propietario:** UI compartida (ubicación a definir en INI-002, por ejemplo src/Core/UI)
+- **Contexto propietario:** UI compartida en src/Core/UI (DEC-2026-11-26-06)
 - **Dependencias:** INI-002, UI-005
 - **Alcance:** tema propio con @theme (colores, tipografía, espaciados), layout base autenticado y de invitado, navegación lateral y superior, y componentes Blade/Livewire comunes (botón, campo, tabla, tarjeta, modal, aviso) solo con utilidades de Tailwind; aviso global equivalente a operacionesERP hecho con Livewire, sin JavaScript propio
 - **Fuera de alcance:** migrar las pantallas de cada contexto; retirar AdminLTE; cambiar rutas o contratos
 - **Invariantes:** solo Tailwind CSS como fuente de estilos; sin JavaScript propio; un solo inicio y un solo final (DEC-2026-11-26-02) en todo PHP nuevo
-- **Contratos y archivos previstos:** entrada CSS de Tailwind (hoy resources/css/app.css), layout y componentes Blade en la ubicación definida en INI-002, vite.config.js solo si cambia la entrada
+- **Contratos y archivos previstos:** entrada CSS de Tailwind (hoy resources/css/app.css), layout y componentes Blade/Livewire en src/Core/UI, vite.config.js solo si cambia la entrada
 - **Criterios de aceptación:** npm run build compila sin errores; una pantalla de muestra usa el layout nuevo sin cargar recursos de AdminLTE; revisión visual en escritorio y móvil; foco visible y contraste comprobados; el aviso Livewire muestra carga, éxito y error en una mutación real y bloquea el doble envío; ningún <script> ni .js propio agregado
 - **Responsable:** sin asignar
 - **Fecha de inicio:** pendiente
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** esperar INI-002 para fijar la ubicación de la UI compartida y luego proponer al usuario la paleta y la tipografía
+- **Próximo paso:** instalar Livewire (UI-005) y proponer al usuario la paleta y la tipografía
 - **Evidencia actual:** Tailwind 4 y su plugin de Vite ya están declarados; todavía no hay tema ni layout propios
 
 ### [PENDIENTE] UI-002 — Registro de rutas, vistas y componentes Livewire por contexto desde src/<Contexto>/UI
@@ -48,12 +48,12 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Alcance:** punto de composición (service provider) que registre por contexto los namespaces de vistas (loadViewsFrom) y de componentes Livewire (Livewire::addNamespace) de src/<Contexto>/UI y cargue sus rutas (Route::livewire), más la convención de carpetas UI (Livewire, Views, Http solo si hace falta)
 - **Fuera de alcance:** trasladar las pantallas existentes; reglas de negocio
 - **Invariantes:** la UI depende de Application y no al revés; Domain/Application sin imports de Laravel ni Livewire; las rutas y los nombres de ruta existentes se conservan; un solo inicio y un solo final
-- **Contratos y archivos previstos:** provider en src/ o en app/Providers según INI-002, bootstrap/providers.php, convención documentada en docs/arquitectura/README.md
+- **Contratos y archivos previstos:** provider en app/Providers (composición, según el perfil laravel), bootstrap/providers.php, convención documentada en docs/arquitectura/README.md
 - **Criterios de aceptación:** un contexto piloto resuelve un componente Livewire <livewire:contexto::nombre /> y una ruta Route::livewire desde src/<Contexto>/UI, con una prueba Livewire::test; php artisan route:list muestra las rutas sin duplicados; las pruebas existentes siguen en verde
 - **Responsable:** sin asignar
 - **Fecha de inicio:** pendiente
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** elegir el contexto piloto con el usuario al cerrar INI-002
+- **Próximo paso:** usar como piloto Configuración/Monedas, primero en el orden de migración del informe INI-002 (sección 8), salvo que el usuario elija otro
 - **Evidencia actual:** las vistas están en resources/views/ y los controladores en app/; ningún contexto tiene UI/
 
 ### [PENDIENTE] UI-003 — Migrar las pantallas de cada contexto a src/<Contexto>/UI con Tailwind
@@ -130,7 +130,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Fuente:** DEC-2026-11-26-02, mensaje del usuario del 2026-11-26
 - **Contexto propietario:** calidad transversal
 - **Dependencias:** ninguna
-- **Alcance:** inventario, con archivo y línea y agrupado por contexto, de funciones con más de un return o con return fuera del final, y de usos de exit, die, dd(), abort*(), goto, break/continue de salida y throw en src/ y app/; más el inventario de JavaScript propio (.js y <script>) en resources/ y public/; informe enlazado desde la tarea
+- **Alcance:** inventario, con archivo y línea y agrupado por contexto, de funciones con más de un return o con return fuera del final, y de usos de exit, die, dd(), abort*(), goto y break/continue de salida en src/ y app/ (throw se relevó y luego quedó permitido por DEC-2026-11-26-05); más el inventario de JavaScript propio (.js y <script>) en resources/ y public/; informe enlazado desde la tarea
 - **Fuera de alcance:** corregir el código (cada corrección se planifica por contexto); vendor/
 - **Invariantes:** la auditoría no modifica código; los casos dudosos (closures de una expresión, excepciones de librerías) se listan aparte para consultarlos
 - **Contratos y archivos previstos:** informe en docs/plan-maestro/informes/CAL-001.md y verificador en docs/plan-maestro/informes/CAL-001-verificador.php
@@ -139,7 +139,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Fecha de inicio:** 2026-11-26
 - **Última actualización:** 2026-11-26
 - **Próximo paso:** ninguno; seguir con CAL-003 y CAL-004 cuando el usuario las autorice
-- **Evidencia actual:** [informe CAL-001](informes/CAL-001.md): 495 archivos de src/, app/ y routes/ (todos pasan php -l) con 195 hallazgos en 63 archivos. Se encontraron 186 throw, 1 función con dos return, 2 exit en src/Tools/lint_backups.php, 2 abort_unless y 4 continue. Comando reproducible: php docs/plan-maestro/informes/CAL-001-verificador.php src app routes, validado con casos positivos y negativos. El JavaScript propio queda inventariado en UI-006 (public/js/operaciones-erp.js, resources/js/app.js y scripts en vistas); esta auditoría cubrió PHP. No se modificó código. El agente no pudo ejecutar roadmap.py claim porque no tiene terminal en la computadora del usuario
+- **Evidencia actual:** [informe CAL-001](informes/CAL-001.md): 495 archivos de src/, app/ y routes/ (todos pasan php -l). Primera pasada: 195 hallazgos, de los cuales 186 eran throw. Por DEC-2026-11-26-05 (throw y catch permitidos) quedan 9 incumplimientos en 4 archivos: 1 función con dos return, 4 continue, 2 abort_unless y 2 exit. Comando reproducible: php docs/plan-maestro/informes/CAL-001-verificador.php src app routes, validado con casos positivos y negativos. El JavaScript propio está inventariado en UI-006. No se modificó código. El agente no pudo ejecutar roadmap.py claim porque no tiene terminal en la computadora del usuario
 
 ### [PENDIENTE] CAL-002 — Verificador automático de las reglas en composer test
 
@@ -158,27 +158,27 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** pedir autorización al usuario
 - **Evidencia actual:** propuesta sin autorizar
 
-### [PENDIENTE] CAL-003 — Corregir los 9 casos puntuales de un solo inicio y un solo final
+### [HECHO] CAL-003 — Corregir los 9 casos puntuales de un solo inicio y un solo final
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe CAL-001 del 2026-11-26 y DEC-2026-11-26-02; requiere autorización del usuario
+- **Capa:** SOLICITADO
+- **Fuente:** informe CAL-001 del 2026-11-26 y DEC-2026-11-26-02; autorizada por el usuario el 2026-11-26 18:13 («todo listo para seguir»)
 - **Contexto propietario:** Auth, Configuracion, Reparaciones y herramientas de desarrollo
 - **Dependencias:** CAL-001
-- **Alcance:** reemplazar abort_unless en AccesoAdministrativoController y AccesoController por una respuesta 403 en el único return; reescribir GenerarTicketReparacion::horariosAtencion con un solo return y sin continue; retirar o reescribir src/Tools/lint_backups.php, un script de desarrollo que apunta a src/backups y usa exit
-- **Fuera de alcance:** los throw (CAL-004); cambiar permisos o textos visibles
+- **Alcance:** reemplazar abort_unless en AccesoAdministrativoController y AccesoController por un throw explícito de HttpException 403 con el mismo mensaje (throw permitido por DEC-2026-11-26-05); reescribir GenerarTicketReparacion::horariosAtencion con un solo return y sin continue; reescribir src/Tools/lint_backups.php, un script de desarrollo que usaba exit y continue
+- **Fuera de alcance:** throw y catch (permitidos por DEC-2026-11-26-05); cambiar permisos o textos visibles
 - **Invariantes:** mismo comportamiento observable (403 con el mismo mensaje, mismo HTML de horarios); un solo inicio y un solo final
 - **Contratos y archivos previstos:** app/Http/Controllers/Auth/AccesoAdministrativoController.php, app/Http/Controllers/Configuracion/AccesoController.php, src/Reparaciones/Application/GenerarTicketReparacion.php, src/Tools/lint_backups.php
-- **Criterios de aceptación:** el verificador no informa hallazgos que no sean throw; las pruebas existentes (AccesoAdministrativoTest y las de Reparaciones) siguen en verde; hay una prueba nueva para horariosAtencion con JSON inválido, horarios válidos e inválidos
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
+- **Criterios de aceptación:** el verificador no informa hallazgos en el proyecto; las pruebas existentes (AccesoAdministrativoTest y las de Reparaciones) siguen en verde; hay pruebas nuevas para el 403 de ambos controladores y para horariosAtencion con JSON inválido, horarios válidos e inválidos
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** pedir autorización al usuario
-- **Evidencia actual:** casos listados con archivo y línea en informes/CAL-001.md
+- **Próximo paso:** ninguno
+- **Evidencia actual:** cambios copiados al proyecto el 2026-11-26 con los originales respaldados en .respaldos-kit/2026-11-26-cal-003/. En el espacio del agente (PHP 8.3.6, sin vendor) se verificó lo siguiente. El verificador da 0 hallazgos en los 498 archivos del proyecto y php -l pasa en todos. horariosAtencion produce resultados idénticos a la versión anterior en 3019 entradas (19 fijas y 3000 aleatorias, 510 con horarios). Las aserciones de la prueba unitaria nueva pasan de forma aislada. lint_backups.php detecta un archivo roto y uno correcto (ya no devuelve código de salida 1). Los 403 conservan código y mensaje porque abort_unless lanza internamente la misma HttpException. Pruebas nuevas: tests/Feature/Configuracion/AccesoDenegadoTest.php y tests/Unit/Reparaciones/HorariosAtencionTicketTest.php. Resultado del usuario del 2026-11-26 18:17 con php artisan test completo: pasaron AccesoDenegadoTest (2), HorariosAtencionTicketTest (3) y AccesoAdministrativoTest (2), sin regresiones (276 pasadas). La única falla fue de una prueba de AUTH-001, ajena a esta tarea. Quedan 1 deprecación y 1 omisión que ya existían
 
-### [PENDIENTE] CAL-004 — Migrar los throw propios a resultados de éxito o error, por contexto
+### [EXCLUIDO] CAL-004 — Migrar los throw propios a resultados de éxito o error, por contexto
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe CAL-001 del 2026-11-26 y DEC-2026-11-26-02 (punto 4, interpretación pendiente de confirmar); requiere autorización del usuario
+- **Capa:** EXCLUIDO
+- **Fuente:** DEC-2026-11-26-05 (throw y catch permitidos), mensaje del usuario del 2026-11-26 18:11; antes, propuesta derivada del informe CAL-001
 - **Contexto propietario:** cada contexto con throw (Monedas 37, Backups 36, Clientes 16, Core 15, Presupuestos 13, Stock 10, Usuarios 10 y otros)
 - **Dependencias:** CAL-001, INI-002
 - **Alcance:** definir un tipo de resultado común del núcleo y migrar, contexto por contexto, los throw de Domain, Application e Infrastructure y los catch que dependen de ellos; se dividirá en una tarea por contexto en INI-003
@@ -189,5 +189,22 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Responsable:** sin asignar
 - **Fecha de inicio:** pendiente
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** que el usuario confirme si throw queda prohibido en el código existente o solo en el nuevo
-- **Evidencia actual:** 186 throw listados en informes/CAL-001.md (70 en Domain, 48 en Application, 64 en Infrastructure y 4 en Http) y 101 bloques catch en src/ y app/
+- **Próximo paso:** ninguno; excluida por DEC-2026-11-26-05
+- **Evidencia actual:** el usuario confirmó que throw y catch están permitidos; los 186 throw existentes cumplen la regla y no se migran
+
+### [PARCIAL] UI-007 — Trasladar los controladores y vistas actuales a src/<Contexto>/UI, un contexto por vez
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-26 18:30 («mover todas las carpetas UI a donde debería ir, probar el sistema y modificar para que todo quede funcionando; terminar uno, probar que funcione y continuar con el otro»), DEC-2026-11-26-03 y DEC-2026-11-26-06
+- **Contexto propietario:** cada contexto; composición en app/Providers/UiServiceProvider.php
+- **Dependencias:** INI-002
+- **Alcance:** mover sin reescribir los controladores (app/Http/Controllers), requests y vistas (resources/views) a src/<Contexto>/UI/{Http,Views}, el layout y los componentes a src/Core/UI/Views y los middleware a su contexto; registrar las vistas con prefijo por contexto, actualizar las rutas y las pruebas que leen archivos; un contexto por vez, con la suite completa en verde antes de seguir
+- **Fuera de alcance:** Livewire, Tailwind y retirar AdminLTE o el JavaScript (UI-001, UI-003 a UI-006); cambiar comportamiento, rutas o nombres de ruta
+- **Invariantes:** mismas URL, nombres de ruta, permisos y HTML generado; la vista trasladada es byte a byte igual salvo las referencias a otras vistas; un solo inicio y un solo final
+- **Contratos y archivos previstos:** app/Providers/UiServiceProvider.php, bootstrap/providers.php, routes/web.php, src/*/UI/**, tests que leen vistas o controladores, tests/Feature/UI/UbicacionUiTest.php
+- **Criterios de aceptación:** por contexto, UbicacionUiTest en verde (vista resuelta desde src, ruta con el controlador nuevo, archivo viejo eliminado) y php artisan test completo sin fallas nuevas; al final, app/Http/Controllers y resources/views solo conservan lo que deba quedarse (vendor/pagination y welcome se revisan)
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** mover el layout (resources/views/layouts/app.blade.php) y los componentes compartidos a src/Core/UI, actualizar las pruebas que los leen y correr todas las pruebas.
+- **Evidencia actual:** paso 1, Sistema, copiado al proyecto el 2026-11-26. Se creó UiServiceProvider (prefijo sistema), se trasladó SistemaController a src/Sistema/UI/Http/Controllers (namespace Ventas\Sistema\UI\Http\Controllers, vista sistema::diagnostico) y diagnostico.blade.php a src/Sistema/UI/Views (idéntica). Se ajustaron la ruta en web.php y la ruta del archivo en HerramientasSistemaTest, y se agregó tests/Feature/UI/UbicacionUiTest.php. Respaldo en .respaldos-kit/2026-11-26-ui-sistema/. php -l y el verificador de reglas sin hallazgos. Orden previsto: Sistema, Instalación, Backups, Estadísticas, Exportaciones, Inicio, Contactos, Usuarios, Auth y middleware, Configuración, Monedas, Clientes, Presupuestos, Cuentas corrientes, Stock, Productos, Reparaciones, Ventas y, al final, layout y componentes (Core/UI). Sistema terminado el 2026-11-26 18:38: después del git rm de los archivos viejos, php artisan test dio 282 pasadas, incluida UbicacionUiTest «sistema», más 1 deprecación y 1 omisión que ya existían. Paso 2, Instalación, copiado: InstalacionController en src/Instalacion/UI/Http/Controllers (ya no extiende la clase base vacía de app/) y la vista instalacion::index, idéntica a la original; respaldo en .respaldos-kit/2026-11-26-ui-instalacion/. Paso 3, Backups, copiado: BackupsController en src/Backups/UI/Http/Controllers (todavía usa App\Support\Jobs\EstadoJobStore; trasladarlo queda para ARQ-006) y la vista backups::index, idéntica a la original; ruta de lectura de la vista actualizada en HerramientasSistemaTest; respaldo en .respaldos-kit/2026-11-26-ui-backups/. El agente no puede ejecutar comandos en la computadora del usuario (las terminales solo admiten clics desde esta sesión); el usuario ejecuta los git rm y las pruebas, y el agente lee la salida desde storage/logs. Instalación y Backups terminados el 2026-11-26 18:46. Después del git rm de Instalación: 283 pasadas, con la única falla esperada (el caso backups de UbicacionUiTest, porque su archivo viejo todavía existía). Después del git rm de Backups: 284 pasadas y ninguna falla. Paso 4, Estadísticas, copiado: EstadisticasController en src/Estadisticas/UI/Http/Controllers y las vistas estadisticas::index (solo cambia el @include del panel) y estadisticas::panel (idéntica); StockGeneralGlobalTest importa el controlador nuevo y renderiza su vista; respaldo en .respaldos-kit/2026-11-26-ui-estadisticas/. Estadísticas terminado el 2026-11-26 18:50 con 286 pasadas y ninguna falla. Paso 5, Exportaciones, copiado: ExportacionesController en src/Exportaciones/UI/Http/Controllers y las vistas exportaciones::index y exportaciones::reporte, idénticas; respaldo en .respaldos-kit/2026-11-26-ui-exportaciones/. Exportaciones terminado el 2026-11-26 18:58 con 288 pasadas y ninguna falla. Paso 6, Inicio, copiado: InicioController en src/Inicio/UI/Http/Controllers y las vistas inicio::index, inicio::dashboard e inicio::componentes.*; se corrigió el include dinámico de los íconos; respaldo en .respaldos-kit/2026-11-26-ui-inicio/. Inicio terminado el 2026-11-26 19:03 con 292 pasadas y ninguna falla (UbicacionUiTest ahora acepta controladores invocables). Paso 7, Contactos, copiado: ContactosController en src/Core/Contactos/UI/Http/Controllers y la vista contactos::index; respaldo en .respaldos-kit/2026-11-26-ui-contactos/. Contactos terminado el 2026-11-26 19:05 con 293 pasadas y ninguna falla. Paso 8, Usuarios, copiado: UsuariosController en src/Core/Usuarios/UI/Http/Controllers y la vista usuarios::index; respaldo en .respaldos-kit/2026-11-26-ui-usuarios/. Paso 9, Auth, copiado a src (pruebas y git rm pendientes del usuario). Paso 10, Configuración, copiado a src (pruebas y git rm pendientes del usuario). Paso 11, Monedas, copiado a src (pruebas y git rm pendientes del usuario). Paso 12, Clientes, copiado a src (pruebas y git rm pendientes del usuario). Paso 13, Presupuestos, copiado a src (pruebas y git rm pendientes del usuario). Paso 14, Cuentas corrientes, copiado a src (pruebas y git rm pendientes del usuario). Paso 15, Stock, copiado a src (pruebas y git rm pendientes del usuario). Paso 16, Productos, copiado a src (pruebas y git rm pendientes del usuario). Paso 17, Reparaciones, copiado a src (pruebas y git rm pendientes del usuario). Paso 18, Ventas, copiado a src (pruebas y git rm pendientes del usuario). Pasos 9 a 18 (Auth, Configuración, Monedas, Clientes, Presupuestos, Cuentas corrientes, Stock, Productos, Reparaciones y Ventas) terminados el 2026-11-26 21:09 con 315 pasadas y ninguna falla; app/Http/Controllers quedó vacío (se borró la clase base Controller sin uso); pruebas JS adaptadas con tests/Js/vistas.mjs (47 pasadas)

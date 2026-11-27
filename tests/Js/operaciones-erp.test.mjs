@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {Script, createContext} from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {rutaVista} from './vistas.mjs';
 
 const leer = ruta => readFileSync(new URL('../../' + ruta, import.meta.url), 'utf8');
 const fuente = leer('public/js/operaciones-erp.js');
@@ -179,7 +180,7 @@ const muestras = [
 ];
 test('contratos representativos: ejecuta la llamada real de cada vista con transporte simulado', async t => {
     for (const [nombre, indice] of muestras) await t.test(nombre, async () => {
-        const vista = limpiarBlade(leer('resources/views/' + nombre + '.blade.php'));
+        const vista = limpiarBlade(leer(rutaVista(nombre)));
         for (const script of vista.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(script[1]);
         const codigo = llamada(vista, indice), e = entorno();
         Object.assign(e.contexto, {url: '/fixture', destino: '/fixture', editando: false, token: 'fixture', tokenConfiguracion: 'fixture', metodo: 'POST', id: '', idReciboAnular: 1,
@@ -198,15 +199,15 @@ test('contratos representativos: ejecuta la llamada real de cada vista con trans
 test('carga única desde layout; el carrito rápido sigue usando su API original', () => {
     assert.equal((leer('resources/views/layouts/app.blade.php').match(/@include\('components.alerta-global'\)/g) || []).length, 1);
     assert.equal((componente.match(/src=.*operaciones-erp\.js/g) || []).length, 1);
-    const pos = leer('resources/views/ventas/nueva.blade.php');
+    const pos = leer(rutaVista('ventas/nueva'));
     assert.equal((pos.match(/operacionesERP.solicitar/g) || []).length, 1);
     assert.match(pos, /const api=async\(url,opt=\{\}\)=>\{const r=await fetch/);
     assert.match(pos, /if\(error&&t\).*sonarError\(\)/);
-    assert.doesNotMatch(leer('resources/views/reparaciones/configuracion.blade.php'), /id="estado-configuracion"|temporizadorAviso/);
+    assert.doesNotMatch(leer(rutaVista('reparaciones/configuracion')), /id="estado-configuracion"|temporizadorAviso/);
 });
 
 test('confirmación real de venta/presupuesto: un envío, éxito confirmado y un solo sonido en error', async () => {
-    const vista = limpiarBlade(leer('resources/views/ventas/nueva.blade.php'));
+    const vista = limpiarBlade(leer(rutaVista('ventas/nueva')));
     const handler = vista.split('\n').find(l => l.startsWith("aceptarConfirmacion.addEventListener('click'"));
     const funciones = ['mostrar', 'resultado'].map(nombre => vista.split('\n').find(l => l.startsWith('const ' + nombre + '='))).join('\n');
     for (const payload of [{ok: false, error: 'Stock insuficiente'}, {ok: true, tipo_operacion: 'venta'}, {ok: true, tipo_operacion: 'presupuesto'}]) {

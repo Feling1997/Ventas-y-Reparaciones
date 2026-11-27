@@ -17,5 +17,5 @@ Personalización del Sistema de Ventas y Reparaciones (2026-11-26); conservarla 
 
 - UI dentro de cada contexto en `src/<Contexto>/UI/` ([DEC-2026-11-26-03](../../../docs/decisiones/DEC-2026-11-26-03.md)).
 - Pantallas con Livewire 4 y sin JavaScript propio ([DEC-2026-11-26-04](../../../docs/decisiones/DEC-2026-11-26-04.md)); apariencia solo con Tailwind CSS 4 ([DEC-2026-11-26-01](../../../docs/decisiones/DEC-2026-11-26-01.md)).
-- Un solo inicio y un solo final ([DEC-2026-11-26-02](../../../docs/decisiones/DEC-2026-11-26-02.md)): un `return` por función, sin `exit`/`die`/`dd`/`abort`, y errores como valores en Domain y Application. Al modelar casos de uso y puertos, diseñar sus resultados (éxito/error) en lugar de excepciones de control.
+- Un solo inicio y un solo final ([DEC-2026-11-26-02](../../../docs/decisiones/DEC-2026-11-26-02.md)): un `return` por función, sin `exit`/`die`/`dd`/`abort`/`goto`. `throw` y `catch` están permitidos ([DEC-2026-11-26-05](../../../docs/decisiones/DEC-2026-11-26-05.md)).
 - Detalle de ubicación y registro en el [perfil Laravel](references/laravel.md#reglas-propias-de-este-proyecto).

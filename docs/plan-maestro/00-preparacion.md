@@ -21,7 +21,7 @@ La instalación prepara las herramientas y la raíz `src/` con `.gitkeep` (en Go
 - **Próximo paso:** ninguno; continuar con INI-002
 - **Evidencia actual:** Kit-AI 1.8.0 instalado el 2026-11-26 con perfil laravel y raíz src/ (respaldo en .respaldos-kit/2026-11-26-pre-kit-1.8.0/). La consulta de fuentes fue respondida y registrada en docs/fuentes/README.md (fuente: Kit-AI 1.8.0 más las indicaciones del usuario; el código es evidencia). Stack Laravel 13/PHP 8.3/MySQL mantenido y capa visual cambiada a Tailwind CSS (DEC-2026-11-26-01); reglas de programación (DEC-2026-11-26-02); UI en src/ (DEC-2026-11-26-03). Preguntas materiales abiertas y registradas: destino de producción, reglas adicionales («etc.») y precisiones de DEC-2026-11-26-02
 
-### [PENDIENTE] INI-002 — Definir contextos, datos y contratos de arquitectura
+### [HECHO] INI-002 — Definir contextos, datos y contratos de arquitectura
 
 - **Capa:** SOLICITADO
 - **Fuente:** solicitud de preparación con arquitectura hexagonal y DDD del 2026-11-26
@@ -32,11 +32,11 @@ La instalación prepara las herramientas y la raíz `src/` con `.gitkeep` (en Go
 - **Invariantes:** organización por contexto y stack confirmado, conservando las rutas registradas; dependencias hacia el núcleo, dominio independiente y escrituras por casos de uso
 - **Contratos y archivos previstos:** docs/arquitectura/README.md y decisiones relacionadas
 - **Criterios de aceptación:** contextos justificados por procesos y reglas bajo las rutas registradas por componente, contratos y dependencias explícitos, autoload/imports y composición previstos sin acoplar el núcleo al framework y decisiones abiertas identificadas; cualquier elección distinta del perfil tiene solicitud y fecha, y las rutas heredadas se concilian sin traslados automáticos
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** relevar con el usuario el estado real de src/, app/ y resources/views por contexto; contrastar dependencias e imports de Domain/Application y proponer el mapa de contextos y la ubicación de la UI compartida (DEC-2026-11-26-03)
-- **Evidencia actual:** las skills y principios están disponibles; no se declararon contextos de negocio por defecto
+- **Próximo paso:** ninguno; seguir con INI-003 y las tareas ARQ
+- **Evidencia actual:** [informe INI-002](informes/INI-002.md): análisis de solo lectura de 494 archivos PHP, rutas, vistas y migraciones. Se relevaron contextos y datos propios (sección 6), contratos objetivo (sección 7), dependencias reales (Domain sin framework; 27 casos de Application con dependencias) y 18 escrituras en tablas ajenas. La composición actual (Container propio, Registro* y providers) está documentada en el informe. Resumen en docs/arquitectura/README.md. Decisiones del usuario: DEC-2026-11-26-06 (UI compartida en src/Core/UI), DEC-2026-11-26-07 (usuarios en Core/Usuarios) y DEC-2026-11-26-08 (renombrar CuentasCorrientes). Queda abierta la agrupación «Catálogo» (ARQ-005). Correcciones en docs/plan-maestro/03-arquitectura.md. No se modificó código
 
 ### [PENDIENTE] INI-003 — Consolidar un plan ejecutable con su visor
 
@@ -52,5 +52,5 @@ La instalación prepara las herramientas y la raíz `src/` con `.gitkeep` (en Go
 - **Responsable:** sin asignar
 - **Fecha de inicio:** pendiente
 - **Última actualización:** 2026-11-26
-- **Próximo paso:** completar INI-002 y crear las especificaciones por área necesarias
+- **Próximo paso:** dividir UI-003 por contexto y ordenar las tareas ARQ y UI según el orden de migración del informe INI-002 (sección 8)
 - **Evidencia actual:** el plan inicial solo contiene las tareas de preparación; el producto se planifica al relevar sus requisitos

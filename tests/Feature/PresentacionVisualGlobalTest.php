@@ -10,7 +10,7 @@ final class PresentacionVisualGlobalTest extends TestCase
 {
     public function test_cuentas_corrientes_normaliza_venta_documento_e_importe_de_cobro(): void
     {
-        $vista = (string) file_get_contents(resource_path('views/cuentas-corrientes/index.blade.php'));
+        $vista = (string) file_get_contents(base_path('src/CuentasCorrientes/UI/Views/index.blade.php'));
 
         self::assertStringContainsString('etiqueta="Cliente"', $vista);
         self::assertStringContainsString('<th>Venta</th>', $vista);
@@ -23,9 +23,9 @@ final class PresentacionVisualGlobalTest extends TestCase
 
     public function test_recibos_ventas_y_presupuestos_no_reiteran_entidad_en_columnas_identificadoras(): void
     {
-        $recibos = (string) file_get_contents(resource_path('views/cuentas-corrientes/recibos.blade.php'));
-        $ventas = (string) file_get_contents(resource_path('views/ventas/consultar.blade.php'));
-        $presupuestos = (string) file_get_contents(resource_path('views/presupuestos/index.blade.php'));
+        $recibos = (string) file_get_contents(base_path('src/CuentasCorrientes/UI/Views/recibos.blade.php'));
+        $ventas = (string) file_get_contents(base_path('src/Ventas/UI/Views/consultar.blade.php'));
+        $presupuestos = (string) file_get_contents(base_path('src/Presupuestos/UI/Views/index.blade.php'));
 
         self::assertStringContainsString('PresentacionVisual::identificador($idVenta)', $recibos);
         self::assertStringContainsString("'id' => 'Venta'", $ventas);
@@ -36,9 +36,9 @@ final class PresentacionVisualGlobalTest extends TestCase
 
     public function test_stock_productos_y_clientes_utilizan_presentacion_comun(): void
     {
-        $stock = (string) file_get_contents(resource_path('views/stock/index.blade.php'));
-        $productos = (string) file_get_contents(resource_path('views/productos/index.blade.php'));
-        $clientes = (string) file_get_contents(resource_path('views/clientes/index.blade.php'));
+        $stock = (string) file_get_contents(base_path('src/Stock/UI/Views/index.blade.php'));
+        $productos = (string) file_get_contents(base_path('src/Productos/UI/Views/index.blade.php'));
+        $clientes = (string) file_get_contents(base_path('src/Clientes/UI/Views/index.blade.php'));
         $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
 
         self::assertStringContainsString('PresentacionVisual::unidad($stock->unidad())', $stock);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Usuarios;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ventas\Core\Usuarios\Application\RestablecerAccesoAdministrador;
 use Ventas\Core\Usuarios\Domain\Repositorios\AccesoAdministradorRepository;
@@ -30,7 +31,7 @@ final class RestablecerAccesoAdministradorTest extends TestCase
         self::assertStringContainsString('restablecido', $resultado['mensaje']);
     }
 
-    /** @dataProvider datosInvalidos */
+    #[DataProvider('datosInvalidos')]
     public function test_rechaza_datos_invalidos_sin_tocar_el_repositorio(string $usuario, string $clave, string $confirmacion, string $mensaje): void
     {
         $repositorio = $this->repositorio(['ok' => true, 'creado' => true, 'error' => '']);

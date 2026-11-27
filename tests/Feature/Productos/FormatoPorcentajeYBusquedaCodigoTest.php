@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Productos;
 
-use App\Http\Controllers\Productos\ProductosController;
+use Ventas\Productos\UI\Http\Controllers\ProductosController;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use ReflectionMethod;

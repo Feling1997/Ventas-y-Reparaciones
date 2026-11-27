@@ -11,7 +11,13 @@ Este registro conserva las decisiones materiales; enlazarlas desde las tareas si
 | ID | Asunto | Estado |
 | --- | --- | --- |
 | [DEC-2026-11-26-01](DEC-2026-11-26-01.md) | Tailwind CSS reemplaza a AdminLTE 4 como base visual | confirmada |
-| [DEC-2026-11-26-02](DEC-2026-11-26-02.md) | Un solo inicio y un solo final: un `return` por función, sin `exit`/`die`/`dd`/`abort`/`throw` como salida | confirmada |
+| [DEC-2026-11-26-02](DEC-2026-11-26-02.md) | Un solo inicio y un solo final: un `return` por función, sin `exit`/`die`/`dd`/`abort`/`goto` | confirmada (punto 4 sustituido) |
+| [DEC-2026-11-26-05](DEC-2026-11-26-05.md) | `throw` y `catch` permitidos | confirmada |
+| [DEC-2026-11-26-06](DEC-2026-11-26-06.md) | UI compartida en `src/Core/UI/` | confirmada |
+| [DEC-2026-11-26-07](DEC-2026-11-26-07.md) | Unificar usuarios en `Core/Usuarios` | confirmada |
+| [DEC-2026-11-26-08](DEC-2026-11-26-08.md) | Renombrar `src/Cuentascorrientes` a `src/CuentasCorrientes` | confirmada |
+
+Pregunta abierta: agrupar Productos, Stock, ListasPrecios y UnidadesMedida como un único contexto «Catálogo» (informe INI-002, secciones 5 y 6). Sin decisión.
 | [DEC-2026-11-26-03](DEC-2026-11-26-03.md) | UI dentro de cada contexto en `src/<Contexto>/UI/` | confirmada |
 | [DEC-2026-11-26-04](DEC-2026-11-26-04.md) | Livewire 4 en todo el sistema y sin JavaScript propio | confirmada |
 

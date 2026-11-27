@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Verificador de "un solo inicio y un solo final" (DEC-2026-11-26-02).
+// Verificador de "un solo inicio y un solo final" (DEC-2026-11-26-02; throw/catch permitidos por DEC-2026-11-26-05).
 // Uso: php reglas.php <raiz> [<raiz>...]  -> JSON con hallazgos por archivo.
 $hallazgos = [];
 $archivos = [];
@@ -33,8 +33,6 @@ foreach ($archivos as $archivo) {
                 $hallazgos[] = [$archivo,$ln,'exit/die'];
             } elseif ($id === T_GOTO) {
                 $hallazgos[] = [$archivo,$ln,'goto'];
-            } elseif ($id === T_THROW) {
-                $hallazgos[] = [$archivo,$ln,'throw'];
             } elseif (($id === T_BREAK || $id === T_CONTINUE)) {
                 $j = $sig($i);
                 if (is_array($tokens[$j]) && $tokens[$j][0]===T_LNUMBER && (int)$tokens[$j][1] > 1) $hallazgos[] = [$archivo,$ln,strtolower($txt).' '.$tokens[$j][1]];

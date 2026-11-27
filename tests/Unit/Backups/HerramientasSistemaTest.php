@@ -238,8 +238,8 @@ final class HerramientasSistemaTest extends TestCase
 
     public function test_vistas_utf8_sin_json_principal_y_feedback_unico(): void
     {
-        $diagnostico = file_get_contents(resource_path('views/sistema/diagnostico.blade.php'));
-        $backups = file_get_contents(resource_path('views/backups/index.blade.php'));
+        $diagnostico = file_get_contents(base_path('src/Sistema/UI/Views/diagnostico.blade.php'));
+        $backups = file_get_contents(base_path('src/Backups/UI/Views/index.blade.php'));
         self::assertStringContainsString('Diagnóstico del sistema', $diagnostico);
         self::assertStringContainsString('Incidentes históricos', $diagnostico);
         self::assertLessThan(strpos($diagnostico, '<pre'), strpos($diagnostico, '<details'));

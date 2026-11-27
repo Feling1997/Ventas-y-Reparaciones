@@ -1,27 +1,27 @@
 <?php
 
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\LogoutController;
-use App\Http\Controllers\Auth\AccesoAdministrativoController;
-use App\Http\Controllers\Backups\BackupsController;
-use App\Http\Controllers\Clientes\ClientesController;
-use App\Http\Controllers\Configuracion\ConfiguracionController;
-use App\Http\Controllers\Configuracion\AccesoController;
-use App\Http\Controllers\Configuracion\FuncionalidadesController;
-use App\Http\Controllers\Configuracion\MonedasController;
-use App\Http\Controllers\Contactos\ContactosController;
-use App\Http\Controllers\CuentasCorrientes\CuentasCorrientesController;
-use App\Http\Controllers\Estadisticas\EstadisticasController;
-use App\Http\Controllers\Exportaciones\ExportacionesController;
-use App\Http\Controllers\Instalacion\InstalacionController;
-use App\Http\Controllers\Inicio\InicioController;
-use App\Http\Controllers\Presupuestos\PresupuestosController;
-use App\Http\Controllers\Productos\ProductosController;
-use App\Http\Controllers\Reparaciones\ReparacionesController;
-use App\Http\Controllers\Sistema\SistemaController;
-use App\Http\Controllers\Stock\StockController;
-use App\Http\Controllers\Usuarios\UsuariosController;
-use App\Http\Controllers\Ventas\NuevaVentaController;
+use Ventas\Auth\UI\Http\Controllers\LoginController;
+use Ventas\Auth\UI\Http\Controllers\LogoutController;
+use Ventas\Auth\UI\Http\Controllers\AccesoAdministrativoController;
+use Ventas\Backups\UI\Http\Controllers\BackupsController;
+use Ventas\Clientes\UI\Http\Controllers\ClientesController;
+use Ventas\Configuracion\UI\Http\Controllers\ConfiguracionController;
+use Ventas\Configuracion\UI\Http\Controllers\AccesoController;
+use Ventas\Configuracion\UI\Http\Controllers\FuncionalidadesController;
+use Ventas\Monedas\UI\Http\Controllers\MonedasController;
+use Ventas\Core\Contactos\UI\Http\Controllers\ContactosController;
+use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
+use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
+use Ventas\Exportaciones\UI\Http\Controllers\ExportacionesController;
+use Ventas\Instalacion\UI\Http\Controllers\InstalacionController;
+use Ventas\Inicio\UI\Http\Controllers\InicioController;
+use Ventas\Presupuestos\UI\Http\Controllers\PresupuestosController;
+use Ventas\Productos\UI\Http\Controllers\ProductosController;
+use Ventas\Reparaciones\UI\Http\Controllers\ReparacionesController;
+use Ventas\Sistema\UI\Http\Controllers\SistemaController;
+use Ventas\Stock\UI\Http\Controllers\StockController;
+use Ventas\Core\Usuarios\UI\Http\Controllers\UsuariosController;
+use Ventas\Ventas\UI\Http\Controllers\NuevaVentaController;
 use App\Http\Middleware\VerificarAutenticacionSistema;
 use App\Http\Middleware\VerificarPermisoSistema as VerificarPermisoSistemaMiddleware;
 use App\Http\Middleware\VerificarPermisoRutaSistema;
@@ -324,7 +324,7 @@ Route::delete('/reparaciones/contactos/{id}/sugerencia', [ReparacionesController
     ->whereNumber('id')
     ->name('reparaciones.contactos.ocultar');
 Route::get('/reparaciones/estados', [ReparacionesController::class, 'estados'])->name('reparaciones.estados');
-Route::get('/equipos', static fn () => view('reparaciones.equipos'))->name('reparaciones.equipos.index');
+Route::get('/equipos', static fn () => view('reparaciones::equipos'))->name('reparaciones.equipos.index');
 Route::get('/reparaciones/equipos', [ReparacionesController::class, 'equipos'])->name('reparaciones.equipos');
 Route::post('/reparaciones/equipos', [ReparacionesController::class, 'storeEquipo'])->name('reparaciones.equipos.store');
 Route::put('/reparaciones/equipos/{id}', [ReparacionesController::class, 'updateEquipo'])->whereNumber('id')->name('reparaciones.equipos.update');

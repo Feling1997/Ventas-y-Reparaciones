@@ -20,5 +20,5 @@ Al tomar una tarea autorizada, antes de investigar o trabajar, ejecutar `roadmap
 Personalización del Sistema de Ventas y Reparaciones (2026-11-26); conservarla al actualizar el kit. Al crear o reorganizar tareas de interfaz o código:
 
 - Las tareas de pantalla indican el contexto, el componente Livewire en `src/<Contexto>/UI/Livewire/`, el caso de uso que invoca y la ausencia de JavaScript propio ([DEC-2026-11-26-04](../../../docs/decisiones/DEC-2026-11-26-04.md)). La apariencia es solo Tailwind CSS ([DEC-2026-11-26-01](../../../docs/decisiones/DEC-2026-11-26-01.md)).
-- Los criterios de aceptación de toda tarea que toque PHP incluyen el cumplimiento de un solo inicio y un solo final ([DEC-2026-11-26-02](../../../docs/decisiones/DEC-2026-11-26-02.md)): un `return` por función, sin `exit`/`die`/`dd`/`abort` y errores como valores.
+- Los criterios de aceptación de toda tarea que toque PHP incluyen el cumplimiento de un solo inicio y un solo final ([DEC-2026-11-26-02](../../../docs/decisiones/DEC-2026-11-26-02.md)): un `return` por función y sin `exit`/`die`/`dd`/`abort`/`goto`; `throw` y `catch` están permitidos ([DEC-2026-11-26-05](../../../docs/decisiones/DEC-2026-11-26-05.md)).
 - La migración de pantallas se divide por contexto y conserva rutas y permisos.

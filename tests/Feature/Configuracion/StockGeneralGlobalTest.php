@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Configuracion;
 
-use App\Http\Controllers\Configuracion\ConfiguracionController;
-use App\Http\Controllers\Estadisticas\EstadisticasController;
-use App\Http\Controllers\Productos\ProductosController;
-use App\Http\Controllers\Stock\StockController;
+use Ventas\Configuracion\UI\Http\Controllers\ConfiguracionController;
+use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
+use Ventas\Productos\UI\Http\Controllers\ProductosController;
+use Ventas\Stock\UI\Http\Controllers\StockController;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -312,7 +312,7 @@ final class StockGeneralGlobalTest extends TestCase
     private function contenidoVistaStock(bool $stockGeneralHabilitado): string
     {
         $stocks = new LengthAwarePaginator([], 0, 10, 1, ['path' => '/stock']);
-        $contenido = view('stock.index', [
+        $contenido = view('stock::index', [
             'q' => '',
             'stocks' => $stocks,
             'resumenAlertas' => ['total' => 0, 'pendientes' => 0, 'activos' => 0],

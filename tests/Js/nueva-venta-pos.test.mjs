@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { Script, createContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { rutaVista } from './vistas.mjs';
 
-const blade = readFileSync(new URL('../../resources/views/ventas/nueva.blade.php', import.meta.url), 'utf8');
+const blade = readFileSync(new URL('../../' + rutaVista('ventas/nueva'), import.meta.url), 'utf8');
 const fuente = blade.split('<script>')[1].split('</script>')[0].replace(/\{\{.*?\}\}/g, '/ruta');
 const declaracion = nombre => {
     const inicio = fuente.indexOf(`const ${nombre}=`);

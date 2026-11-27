@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Listados;
 
-use App\Http\Controllers\Clientes\ClientesController;
-use App\Http\Controllers\CuentasCorrientes\CuentasCorrientesController;
-use App\Http\Controllers\Presupuestos\PresupuestosController;
-use App\Http\Controllers\Productos\ProductosController;
-use App\Http\Controllers\Stock\StockController;
-use App\Http\Controllers\Ventas\NuevaVentaController;
+use Ventas\Clientes\UI\Http\Controllers\ClientesController;
+use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
+use Ventas\Presupuestos\UI\Http\Controllers\PresupuestosController;
+use Ventas\Productos\UI\Http\Controllers\ProductosController;
+use Ventas\Stock\UI\Http\Controllers\StockController;
+use Ventas\Ventas\UI\Http\Controllers\NuevaVentaController;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;

@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { Script, createContext } from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { rutaVista } from './vistas.mjs';
 
-const leer = archivo => readFileSync(new URL('../../resources/views/' + archivo, import.meta.url), 'utf8');
+const leer = archivo => readFileSync(new URL('../../' + rutaVista(archivo.replace(/\.blade\.php$/, '')), import.meta.url), 'utf8');
 const indice = leer('reparaciones/index.blade.php');
 const configuracion = leer('reparaciones/configuracion.blade.php');
 const layout = leer('layouts/app.blade.php');

@@ -218,7 +218,7 @@ final class IntegracionMonetariaComprobantesTest extends TestCase
 
     public function test_recibo_presenta_todos_los_importes_ya_formateados(): void
     {
-        $html = view('cuentas-corrientes.recibo', [
+        $html = view('cuentas-corrientes::recibo', [
             'existe' => true,
             'empresa' => [],
             'medidas' => (new FormatoImpresionComprobante)->medidas('58'),

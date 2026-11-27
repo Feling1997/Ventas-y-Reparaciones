@@ -29,6 +29,7 @@ Los requisitos originales se analizan al relevar el proyecto y se trasladan a ta
 | [00-preparacion.md](00-preparacion.md) | Relevamiento, contextos y elaboración del plan. |
 | [01-interfaz-y-calidad.md](01-interfaz-y-calidad.md) | Tailwind CSS y Livewire 4 sin JavaScript propio, UI dentro de `src/` y un solo inicio y un solo final. |
 | [02-acceso.md](02-acceso.md) | Recuperación del acceso de administrador. |
+| [03-arquitectura.md](03-arquitectura.md) | Correcciones de arquitectura hexagonal derivadas de INI-002. |
 
 Agregar áreas según requisitos reales y enlazarlas aquí. No mantener contadores o estados manuales en el índice: se calculan desde las tareas.
 

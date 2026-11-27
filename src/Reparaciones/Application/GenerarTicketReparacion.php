@@ -136,40 +136,31 @@ final class GenerarTicketReparacion
     private function horariosAtencion(mixed $valor): string
     {
         $horarios = json_decode((string) ($valor ?? '[]'), true);
-
-        if (! is_array($horarios)) {
-            return '';
-        }
-
         $diasPermitidos = [
             'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
             'Lunes a Viernes', 'Lunes a Sábado', 'Martes a Viernes', 'Sábado y Domingo', 'Todos los días',
         ];
         $filas = '';
 
-        foreach ($horarios as $horario) {
-            if (! is_array($horario)) {
-                continue;
+        foreach (is_array($horarios) ? $horarios : [] as $horario) {
+            $dias = is_array($horario) ? trim((string) ($horario['dias'] ?? '')) : '';
+            $desde = is_array($horario) ? trim((string) ($horario['desde'] ?? '')) : '';
+            $hasta = is_array($horario) ? trim((string) ($horario['hasta'] ?? '')) : '';
+            $valido = is_array($horario)
+                && in_array($dias, $diasPermitidos, true)
+                && preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $desde) === 1
+                && preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $hasta) === 1;
+
+            if ($valido) {
+                $filas .= '<div class="horario-atencion"><strong>'.e($dias).'</strong><span>'.e($desde).' a '.e($hasta).'</span></div>';
             }
-
-            $dias = trim((string) ($horario['dias'] ?? ''));
-            $desde = trim((string) ($horario['desde'] ?? ''));
-            $hasta = trim((string) ($horario['hasta'] ?? ''));
-
-            if (
-                ! in_array($dias, $diasPermitidos, true)
-                || preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $desde) !== 1
-                || preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $hasta) !== 1
-            ) {
-                continue;
-            }
-
-            $filas .= '<div class="horario-atencion"><strong>'.e($dias).'</strong><span>'.e($desde).' a '.e($hasta).'</span></div>';
         }
 
-        return $filas !== ''
+        $html = $filas !== ''
             ? '<section class="horarios-atencion"><h2>Horario de atención</h2><div class="horarios-atencion__lista">'.$filas.'</div></section>'
             : '';
+
+        return $html;
     }
 
     /**

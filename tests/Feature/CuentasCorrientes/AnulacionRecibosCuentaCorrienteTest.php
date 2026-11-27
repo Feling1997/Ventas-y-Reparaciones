@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\CuentasCorrientes;
 
-use App\Http\Controllers\CuentasCorrientes\CuentasCorrientesController;
+use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -231,7 +231,7 @@ final class AnulacionRecibosCuentaCorrienteTest extends TestCase
     {
         $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
         $repository = (string) file_get_contents(
-            base_path('src/Cuentascorrientes/Infrastructure/MySQLCuentaCorrienteRepository.php')
+            base_path('src/CuentasCorrientes/Infrastructure/MySQLCuentaCorrienteRepository.php')
         );
         $rutaListado = Route::getRoutes()->getByName('cuentas-corrientes.recibos');
         $rutaAnulacion = Route::getRoutes()->getByName('cuentas-corrientes.recibos.anular');

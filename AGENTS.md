@@ -30,6 +30,6 @@ Para mostrar el árbol, ejecutar `python3 -B ver-plan.py`: abre el navegador y e
 - **Un solo inicio y un solo final** (DEC-2026-11-26-02), obligatorio en el código nuevo o modificado de `src/` y `app/`:
   - un único `return` por función o método, como última instrucción (acumular en una variable; sin retornos tempranos ni `return` en bucles);
   - prohibido `exit`, `die`, `dd()`, `abort*()`, `goto`, `break N`, y `continue`/`break` usados como salida alternativa;
-  - los errores propios viajan como valores de resultado, no con `throw`; las excepciones ajenas se capturan en el adaptador o terminan en el manejador global (`bootstrap/app.php`).
+  - `throw` y `try`/`catch` están permitidos (DEC-2026-11-26-05); lo que no se captura termina en el manejador global (`bootstrap/app.php`).
   Si una regla choca con el framework, consultar en lugar de saltearla.
 - Documentación previa del proyecto en `docs/*.md` y respaldo de la instalación del kit en `.respaldos-kit/`: conservarlos sin modificar.

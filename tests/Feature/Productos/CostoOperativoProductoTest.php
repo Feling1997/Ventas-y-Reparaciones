@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Productos;
 
-use App\Http\Controllers\Productos\ProductosController;
+use Ventas\Productos\UI\Http\Controllers\ProductosController;
 use App\Models\Moneda;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
