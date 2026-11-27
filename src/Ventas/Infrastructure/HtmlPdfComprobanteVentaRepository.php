@@ -6,7 +6,7 @@ namespace Ventas\Ventas\Infrastructure;
 
 use Dompdf\Dompdf;
 use Throwable;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Domain\Servicios\PresentacionVisual;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;

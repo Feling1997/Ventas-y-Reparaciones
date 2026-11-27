@@ -6,7 +6,7 @@ namespace Ventas\Ventas\Infrastructure;
 
 use PDO;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;

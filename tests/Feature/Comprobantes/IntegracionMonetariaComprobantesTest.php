@@ -7,7 +7,7 @@ namespace Tests\Feature\Comprobantes;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Domain\Repositorios\MonedaRepository;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;

@@ -6,8 +6,8 @@ namespace Ventas\Configuracion\Application;
 
 use RuntimeException;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
-use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class ConsultarConfiguracionAcceso
 {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Configuracion\Application;
 
 use RuntimeException;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 final class ConsultarConfiguracionInstalacion
 {

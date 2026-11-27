@@ -6,7 +6,7 @@ namespace Ventas\Configuracion\Application;
 
 use RuntimeException;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 final class ActualizarConfiguracionInstalacion
 {

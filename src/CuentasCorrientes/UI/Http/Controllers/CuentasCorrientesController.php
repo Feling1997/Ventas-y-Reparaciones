@@ -13,7 +13,7 @@ use Ventas\Clientes\Application\ListarClientes;
 use Ventas\Clientes\Domain\Entidades\Cliente;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\CuentasCorrientes\Application\AnularReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\BuscarCuentaCorrientePorId;

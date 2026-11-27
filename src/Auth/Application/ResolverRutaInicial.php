@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Auth\Application;
 
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 final class ResolverRutaInicial
 {

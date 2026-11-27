@@ -7,7 +7,7 @@ namespace Ventas\Reparaciones\Application;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
+use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;
 
 final class ListarReparaciones

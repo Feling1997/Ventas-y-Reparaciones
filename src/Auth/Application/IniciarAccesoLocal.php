@@ -7,8 +7,8 @@ namespace Ventas\Auth\Application;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
-use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class IniciarAccesoLocal
 {

@@ -6,7 +6,7 @@ namespace Ventas\Auth\Application;
 
 use RuntimeException;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class IniciarAccesoAdministrativo
 {

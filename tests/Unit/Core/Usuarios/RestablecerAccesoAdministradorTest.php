@@ -6,8 +6,8 @@ namespace Tests\Unit\Core\Usuarios;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Ventas\Core\Usuarios\Application\RestablecerAccesoAdministrador;
-use Ventas\Core\Usuarios\Domain\Repositorios\AccesoAdministradorRepository;
+use Ventas\Usuarios\Application\RestablecerAccesoAdministrador;
+use Ventas\Usuarios\Domain\Repositorios\AccesoAdministradorRepository;
 
 final class RestablecerAccesoAdministradorTest extends TestCase
 {

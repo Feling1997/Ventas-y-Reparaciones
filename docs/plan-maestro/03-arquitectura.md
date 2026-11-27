@@ -2,7 +2,7 @@
 
 ## Propósito y fuentes
 
-Llevar el código existente a la arquitectura hexagonal acordada sin dejar de funcionar. Fuentes: [informe INI-002](informes/INI-002.md), DEC-2026-11-26-06, DEC-2026-11-26-07 y DEC-2026-11-26-08, y la [arquitectura](../arquitectura/README.md).
+Llevar el código existente a la arquitectura hexagonal acordada sin dejar de funcionar. Fuentes: [informe INI-002](informes/INI-002.md), DEC-2026-11-26-06, DEC-2026-11-26-08 y DEC-2026-11-26-09 (que sustituye a DEC-2026-11-26-07), y la [arquitectura](../arquitectura/README.md).
 
 ## Lenguaje y fronteras
 
@@ -38,22 +38,22 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Próximo paso:** ninguno
 - **Evidencia actual:** ningún archivo de src, app, routes, config, tests, composer.json ni phpunit.xml depende del nombre en minúsculas; los 30 archivos declaran Ventas\CuentasCorrientes. 2026-11-26 18:30: el usuario renombró src/CuentasCorrientes con git mv y composer dump-autoload; php artisan test dio 281 pasadas, 1 deprecación y 1 omisión que ya existían. composer informó otras 14 clases que no cumplen PSR-4 por estar en subcarpetas de Domain escritas en minúscula. 2026-11-26 18:46: el usuario renombró las 7 subcarpetas de Domain con git mv en dos pasos; composer dump-autoload ya no informa clases fuera de PSR-4 (7503 clases, antes 7484), según storage/logs/autoload.txt. Suite completa: 284 pasadas, 1 deprecación y 1 omisión que ya existían (storage/logs/pruebas-backups.txt). AnulacionRecibosCuentaCorrienteTest se corrigió para leer src/CuentasCorrientes
 
-### [PENDIENTE] ARQ-002 — Unificar usuarios en Core/Usuarios y retirar src/Usuarios
+### [PARCIAL] ARQ-002 — Unificar usuarios en el contexto propio src/Usuarios
 
 - **Capa:** SOLICITADO
-- **Fuente:** DEC-2026-11-26-07, respuesta del usuario del 2026-11-26
-- **Contexto propietario:** Identidad y acceso (Core/Usuarios)
-- **Dependencias:** INI-002
-- **Alcance:** redirigir login (AutenticarUsuario), administración de usuarios (UsuariosController) y la escritura de Ventas sobre usuarios a contratos de Core/Usuarios; luego retirar src/Usuarios
+- **Fuente:** DEC-2026-11-26-09 (pedido del usuario del 2026-11-26 21:22), que sustituye a DEC-2026-11-26-07
+- **Contexto propietario:** Usuarios
+- **Dependencias:** INI-002, ARQ-007
+- **Alcance:** juntar en src/Usuarios el modelo de src/Core/Usuarios (Eloquent, RBAC y administración) y el modelo legacy de src/Usuarios (PDO); redirigir login (Auth), administración de usuarios, el comando usuarios:restablecer-acceso y la escritura de Ventas sobre usuarios a un solo conjunto de contratos; retirar el modelo duplicado
 - **Fuera de alcance:** cambiar la tabla usuarios, contraseñas o permisos existentes
 - **Invariantes:** todo usuario que hoy inicia sesión lo sigue haciendo con la misma clave y los mismos permisos; el comando usuarios:restablecer-acceso sigue funcionando
-- **Contratos y archivos previstos:** src/Auth/Application, src/Core/Usuarios, app/Http/Controllers/Usuarios, src/Ventas/Infrastructure/MySQLVentaRepository.php, src/Usuarios (a retirar)
-- **Criterios de aceptación:** ningún import de Ventas\Usuarios en src ni en app; pruebas de login (legacy y core), jerarquía de usuarios, acceso local y administrativo en verde; suite completa sin regresiones
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** inventariar los usos de Ventas\Usuarios y comparar las reglas del modelo legacy con Core/Usuarios
-- **Evidencia actual:** dos modelos sobre la tabla usuarios (informe INI-002, sección 5)
+- **Contratos y archivos previstos:** src/Usuarios/**, src/Core/Usuarios (a retirar), src/Auth/Application, src/Ventas/Infrastructure/MySQLVentaRepository.php, app/Providers/CoreServiceProvider.php
+- **Criterios de aceptación:** ningún import de Ventas\Core\Usuarios; un solo UsuarioRepository; pruebas de login, jerarquía de usuarios, acceso local y administrativo y restablecimiento en verde; suite completa sin regresiones
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-27
+- **Próximo paso:** etapa 2: que el login use solo UsuarioRepository (Eloquent) y retirar MySQLUsuarioRepository, Usuario, PermisosUsuario, UsuarioLegacyRepository, RegistroUsuarios y SincronizarUsuarioLegacy, con pruebas de que todo usuario existente entra con la misma clave y los mismos permisos
+- **Evidencia actual:** dos modelos sobre la tabla usuarios (informe INI-002, sección 5); los dos tienen una interfaz llamada UsuarioRepository con métodos distintos. Inventario del 2026-11-26: del modelo legado solo se usan el login (AutenticarUsuario, por medio de MySQLUsuarioRepository) y una prueba de Inicio; ListarUsuarios, BuscarUsuarioPorId, CrearUsuario, ActualizarUsuario, EliminarUsuario, VerificarPermisoModulo y 7 excepciones no tienen ningún uso. Etapa 1, estructural y sin cambio de comportamiento, copiada: src/Core/Usuarios pasa a src/Usuarios (namespace Ventas\Usuarios), la interfaz legada se renombra a UsuarioLegacyRepository para no chocar con UsuarioRepository, se eliminan las 13 piezas sin uso y se actualizan 33 archivos; respaldo en .respaldos-kit/2026-11-26-arq-002a/. Etapa 1 terminada el 2026-11-27 07:45: el usuario ejecutó git rm y composer dump-autoload; php artisan test dio 318 pasadas y ninguna falla; src/Core ya no contiene Usuarios
 
 ### [PENDIENTE] ARQ-003 — Puertos para que Application de Reparaciones no dependa de Eloquent ni de Laravel
 
@@ -122,3 +122,54 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Última actualización:** 2026-11-26
 - **Próximo paso:** pedir autorización junto con UI-002
 - **Evidencia actual:** Container propio usado en 20 archivos y 17 clases Registro*
+
+### [HECHO] ARQ-007 — Sacar Contactos, Roles y Permisos de Core a contextos propios
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-09, pedido del usuario del 2026-11-26 21:22
+- **Contexto propietario:** Contactos, Roles y Permisos
+- **Dependencias:** UI-007
+- **Alcance:** mover src/Core/Contactos, src/Core/Roles y src/Core/Permisos a src/Contactos, src/Roles y src/Permisos, cambiar el namespace Ventas\Core\<X> por Ventas\<X> en todo el proyecto, el prefijo de vistas de contactos y las pruebas que nombran esas rutas
+- **Fuera de alcance:** cambiar comportamiento, tablas, permisos o la conexión sistema_core; Usuarios (ARQ-002)
+- **Invariantes:** mismas URL, nombres de ruta, permisos y HTML; mismas tablas; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Contactos/**, src/Roles/**, src/Permisos/**, app/Providers/CoreServiceProvider.php, app/Providers/UiServiceProvider.php, routes/web.php, src/Auth, src/Configuracion, src/Core/Usuarios, tests que importan esas clases
+- **Criterios de aceptación:** ningún import de Ventas\Core\Contactos, Ventas\Core\Roles ni Ventas\Core\Permisos; src/Core ya no contiene esas carpetas; php artisan test sin fallas
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** ninguno
+- **Evidencia actual:** inventario del 2026-11-26: Contactos se usa desde 8 archivos fuera de su carpeta, Permisos desde 16 y Roles desde 11; no existen src/Contactos, src/Roles ni src/Permisos; las migraciones y la configuración no nombran estas clases. 2026-11-26 21:36: archivos copiados con respaldo en .respaldos-kit/2026-11-26-arq-007-008/; el usuario ejecutó git rm, composer dump-autoload y borró las carpetas vacías; php artisan test dio 318 pasadas y ninguna falla, incluida UbicacionUiTest «core no contiene contextos de negocio ni piezas sin uso»
+
+### [HECHO] ARQ-008 — Eliminar de Core las piezas sin ningún uso
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-09 y pedido del usuario del 2026-11-26 («eliminar los archivos viejos que no se usan»)
+- **Contexto propietario:** Core
+- **Dependencias:** UI-007
+- **Alcance:** eliminar src/Core/Auditoria, src/Core/Configuraciones, src/Core/Preferencias, src/Core/Sesiones, src/Core/Domain/Repositories/TransactionManager.php y src/Core/Infrastructure/Persistence/Mysql/PdoTransactionManager.php, con respaldo
+- **Fuera de alcance:** cualquier archivo que tenga al menos un uso
+- **Invariantes:** comportamiento sin cambios
+- **Contratos y archivos previstos:** los 7 archivos listados
+- **Criterios de aceptación:** ninguna referencia a esas clases en src, app, routes, tests, bootstrap ni config; php artisan test sin fallas
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** ninguno
+- **Evidencia actual:** búsqueda del 2026-11-26: AuditoriaRepository, ConfiguracionGlobalRepository, PreferenciaRepository, SesionRepository, LaravelSessionAdapter y PdoTransactionManager no se nombran en ningún otro archivo; TransactionManager solo lo nombra PdoTransactionManager. 2026-11-26 21:36: los 7 archivos se eliminaron junto con ARQ-007 (respaldo en .respaldos-kit/2026-11-26-arq-007-008/); 318 pasadas y ninguna falla
+
+### [HECHO] ARQ-009 — Mover los servicios de dominio de Core al contexto que los usa
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-26-09
+- **Contexto propietario:** Productos y Configuración
+- **Dependencias:** ARQ-007
+- **Alcance:** mover NombreBaseProductoStock (lo usan Productos y Stock) a src/Productos/Domain/Servicios y FormatoImpresionComprobante (formato de impresión de comprobantes) a src/Configuracion/Domain/Servicios; actualizar sus usos
+- **Fuera de alcance:** PresentacionVisual y OrdenamientoListado, que son ayudas técnicas sin reglas de negocio y quedan en Core
+- **Invariantes:** comportamiento sin cambios
+- **Contratos y archivos previstos:** src/Core/Domain/Servicios/*, src/Productos, src/Stock, src/Configuracion, src/Ventas, src/Presupuestos, src/CuentasCorrientes, src/Exportaciones, tests/Feature/Comprobantes
+- **Criterios de aceptación:** src/Core/Domain/Servicios solo conserva PresentacionVisual; php artisan test sin fallas
+- **Responsable:** Claude — chat session_01P8yBwf9UstV7mBHERn1Pzs
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-11-26
+- **Próximo paso:** ninguno
+- **Evidencia actual:** inventario del 2026-11-26 (usos por carpeta). Dueño de FormatoImpresionComprobante confirmado: Configuración guarda formato_impresion (MySQLConfiguracionRepository). Copiados NombreBaseProductoStock en src/Productos/Domain/Servicios y FormatoImpresionComprobante en src/Configuracion/Domain/Servicios; 9 archivos de Ventas, Presupuestos, Cuentas corrientes, Exportaciones, Productos, Stock y Configuración, y 2 pruebas, actualizados; respaldo en .respaldos-kit/2026-11-26-arq-009/. 2026-11-26 21:39: el usuario ejecutó git rm; php artisan test dio 318 pasadas y ninguna falla; src/Core/Domain/Servicios solo conserva PresentacionVisual

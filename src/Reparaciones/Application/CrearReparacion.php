@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ventas\Reparaciones\Application;
 
 use Illuminate\Support\Facades\Cache;
-use Ventas\Core\Contactos\Domain\Entidades\Contacto;
-use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
+use Ventas\Contactos\Domain\Entidades\Contacto;
+use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Reparaciones\Infrastructure\Models\EquipoReparacionModel;
 use Ventas\Reparaciones\Infrastructure\Models\EstadoReparacionModel;
 use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;

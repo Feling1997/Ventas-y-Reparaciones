@@ -4,28 +4,43 @@ declare(strict_types=1);
 
 namespace Ventas\Usuarios\Domain\Repositorios;
 
-use Ventas\Usuarios\Domain\Entidades\Usuario;
+use Ventas\Usuarios\Domain\Entidades\UsuarioCore;
 
 interface UsuarioRepository
 {
     /**
-     * @return Usuario[]
+     * @return UsuarioCore[]
      */
     public function listar(): array;
 
-    public function buscarPorId(int $id): ?Usuario;
+    /**
+     * @return UsuarioCore[]
+     */
+    public function listarParaActor(int $actorId): array;
 
-    public function buscarPorUsuario(string $usuario): ?Usuario;
+    public function buscarPorId(int $id): ?UsuarioCore;
 
-    public function existeUsuario(string $usuario, ?int $exceptoId = null): bool;
+    public function buscarPorLegacyId(int $legacyId): ?UsuarioCore;
 
-    public function guardar(Usuario $usuario): Usuario;
+    public function autenticarSistema(string $usuario, string $clave): ?UsuarioCore;
 
-    public function actualizar(Usuario $usuario): void;
+    public function guardar(array $datos, int $actorId): UsuarioCore;
 
-    public function actualizarClave(int $id, string $claveHash): void;
+    public function cambiarEstado(int $id, bool $activo, int $actorId): bool;
 
-    public function eliminar(int $id): void;
+    public function eliminar(int $id, int $actorId): bool;
 
-    public function tieneVentasAsociadas(int $id): bool;
+    public function cambiarClave(
+        int $id,
+        string $claveActual,
+        string $clave,
+        string $confirmacion,
+        int $actorId
+    ): bool;
+
+    public function asignarRol(int $usuarioId, int $rolId): bool;
+
+    public function sincronizarLegacy(array $usuarioSesion, int $rolId): UsuarioCore;
+
+    public function asegurarUsuarioTecnico(): void;
 }

@@ -7,9 +7,9 @@ namespace Tests\Unit\Core\Permisos;
 use PHPUnit\Framework\TestCase;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Permisos\Application\ActivarPermisoRol;
-use Ventas\Core\Permisos\Domain\Entidades\Permiso;
-use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
+use Ventas\Permisos\Application\ActivarPermisoRol;
+use Ventas\Permisos\Domain\Entidades\Permiso;
+use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
 
 final class ActivarPermisoRolTest extends TestCase
 {

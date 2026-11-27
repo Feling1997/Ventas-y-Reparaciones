@@ -20,7 +20,7 @@ use Illuminate\View\View;
 use InvalidArgumentException;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
 use Ventas\Exportaciones\Application\GenerarReporteExportacion;

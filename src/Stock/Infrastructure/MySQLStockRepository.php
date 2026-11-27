@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Stock\Infrastructure;
 
 use PDO;
-use Ventas\Core\Domain\Servicios\NombreBaseProductoStock;
+use Ventas\Productos\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Stock\Domain\Entidades\Stock;
 use Ventas\Stock\Domain\Repositorios\StockRepository;

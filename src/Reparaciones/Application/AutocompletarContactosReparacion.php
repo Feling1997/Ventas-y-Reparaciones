@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Core\Contactos\Domain\Entidades\Contacto;
-use Ventas\Core\Contactos\Domain\Repositorios\ContactoRepository;
+use Ventas\Contactos\Domain\Entidades\Contacto;
+use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
 
 final class AutocompletarContactosReparacion
 {

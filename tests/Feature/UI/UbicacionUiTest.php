@@ -98,16 +98,16 @@ final class UbicacionUiTest extends TestCase
             ],
             'contactos' => [
                 'contactos::index',
-                'src/Core/Contactos/UI/Views/index.blade.php',
+                'src/Contactos/UI/Views/index.blade.php',
                 'contactos.index',
-                'Ventas\\Core\\Contactos\\UI\\Http\\Controllers\\ContactosController',
+                'Ventas\\Contactos\\UI\\Http\\Controllers\\ContactosController',
                 'resources/views/contactos/index.blade.php',
             ],
             'usuarios' => [
                 'usuarios::index',
-                'src/Core/Usuarios/UI/Views/index.blade.php',
+                'src/Usuarios/UI/Views/index.blade.php',
                 'usuarios.index',
-                'Ventas\\Core\\Usuarios\\UI\\Http\\Controllers\\UsuariosController',
+                'Ventas\\Usuarios\\UI\\Http\\Controllers\\UsuariosController',
                 'resources/views/usuarios/index.blade.php',
             ],
             'auth-login' => [
@@ -308,8 +308,8 @@ final class UbicacionUiTest extends TestCase
     {
         $clases = [
             'Ventas\\Auth\\UI\\Http\\Middleware\\VerificarAutenticacionSistema' => 'app/Http/Middleware/VerificarAutenticacionSistema.php',
-            'Ventas\\Core\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoSistema' => 'app/Http/Middleware/VerificarPermisoSistema.php',
-            'Ventas\\Core\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoRutaSistema' => 'app/Http/Middleware/VerificarPermisoRutaSistema.php',
+            'Ventas\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoSistema' => 'app/Http/Middleware/VerificarPermisoSistema.php',
+            'Ventas\\Permisos\\UI\\Http\\Middleware\\VerificarPermisoRutaSistema' => 'app/Http/Middleware/VerificarPermisoRutaSistema.php',
             'Ventas\\Auth\\UI\\Http\\Requests\\LoginRequest' => 'app/Http/Requests/Auth/LoginRequest.php',
         ];
 
@@ -317,5 +317,36 @@ final class UbicacionUiTest extends TestCase
             self::assertTrue(class_exists($clase), "No existe {$clase}");
             self::assertFileDoesNotExist(base_path($archivoViejo), "Quedó el archivo viejo {$archivoViejo}");
         }
+    }
+
+    public function test_core_no_contiene_contextos_de_negocio_ni_piezas_sin_uso(): void
+    {
+        $retirados = [
+            'src/Core/Contactos',
+            'src/Core/Roles',
+            'src/Core/Permisos',
+            'src/Core/Auditoria',
+            'src/Core/Configuraciones',
+            'src/Core/Preferencias',
+            'src/Core/Sesiones',
+            'src/Core/Usuarios',
+        ];
+
+        foreach ($retirados as $carpeta) {
+            self::assertDirectoryDoesNotExist(base_path($carpeta), "Quedó la carpeta {$carpeta}");
+        }
+
+        self::assertFileDoesNotExist(base_path('src/Core/Domain/Repositories/TransactionManager.php'));
+        self::assertFileDoesNotExist(base_path('src/Core/Infrastructure/Persistence/Mysql/PdoTransactionManager.php'));
+        self::assertFileDoesNotExist(base_path('src/Core/Domain/Servicios/NombreBaseProductoStock.php'));
+        self::assertFileDoesNotExist(base_path('src/Core/Domain/Servicios/FormatoImpresionComprobante.php'));
+        self::assertTrue(class_exists('Ventas\\Productos\\Domain\\Servicios\\NombreBaseProductoStock'));
+        self::assertTrue(class_exists('Ventas\\Configuracion\\Domain\\Servicios\\FormatoImpresionComprobante'));
+        self::assertTrue(class_exists('Ventas\\Contactos\\Application\\BuscarContacto'));
+        self::assertTrue(class_exists('Ventas\\Roles\\Application\\GuardarRol'));
+        self::assertTrue(class_exists('Ventas\\Permisos\\Application\\VerificarPermisoSistema'));
+        self::assertTrue(class_exists('Ventas\\Usuarios\\Application\\GuardarUsuarioCore'));
+        self::assertTrue(interface_exists('Ventas\\Usuarios\\Domain\\Repositorios\\UsuarioRepository'));
+        self::assertTrue(interface_exists('Ventas\\Usuarios\\Domain\\Repositorios\\UsuarioLegacyRepository'));
     }
 }

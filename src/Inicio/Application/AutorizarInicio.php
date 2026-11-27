@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ventas\Inicio\Application;
 
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
-use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 final class AutorizarInicio
 {

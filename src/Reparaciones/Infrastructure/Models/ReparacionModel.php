@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Ventas\Core\Contactos\Infrastructure\Models\ContactoModel;
+use Ventas\Contactos\Infrastructure\Models\ContactoModel;
 
 final class ReparacionModel extends Model
 {

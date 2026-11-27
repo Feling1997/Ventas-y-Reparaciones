@@ -999,7 +999,7 @@
     $estadoFuncionalidades = app(\Ventas\Configuracion\Application\EstadoFuncionalidades::class);
     $usuarioIdSesion = (int) ($usuarioSesion['id'] ?? 0);
     $esSistema = $usuarioIdSesion > 0
-        && app(\Ventas\Core\Usuarios\Application\VerificarUsuarioSistema::class)->ejecutar($usuarioIdSesion);
+        && app(\Ventas\Usuarios\Application\VerificarUsuarioSistema::class)->ejecutar($usuarioIdSesion);
     $esAdminInterno = $esSistema;
     $puedeVer = static function (
         ?string $permiso,
@@ -1019,7 +1019,7 @@
 
         if (!$permitido && !$soloSistema && $habilitada && isset($usuarioSesion['id']) && $permiso !== null) {
             try {
-                $permitido = app(\Ventas\Core\Permisos\Application\VerificarPermisoSistema::class)
+                $permitido = app(\Ventas\Permisos\Application\VerificarPermisoSistema::class)
                     ->ejecutar((int) $usuarioSesion['id'], (string) $permiso);
             } catch (\Throwable) {
                 $permitido = false;

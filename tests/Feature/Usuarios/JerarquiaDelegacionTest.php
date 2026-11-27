@@ -9,10 +9,10 @@ use RuntimeException;
 use Tests\TestCase;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Permisos\Domain\Repositorios\PermisoRepository;
-use Ventas\Core\Roles\Infrastructure\Models\RolModel;
-use Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel;
-use Ventas\Core\Usuarios\Infrastructure\Repositories\EloquentUsuarioCoreRepository;
+use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
+use Ventas\Roles\Infrastructure\Models\RolModel;
+use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
+use Ventas\Usuarios\Infrastructure\Repositories\EloquentUsuarioCoreRepository;
 
 final class JerarquiaDelegacionTest extends TestCase
 {

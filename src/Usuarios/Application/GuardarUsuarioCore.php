@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ventas\Usuarios\Application;
+
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
+
+final class GuardarUsuarioCore
+{
+    public function __construct(private readonly UsuarioRepository $usuarioRepository)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $datos
+     * @return array<string, mixed>
+     */
+    public function ejecutar(array $datos, int $actorId): array
+    {
+        $usuario = $this->usuarioRepository->guardar($datos, $actorId);
+        $respuesta = ['ok' => true, 'usuario' => $usuario->comoArray()];
+
+        return $respuesta;
+    }
+}

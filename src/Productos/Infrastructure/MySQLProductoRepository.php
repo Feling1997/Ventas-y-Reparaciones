@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Productos\Infrastructure;
 
 use PDO;
-use Ventas\Core\Domain\Servicios\NombreBaseProductoStock;
+use Ventas\Productos\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Productos\Domain\Entidades\Producto;
 use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 

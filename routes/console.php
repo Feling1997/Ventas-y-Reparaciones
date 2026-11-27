@@ -6,9 +6,9 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Ventas\Backups\Application\ProgramarBackupDiario;
-use Ventas\Core\Usuarios\Application\InicializarRbacSistema;
-use Ventas\Core\Usuarios\Application\RestablecerAccesoAdministrador;
-use Ventas\Core\Usuarios\Infrastructure\Repositories\EloquentAccesoAdministradorRepository;
+use Ventas\Usuarios\Application\InicializarRbacSistema;
+use Ventas\Usuarios\Application\RestablecerAccesoAdministrador;
+use Ventas\Usuarios\Infrastructure\Repositories\EloquentAccesoAdministradorRepository;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Ventas\Auth\Application;
 
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioLegacyRepository;
 
 final class AutenticarUsuario
 {
     public function __construct(
-        private readonly UsuarioRepository $usuarioRepository,
+        private readonly UsuarioLegacyRepository $usuarioRepository,
         private readonly SesionAuthRepository $sesionAuthRepository
     ) {
     }

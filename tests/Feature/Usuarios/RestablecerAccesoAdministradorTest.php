@@ -7,8 +7,8 @@ namespace Tests\Feature\Usuarios;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
-use Ventas\Core\Usuarios\Infrastructure\Models\UsuarioCoreModel;
-use Ventas\Core\Usuarios\Infrastructure\Repositories\EloquentAccesoAdministradorRepository;
+use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
+use Ventas\Usuarios\Infrastructure\Repositories\EloquentAccesoAdministradorRepository;
 
 final class RestablecerAccesoAdministradorTest extends TestCase
 {

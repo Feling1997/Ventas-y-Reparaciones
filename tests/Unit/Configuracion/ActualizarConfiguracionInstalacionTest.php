@@ -11,9 +11,9 @@ use Ventas\Configuracion\Application\ActualizarConfiguracionAcceso;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
-use Ventas\Core\Usuarios\Domain\Entidades\UsuarioCore;
-use Ventas\Core\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Domain\Entidades\UsuarioCore;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 use Ventas\Stock\Domain\Repositorios\StockRepository;
 
 final class ActualizarConfiguracionInstalacionTest extends TestCase

@@ -14,7 +14,7 @@ use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
 use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Configuracion\Domain\Excepciones\StockGeneralConDependencias;
-use Ventas\Core\Domain\Servicios\FormatoImpresionComprobante;
+use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Monedas\Application\ObtenerCatalogoMonedas;
 

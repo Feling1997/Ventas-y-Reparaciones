@@ -22,8 +22,8 @@ Relevado en INI-002 el 2026-11-26. El detalle, con los datos medidos, está en e
 
 - **Estado actual:** 22 carpetas de contexto en `src/` con el namespace `Ventas\<Contexto>`. Domain no tiene dependencias de framework. Hay 27 casos de uso de Application con dependencias de Laravel o de su propia infraestructura, sobre todo en Reparaciones. La UI está en `app/Http` y `resources/views`.
 - **Contextos y propiedad de datos:** tabla de la sección 6 del informe. Cada tabla tiene un único contexto dueño. Las escrituras en tablas ajenas de la sección 5 son deuda que se resuelve con contratos (ARQ-005).
-- **Núcleo compartido:** `Core` (transacciones, presentación visual, persistencia base y UI compartida en `src/Core/UI/`, según [DEC-2026-11-26-06](../decisiones/DEC-2026-11-26-06.md)). `Monedas\Domain\Valores\ContextoMonetario` se usa como lenguaje publicado monetario.
-- **Identidad:** una sola fuente de usuarios, `Core/Usuarios` ([DEC-2026-11-26-07](../decisiones/DEC-2026-11-26-07.md)).
+- **Núcleo compartido:** `Core`, solo técnico y sin reglas de negocio: contenedor, conexión a la base, ayudas de presentación y listados, y UI compartida en `src/Core/UI/` ([DEC-2026-11-26-06](../decisiones/DEC-2026-11-26-06.md) y [DEC-2026-11-26-09](../decisiones/DEC-2026-11-26-09.md)). `Monedas\Domain\Valores\ContextoMonetario` se usa como lenguaje publicado monetario.
+- **Identidad y acceso:** contextos propios `Usuarios` (única fuente de usuarios), `Roles`, `Permisos` y `Auth`; `Contactos` también es un contexto propio ([DEC-2026-11-26-09](../decisiones/DEC-2026-11-26-09.md)).
 - **Consultas de solo lectura:** Estadísticas, Exportaciones e Inicio pueden leer tablas de varios contextos, pero no escriben en ninguna.
 - **Transacciones entre contextos:** se coordinan con `Core\Domain\Repositories\TransactionManager`, porque todas las conexiones usan la base física `sistema_ventas`.
 - **UI:** `src/<Contexto>/UI/{Livewire,Views}` y `src/Core/UI/`, registradas por provider (UI-002).

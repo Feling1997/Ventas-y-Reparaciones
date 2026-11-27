@@ -8,9 +8,9 @@ use PDO;
 use RuntimeException;
 use Ventas\Usuarios\Domain\Entidades\PermisosUsuario;
 use Ventas\Usuarios\Domain\Entidades\Usuario;
-use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioLegacyRepository;
 
-final class MySQLUsuarioRepository implements UsuarioRepository
+final class MySQLUsuarioRepository implements UsuarioLegacyRepository
 {
     public function __construct(private readonly PDO $pdo)
     {

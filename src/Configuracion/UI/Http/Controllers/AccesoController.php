@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 use Ventas\Configuracion\Application\ActualizarConfiguracionAcceso;
 use Ventas\Configuracion\Application\ConsultarConfiguracionAcceso;
-use Ventas\Core\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 final class AccesoController
 {

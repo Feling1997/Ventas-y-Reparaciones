@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 // Si la vista todavía no se movió, se usa resources/views.
 const CONTEXTOS = {
     sistema: 'Sistema', instalacion: 'Instalacion', backups: 'Backups', estadisticas: 'Estadisticas',
-    exportaciones: 'Exportaciones', inicio: 'Inicio', contactos: 'Core/Contactos', usuarios: 'Core/Usuarios',
+    exportaciones: 'Exportaciones', inicio: 'Inicio', contactos: 'Contactos', usuarios: 'Usuarios',
     auth: 'Auth', configuracion: 'Configuracion', clientes: 'Clientes', presupuestos: 'Presupuestos',
     'cuentas-corrientes': 'CuentasCorrientes', stock: 'Stock', productos: 'Productos',
     reparaciones: 'Reparaciones', ventas: 'Ventas',
