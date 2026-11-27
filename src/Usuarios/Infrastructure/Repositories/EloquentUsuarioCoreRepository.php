@@ -11,6 +11,8 @@ use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
 use Ventas\Permisos\Infrastructure\Models\PermisoModel;
 use Ventas\Roles\Infrastructure\Models\RolModel;
+use Ventas\Usuarios\Domain\Entidades\CredencialesUsuario;
+use Ventas\Usuarios\Domain\Entidades\PermisosUsuario;
 use Ventas\Usuarios\Domain\Entidades\UsuarioCore;
 use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
@@ -593,5 +595,47 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
         }
 
         return $normalizados;
+    }
+
+    public function buscarCredencialesPorUsuario(string $usuario): ?CredencialesUsuario
+    {
+        $credenciales = null;
+        $modelo = UsuarioCoreModel::query()->where('usuario', $usuario)->first();
+
+        if ($modelo instanceof UsuarioCoreModel) {
+            $clave = $modelo->getRawOriginal('clave');
+            $credenciales = new CredencialesUsuario(
+                (int) $modelo->getRawOriginal('id'),
+                (string) $modelo->getRawOriginal('usuario'),
+                $clave !== null ? (string) $clave : null,
+                (string) $modelo->getRawOriginal('rol'),
+                (int) $modelo->getRawOriginal('activo') === 1,
+                PermisosUsuario::desdeLegacy($this->permisosDeSesion($modelo->getRawOriginal('permisos')))
+            );
+        }
+
+        return $credenciales;
+    }
+
+    /**
+     * Misma lectura que hacía el repositorio PDO histórico de la columna permisos.
+     *
+     * @return string[]
+     */
+    private function permisosDeSesion(mixed $valor): array
+    {
+        $permisos = [];
+
+        if (is_array($valor)) {
+            $permisos = array_values(array_filter(array_map('strval', $valor)));
+        } else {
+            $datos = json_decode((string) $valor, true);
+
+            if (is_array($datos)) {
+                $permisos = array_values(array_filter(array_map('strval', $datos)));
+            }
+        }
+
+        return $permisos;
     }
 }

@@ -22,7 +22,6 @@ use Ventas\Monedas\Infrastructure\RegistroMonedas;
 use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
 use Ventas\Productos\Infrastructure\RegistroProductos;
 use Ventas\Stock\Infrastructure\RegistroStock;
-use Ventas\Usuarios\Infrastructure\RegistroUsuarios;
 use Ventas\Ventas\Infrastructure\RegistroVentas;
 
 final class SistemaVentasServiceProvider extends ServiceProvider
@@ -35,7 +34,6 @@ final class SistemaVentasServiceProvider extends ServiceProvider
             RegistroAuth::registrar($container);
             RegistroListasPrecios::registrar($container);
             RegistroMonedas::registrar($container);
-            RegistroUsuarios::registrar($container);
             RegistroClientes::registrar($container);
             RegistroProductos::registrar($container);
             RegistroStock::registrar($container);

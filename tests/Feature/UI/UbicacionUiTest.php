@@ -347,6 +347,8 @@ final class UbicacionUiTest extends TestCase
         self::assertTrue(class_exists('Ventas\\Permisos\\Application\\VerificarPermisoSistema'));
         self::assertTrue(class_exists('Ventas\\Usuarios\\Application\\GuardarUsuarioCore'));
         self::assertTrue(interface_exists('Ventas\\Usuarios\\Domain\\Repositorios\\UsuarioRepository'));
-        self::assertTrue(interface_exists('Ventas\\Usuarios\\Domain\\Repositorios\\UsuarioLegacyRepository'));
+        self::assertFalse(interface_exists('Ventas\\Usuarios\\Domain\\Repositorios\\UsuarioLegacyRepository'));
+        self::assertFileDoesNotExist(base_path('src/Usuarios/Infrastructure/MySQLUsuarioRepository.php'));
+        self::assertFileDoesNotExist(base_path('src/Usuarios/Domain/Entidades/Usuario.php'));
     }
 }

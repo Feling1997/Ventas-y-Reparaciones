@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ventas\Auth\Infrastructure;
 
 use PDO;
-use Ventas\Auth\Application\AutenticarUsuario;
 use Ventas\Auth\Application\CerrarSesionAuth;
 use Ventas\Auth\Application\IniciarSesionAuth;
 use Ventas\Auth\Application\ObtenerSesionActual;
@@ -13,8 +12,6 @@ use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Core\Infrastructure\Config\DatabaseConfig;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\Infrastructure\Persistence\Mysql\PdoConnectionFactory;
-use Ventas\Usuarios\Domain\Repositorios\UsuarioLegacyRepository;
-use Ventas\Usuarios\Infrastructure\MySQLUsuarioRepository;
 
 final class RegistroAuth
 {
@@ -32,13 +29,7 @@ final class RegistroAuth
             $container->singleton(PDO::class, fn (Container $container): PDO => $container->get(PdoConnectionFactory::class)->create());
         }
 
-        if (!$container->has(UsuarioLegacyRepository::class)) {
-            $container->singleton(UsuarioLegacyRepository::class, fn (Container $container): UsuarioLegacyRepository => new MySQLUsuarioRepository($container->get(PDO::class)));
-        }
-
         $container->singleton(SesionAuthRepository::class, fn (): SesionAuthRepository => new SesionPhpAuthRepository());
-
-        $container->bind(AutenticarUsuario::class, fn (Container $container): AutenticarUsuario => new AutenticarUsuario($container->get(UsuarioLegacyRepository::class), $container->get(SesionAuthRepository::class)));
 
         $container->bind(ObtenerSesionActual::class, fn (Container $container): ObtenerSesionActual => new ObtenerSesionActual($container->get(SesionAuthRepository::class)));
 

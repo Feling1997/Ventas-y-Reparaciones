@@ -28,12 +28,11 @@ final class LoginController
     public function store(
         LoginRequest $request,
         Container $container,
+        AutenticarUsuario $autenticarUsuario,
         InicializarRbacSistema $inicializarRbac,
         SincronizarUsuarioLegacy $sincronizarUsuarioLegacy,
         ResolverRutaInicial $resolverRutaInicial
     ): RedirectResponse {
-        /** @var AutenticarUsuario $autenticarUsuario */
-        $autenticarUsuario = $container->get(AutenticarUsuario::class);
         $resultado = $autenticarUsuario->ejecutar(
             (string) $request->validated('usuario'),
             (string) $request->validated('clave')

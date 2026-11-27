@@ -27,8 +27,7 @@ use Ventas\Inicio\Infrastructure\RutasInicio;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Domain\Repositorios\MonedaRepository;
 use Ventas\Usuarios\Domain\Entidades\PermisosUsuario;
-use Ventas\Usuarios\Domain\Entidades\Usuario;
-use Ventas\Usuarios\Domain\Repositorios\UsuarioLegacyRepository;
+use Ventas\Usuarios\Domain\Entidades\CredencialesUsuario;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
 use Ventas\Ventas\Infrastructure\MySQLVentaRepository;
 
@@ -54,6 +53,7 @@ final class InicioTest extends TestCase
         $usuarios = $this->createMock(UsuarioRepository::class);
         $usuarios->method('buscarPorId')->willReturnCallback(fn (): UsuarioCore => $this->usuario($this->tecnico));
         $usuarios->method('autenticarSistema')->willReturnCallback(fn (): UsuarioCore => $this->usuario(true));
+        $usuarios->method('buscarCredencialesPorUsuario')->willReturn(new CredencialesUsuario(21, 'operador', password_hash('fixture-clave', PASSWORD_BCRYPT), 'VENDEDOR', true, PermisosUsuario::ninguno()));
         $this->app->instance(UsuarioRepository::class, $usuarios);
         $permisos = $this->createMock(PermisoRepository::class);
         $permisos->method('usuarioTienePermiso')->willReturnCallback(fn (int $id, string $permiso): bool => in_array($permiso, $this->permisos, true));
@@ -72,9 +72,6 @@ final class InicioTest extends TestCase
         $this->container->instance(ConfiguracionRepository::class, $configuracion);
         $this->container->instance(SesionAuthRepository::class, $sesiones);
         $this->container->instance(PDO::class, new PDO('sqlite::memory:'));
-        $legacy = $this->createMock(UsuarioLegacyRepository::class);
-        $legacy->method('buscarPorUsuario')->willReturn(new Usuario(21, 'operador', password_hash('fixture-clave', PASSWORD_BCRYPT), 'VENDEDOR', true, PermisosUsuario::ninguno()));
-        $this->container->instance(UsuarioLegacyRepository::class, $legacy);
         $formateador = new FormateadorMoneda($this->createMock(MonedaRepository::class));
         $this->app->instance(FormateadorMoneda::class, $formateador);
         $this->resumen = $this->createMock(ResumenInicioRepository::class);

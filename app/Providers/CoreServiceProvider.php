@@ -30,6 +30,7 @@ use Ventas\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Usuarios\Application\ListarPanelUsuarios;
 use Ventas\Usuarios\Application\SincronizarUsuarioLegacy;
 use Ventas\Usuarios\Application\VerificarUsuarioSistema;
+use Ventas\Auth\Application\AutenticarUsuario;
 use Ventas\Auth\Application\IniciarAccesoAdministrativo;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
@@ -70,6 +71,12 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(VerificarPermisoSistema::class);
         $this->app->bind(SincronizarUsuarioLegacy::class);
         $this->app->bind(VerificarUsuarioSistema::class);
+        $this->app->bind(AutenticarUsuario::class, function ($aplicacion): AutenticarUsuario {
+            return new AutenticarUsuario(
+                $aplicacion->make(UsuarioRepository::class),
+                $aplicacion->make(Container::class)->get(SesionAuthRepository::class)
+            );
+        });
         $this->app->bind(IniciarAccesoAdministrativo::class, function ($aplicacion): IniciarAccesoAdministrativo {
             return new IniciarAccesoAdministrativo(
                 $aplicacion->make(UsuarioRepository::class),

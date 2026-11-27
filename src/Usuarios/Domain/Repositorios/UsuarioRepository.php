@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Usuarios\Domain\Repositorios;
 
+use Ventas\Usuarios\Domain\Entidades\CredencialesUsuario;
 use Ventas\Usuarios\Domain\Entidades\UsuarioCore;
 
 interface UsuarioRepository
@@ -23,6 +24,8 @@ interface UsuarioRepository
     public function buscarPorLegacyId(int $legacyId): ?UsuarioCore;
 
     public function autenticarSistema(string $usuario, string $clave): ?UsuarioCore;
+
+    public function buscarCredencialesPorUsuario(string $usuario): ?CredencialesUsuario;
 
     public function guardar(array $datos, int $actorId): UsuarioCore;
 

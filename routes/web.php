@@ -36,7 +36,7 @@ use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
 use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
 use Ventas\Productos\Infrastructure\RegistroProductos;
 use Ventas\Stock\Infrastructure\RegistroStock;
-use Ventas\Usuarios\Infrastructure\RegistroUsuarios;
+use Ventas\Usuarios\Application\GuardarUsuarioCore;
 use Ventas\Ventas\Infrastructure\RegistroVentas;
 
 Route::get('/', function (Request $request, ResolverRutaInicial $resolverRutaInicial) {
@@ -56,7 +56,7 @@ Route::get('/estado-modulos', function (Container $container) {
     return response()->json([
         'laravel' => 'ok',
         'container' => $container instanceof Container ? 'ok' : 'error',
-        'usuarios' => class_exists(RegistroUsuarios::class),
+        'usuarios' => class_exists(GuardarUsuarioCore::class),
         'clientes' => class_exists(RegistroClientes::class),
         'productos' => class_exists(RegistroProductos::class),
         'stock' => class_exists(RegistroStock::class),

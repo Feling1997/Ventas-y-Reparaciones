@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Ventas\Auth\Application;
 
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Usuarios\Domain\Repositorios\UsuarioLegacyRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class AutenticarUsuario
 {
     public function __construct(
-        private readonly UsuarioLegacyRepository $usuarioRepository,
+        private readonly UsuarioRepository $usuarioRepository,
         private readonly SesionAuthRepository $sesionAuthRepository
     ) {
     }
@@ -28,7 +28,7 @@ final class AutenticarUsuario
         if ($usuarioNormalizado === '' || $claveNormalizada === '') {
             $resultado['error'] = 'Completa usuario o contrasena';
         } else {
-            $usuarioEncontrado = $this->usuarioRepository->buscarPorUsuario($usuarioNormalizado);
+            $usuarioEncontrado = $this->usuarioRepository->buscarCredencialesPorUsuario($usuarioNormalizado);
 
             if ($usuarioEncontrado === null) {
                 $resultado['error'] = 'Usuario o contrasena incorrectos';
