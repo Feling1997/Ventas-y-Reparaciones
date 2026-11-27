@@ -7,13 +7,14 @@ namespace Ventas\Core\UI\Navegacion;
 /**
  * Menú lateral del layout Tailwind (UI-001). Conserva las mismas secciones, enlaces y permisos
  * que el layout AdminLTE actual; solo cambia la presentación.
+ * 'spa' => true marca las pantallas ya migradas a Livewire: sus enlaces navegan sin recargar (DEC-2026-11-27-01).
  */
 final class MenuNavegacion
 {
     /**
      * @param callable(array<string, mixed>): bool $puedeVerAccion
      * @param callable(string): bool $estaActiva recibe el patrón 'match' de la acción
-     * @return array{nombre: string, secciones: list<array{id: string, label: string, activa: bool, grupos: list<array{label: ?string, acciones: list<array{label: string, url: string, activa: bool}>}>}>}
+     * @return array{nombre: string, secciones: list<array{id: string, label: string, activa: bool, grupos: list<array{label: ?string, acciones: list<array{label: string, url: string, activa: bool, spa: bool}>}>}>}
      */
     public function construir(bool $esReparaciones, bool $esAdminInterno, callable $puedeVerAccion, callable $estaActiva): array
     {
@@ -56,7 +57,7 @@ final class MenuNavegacion
 
     /**
      * @param array<string, mixed> $seccion
-     * @return list<array{label: ?string, acciones: list<array{label: string, url: string, activa: bool}>}>
+     * @return list<array{label: ?string, acciones: list<array{label: string, url: string, activa: bool, spa: bool}>}>
      */
     private function filtrarGrupos(array $seccion, callable $puedeVerAccion, callable $estaActiva): array
     {
@@ -81,6 +82,7 @@ final class MenuNavegacion
                         'label' => (string) $accion['label'],
                         'url' => (string) $accion['url'],
                         'activa' => $estaActiva((string) $accion['match']),
+                        'spa' => (bool) ($accion['spa'] ?? false),
                     ];
                 }
             }
@@ -166,11 +168,11 @@ final class MenuNavegacion
                     [
                         'label' => 'Negocio',
                         'actions' => [
-                            ['label' => 'Funcionalidades', 'url' => route('configuracion.funcionalidades.index'), 'match' => 'configuracion/funcionalidades*', 'permiso' => null, 'solo_sistema' => true],
-                            ['label' => 'Acceso', 'url' => route('configuracion.acceso.index'), 'match' => 'configuracion/acceso*', 'permiso' => null, 'solo_sistema' => true, 'acceso_local' => true],
+                            ['label' => 'Funcionalidades', 'url' => route('configuracion.funcionalidades.index'), 'match' => 'configuracion/funcionalidades*', 'permiso' => null, 'solo_sistema' => true, 'spa' => true],
+                            ['label' => 'Acceso', 'url' => route('configuracion.acceso.index'), 'match' => 'configuracion/acceso*', 'permiso' => null, 'solo_sistema' => true, 'acceso_local' => true, 'spa' => true],
                             ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'permiso' => 'usuarios.ver'],
                             ['label' => 'Datos del negocio', 'url' => url('/configuracion/ventas'), 'match' => 'configuracion/ventas*', 'permiso' => 'configuracion.negocio'],
-                            ['label' => 'Monedas', 'url' => url('/configuracion/monedas'), 'match' => 'configuracion/monedas*', 'permiso' => 'configuracion.monedas'],
+                            ['label' => 'Monedas', 'url' => url('/configuracion/monedas'), 'match' => 'configuracion/monedas*', 'permiso' => 'configuracion.monedas', 'spa' => true],
                         ],
                     ],
                 ],

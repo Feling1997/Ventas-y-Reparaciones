@@ -173,8 +173,7 @@ function llamada(vista, indice) {
 
 const muestras = [
     ['productos/index', 2], ['stock/index', 4], ['clientes/index', 2], ['contactos/index', 1],
-    ['ventas/nueva', 0], ['configuracion/index', 0], ['configuracion/ventas', 0], ['configuracion/acceso', 0],
-    ['configuracion/funcionalidades', 0], ['configuracion/monedas', 0], ['reparaciones/configuracion', 0],
+    ['ventas/nueva', 0], ['configuracion/ventas', 0], ['reparaciones/configuracion', 0],
     ['reparaciones/index', 1], ['reparaciones/equipos', 0], ['cuentas-corrientes/index', 2],
     ['cuentas-corrientes/recibos', 0], ['usuarios/index', 0], ['instalacion/index', 0], ['backups/index', 0],
 ];

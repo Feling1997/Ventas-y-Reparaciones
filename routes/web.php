@@ -6,9 +6,6 @@ use Ventas\Auth\UI\Http\Controllers\AccesoAdministrativoController;
 use Ventas\Backups\UI\Http\Controllers\BackupsController;
 use Ventas\Clientes\UI\Http\Controllers\ClientesController;
 use Ventas\Configuracion\UI\Http\Controllers\ConfiguracionController;
-use Ventas\Configuracion\UI\Http\Controllers\AccesoController;
-use Ventas\Configuracion\UI\Http\Controllers\FuncionalidadesController;
-use Ventas\Monedas\UI\Http\Controllers\MonedasController;
 use Ventas\Contactos\UI\Http\Controllers\ContactosController;
 use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
 use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
@@ -89,12 +86,6 @@ Route::get('/acceso-administrativo', [AccesoAdministrativoController::class, 'cr
 Route::post('/acceso-administrativo', [AccesoAdministrativoController::class, 'store'])
     ->middleware(VerificarAutenticacionSistema::class)
     ->name('acceso.administrativo.store');
-Route::get('/configuracion/acceso', [AccesoController::class, 'index'])
-    ->middleware(VerificarAutenticacionSistema::class)
-    ->name('configuracion.acceso.index');
-Route::put('/configuracion/acceso', [AccesoController::class, 'update'])
-    ->middleware(VerificarAutenticacionSistema::class)
-    ->name('configuracion.acceso.update');
 Route::middleware([VerificarAutenticacionSistema::class, VerificarPermisoRutaSistema::class])->group(function (): void {
 Route::get('/inicio', InicioController::class)->name('inicio.index');
 Route::get('/usuarios', [UsuariosController::class, 'index'])
@@ -305,26 +296,6 @@ Route::get('/configuracion/ventas/imagen', [ConfiguracionController::class, 'ima
 Route::post('/configuracion/ventas', [ConfiguracionController::class, 'guardarVentas'])
     ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.negocio')
     ->name('configuracion.ventas.guardar');
-Route::get('/configuracion/funcionalidades', [FuncionalidadesController::class, 'index'])
-    ->name('configuracion.funcionalidades.index');
-Route::put('/configuracion/funcionalidades', [FuncionalidadesController::class, 'update'])
-    ->name('configuracion.funcionalidades.update');
-Route::get('/configuracion', [ConfiguracionController::class, 'index'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
-    ->name('configuracion.index');
-Route::post('/configuracion', [ConfiguracionController::class, 'guardar'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
-    ->name('configuracion.guardar');
-Route::get('/configuracion/monedas', [MonedasController::class, 'index'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
-    ->name('configuracion.monedas.index');
-Route::post('/configuracion/monedas', [MonedasController::class, 'store'])
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
-    ->name('configuracion.monedas.store');
-Route::put('/configuracion/monedas/{moneda}', [MonedasController::class, 'update'])
-    ->whereNumber('moneda')
-    ->middleware(VerificarPermisoSistemaMiddleware::class.':configuracion.monedas')
-    ->name('configuracion.monedas.update');
 Route::get('/reparaciones/contactos', [ReparacionesController::class, 'contactos'])->name('reparaciones.contactos');
 Route::delete('/reparaciones/contactos/{id}/sugerencia', [ReparacionesController::class, 'ocultarContacto'])
     ->whereNumber('id')

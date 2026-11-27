@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Ventas\Auth\UI\Http\Middleware\VerificarAutenticacionSistema;
 use Ventas\Core\UI\Navegacion\ComposicionLayout;
+use Ventas\Permisos\UI\Http\Middleware\VerificarPermisoRutaSistema;
+use Ventas\Permisos\UI\Http\Middleware\VerificarPermisoSistema;
 
 /**
  * Composición de la UI por contexto (DEC-2026-11-26-03, DEC-2026-11-26-04 y DEC-2026-11-26-06; UI-002).
@@ -19,6 +22,8 @@ use Ventas\Core\UI\Navegacion\ComposicionLayout;
  * - los componentes Livewire de UI/Livewire (namespace Ventas\<Contexto>\UI\Livewire): <livewire:<prefijo>::componente />;
  * - las rutas de UI/rutas.php, si existe, dentro del grupo web (allí se usa Route::livewire).
  * La UI compartida (layout y componentes anónimos <x-...>) vive en src/Core/UI con el prefijo core::.
+ * Los middleware de sesión y permisos se vuelven a aplicar en cada acción Livewire (middleware persistente),
+ * así una acción respeta el mismo permiso que la ruta donde se cargó el componente.
  */
 final class UiServiceProvider extends ServiceProvider
 {
@@ -65,5 +70,11 @@ final class UiServiceProvider extends ServiceProvider
         Blade::anonymousComponentPath(base_path('src/Core/UI/Views/components'));
 
         View::composer('core::layouts.base', ComposicionLayout::class);
+
+        Livewire::addPersistentMiddleware([
+            VerificarAutenticacionSistema::class,
+            VerificarPermisoSistema::class,
+            VerificarPermisoRutaSistema::class,
+        ]);
     }
 }

@@ -21,6 +21,8 @@ Este registro conserva las decisiones materiales; enlazarlas desde las tareas si
 Pregunta abierta: agrupar Productos, Stock, ListasPrecios y UnidadesMedida como un único contexto «Catálogo» (informe INI-002, secciones 5 y 6). Sin decisión.
 | [DEC-2026-11-26-03](DEC-2026-11-26-03.md) | UI dentro de cada contexto en `src/<Contexto>/UI/` | confirmada |
 | [DEC-2026-11-26-04](DEC-2026-11-26-04.md) | Livewire 4 en todo el sistema y sin JavaScript propio | confirmada |
+| [DEC-2026-11-27-01](DEC-2026-11-27-01.md) | Navegación sin recarga: todo el sistema como aplicación Livewire de una sola página (`wire:navigate`) | confirmada |
+| [DEC-2026-11-27-02](DEC-2026-11-27-02.md) | Pantallas livianas: estado mínimo, listados paginados en el servidor, componentes chicos y carga diferida | confirmada |
 
 ## Historial del kit
 

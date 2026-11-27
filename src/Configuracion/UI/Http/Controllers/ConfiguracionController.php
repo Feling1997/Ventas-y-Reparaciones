@@ -11,65 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Ventas\Configuracion\Application\GuardarArchivoConfiguracion;
 use Ventas\Configuracion\Application\GuardarConfiguracion;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
-use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
-use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
-use Ventas\Configuracion\Domain\Excepciones\StockGeneralConDependencias;
 use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Monedas\Application\ObtenerCatalogoMonedas;
 
 final class ConfiguracionController
 {
-    public function index(Container $container): View
-    {
-        /** @var ObtenerConfiguracionGeneral $obtenerConfiguracionGeneral */
-        $obtenerConfiguracionGeneral = $container->get(ObtenerConfiguracionGeneral::class);
-        $vista = view('configuracion::index', [
-            'configuracion' => $obtenerConfiguracionGeneral->ejecutar(),
-        ]);
-
-        return $vista;
-    }
-
-    public function guardar(Request $request, Container $container): JsonResponse
-    {
-        /** @var GuardarConfiguracion $guardarConfiguracion */
-        $guardarConfiguracion = $container->get(GuardarConfiguracion::class);
-        $datos = [
-            'stock_general_habilitado' => $request->boolean('stock_general_habilitado') ? '1' : '0',
-            'ventas_interes_predeterminado' => (string) $request->input('ventas_interes_predeterminado', '0'),
-            'ventas_tipo_interes_predeterminado' => (string) $request->input('ventas_tipo_interes_predeterminado', 'TOTAL'),
-            'ventas_cuotas_maximas' => (string) $request->input('ventas_cuotas_maximas', '12'),
-            'ventas_aviso_vencimiento_dias' => (string) $request->input('ventas_aviso_vencimiento_dias', '3'),
-        ];
-        $ok = false;
-        $mensaje = 'No se pudo guardar la configuracion comercial.';
-        $codigo = 422;
-
-        if ($this->datosValidos($datos)) {
-            try {
-                /** @var ValidarCambioStockGeneral $validarCambioStockGeneral */
-                $validarCambioStockGeneral = $container->get(ValidarCambioStockGeneral::class);
-                $validarCambioStockGeneral->ejecutar($datos['stock_general_habilitado'] === '1');
-                $ok = $guardarConfiguracion->ejecutar($datos);
-                $mensaje = $ok
-                    ? 'Configuracion comercial guardada.'
-                    : 'No se pudo guardar la configuracion comercial.';
-                $codigo = $ok ? 200 : 422;
-            } catch (StockGeneralConDependencias $excepcion) {
-                $mensaje = $excepcion->getMessage();
-                $codigo = 409;
-            }
-        }
-        $respuesta = response()->json([
-            'ok' => $ok,
-            'mensaje' => $mensaje,
-            'configuracion' => $datos,
-        ], $codigo);
-
-        return $respuesta;
-    }
-
     public function ventas(Container $container): View
     {
         /** @var ObtenerConfiguracionFiscal $obtenerConfiguracionFiscal */
@@ -155,19 +102,6 @@ final class ConfiguracionController
             : response('Imagen no disponible.', 404);
 
         return $respuesta;
-    }
-
-    /**
-     * @param  array<string, string>  $datos
-     */
-    private function datosValidos(array $datos): bool
-    {
-        $valido = (float) $datos['ventas_interes_predeterminado'] >= 0
-            && in_array($datos['ventas_tipo_interes_predeterminado'], ['MENSUAL', 'TOTAL'], true)
-            && (int) $datos['ventas_cuotas_maximas'] > 0
-            && in_array((int) $datos['ventas_aviso_vencimiento_dias'], [0, 1, 3, 7, 15, 30], true);
-
-        return $valido;
     }
 
     /**

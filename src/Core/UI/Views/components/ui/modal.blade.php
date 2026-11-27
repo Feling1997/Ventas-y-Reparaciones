@@ -1,9 +1,9 @@
-{{-- Modal controlado por Livewire (UI-001): se muestra mientras "abierto" es verdadero; "cerrar" es el método que lo cierra. Sin JavaScript propio. --}}
-@props(['abierto' => false, 'titulo', 'cerrar' => null])
+{{-- Modal controlado por Livewire (UI-001): se muestra mientras "abierto" es verdadero; "cerrar" es el método que lo cierra; "ancho" es la clase de ancho máximo. Sin JavaScript propio. --}}
+@props(['abierto' => false, 'titulo', 'cerrar' => null, 'ancho' => 'max-w-md'])
 @if ($abierto)
     @php $idTitulo = 'modal-' . md5($titulo); @endphp
     <div class="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="{{ $idTitulo }}">
-        <div {{ $attributes->class('w-full max-w-md rounded-xl bg-white p-6 shadow-xl ring-1 ring-slate-200') }}>
+        <div {{ $attributes->class(['max-h-[90dvh] w-full overflow-y-auto rounded-xl bg-white p-6 shadow-xl ring-1 ring-slate-200', $ancho]) }}>
             <div class="mb-4 flex items-start justify-between gap-4">
                 <h2 id="{{ $idTitulo }}" class="text-lg font-semibold text-slate-900">{{ $titulo }}</h2>
                 @if ($cerrar)

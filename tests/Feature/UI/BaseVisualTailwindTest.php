@@ -33,7 +33,7 @@ final class BaseVisualTailwindTest extends TestCase
         $css = (string) file_get_contents(base_path('resources/css/app.css'));
 
         $this->assertStringContainsString('@theme', $css);
-        $this->assertStringContainsString('--color-marca-600: var(--color-blue-600)', $css);
+        $this->assertStringContainsString('--color-marca-600: #0d6efd', $css);
         $this->assertStringContainsString("'Segoe UI'", $css);
         $this->assertStringContainsString("@source '../../src'", $css);
         $this->assertStringNotContainsString('Instrument Sans', $css);

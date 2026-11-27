@@ -48,7 +48,7 @@
                                     'block rounded-lg px-3 py-1.5',
                                     'bg-marca-600 text-white' => $accion['activa'],
                                     'text-slate-300 hover:bg-white/10 hover:text-white' => ! $accion['activa'],
-                                ]) @if ($accion['activa']) aria-current="page" @endif>{{ $accion['label'] }}</a>
+                                ]) @if ($accion['activa']) aria-current="page" @endif @if ($accion['spa']) wire:navigate @endif>{{ $accion['label'] }}</a>
                             @endforeach
                         @endforeach
                     </div>
@@ -85,7 +85,7 @@
                 @endif
                 <form method="post" action="{{ route('logout') }}">
                     @csrf
-                    <x-ui.boton tipo="submit" variante="secundario" class="px-3 py-1.5">
+                    <x-ui.boton tipo="submit" variante="secundario">
                         <x-ui.icono nombre="salir" class="size-4" /> Salir
                     </x-ui.boton>
                 </form>

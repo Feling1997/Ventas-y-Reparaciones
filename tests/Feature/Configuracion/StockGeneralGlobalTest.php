@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Configuracion;
 
-use Ventas\Configuracion\UI\Http\Controllers\ConfiguracionController;
 use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
 use Ventas\Productos\UI\Http\Controllers\ProductosController;
 use Ventas\Stock\UI\Http\Controllers\StockController;
@@ -13,7 +12,9 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Livewire\Livewire;
 use Tests\TestCase;
+use Ventas\Configuracion\UI\Livewire\Financiacion;
 use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
 use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Configuracion\Infrastructure\MySQLConfiguracionRepository;
@@ -45,16 +46,16 @@ final class StockGeneralGlobalTest extends TestCase
         $this->guardarEstadoConfiguracion(true);
         $dependencia = $this->crearDependenciaGeneral();
         $estadoAnterior = $this->estadoDependencia($dependencia);
-        $solicitud = Request::create('/configuracion', 'POST', [
-            'ventas_interes_predeterminado' => '0',
-            'ventas_tipo_interes_predeterminado' => 'TOTAL',
-            'ventas_cuotas_maximas' => '12',
-            'ventas_aviso_vencimiento_dias' => '3',
-        ]);
-        $respuesta = (new ConfiguracionController)->guardar($solicitud, $this->container());
+        $this->container();
 
-        self::assertSame(409, $respuesta->getStatusCode());
-        self::assertStringContainsString('No se puede desactivar Stock General', (string) $respuesta->getContent());
+        Livewire::test(Financiacion::class)
+            ->assertSet('stockGeneral', true)
+            ->set('stockGeneral', false)
+            ->call('guardar')
+            ->assertDispatched('aviso', fn (string $evento, array $datos): bool => $datos['tipo'] === 'error'
+                && str_contains($datos['mensaje'], 'No se puede desactivar Stock General'))
+            ->assertSet('stockGeneral', true);
+
         self::assertSame('1', $this->valorConfiguracion());
         self::assertSame($estadoAnterior, $this->estadoDependencia($dependencia));
     }
