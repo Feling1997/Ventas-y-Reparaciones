@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ventas\Core\UI\Livewire;
+
+use DomainException;
+use InvalidArgumentException;
+use Throwable;
+
+/**
+ * Ejecuta una mutación y avisa el resultado al aviso global (UI-001).
+ * El éxito se avisa solo si la operación terminó sin excepción, para no dar falsos positivos.
+ * Las reglas de negocio (DomainException, InvalidArgumentException) muestran su propio mensaje;
+ * cualquier otro error se registra y muestra un mensaje genérico.
+ */
+trait ConAvisos
+{
+    protected function ejecutarConAviso(callable $operacion, string $mensajeExito): bool
+    {
+        $exito = false;
+
+        try {
+            $operacion();
+            $this->dispatch('aviso', tipo: 'exito', mensaje: $mensajeExito);
+            $exito = true;
+        } catch (DomainException|InvalidArgumentException $excepcion) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: $excepcion->getMessage());
+        } catch (Throwable $excepcion) {
+            report($excepcion);
+            $this->dispatch('aviso', tipo: 'error', mensaje: 'No se pudo completar la operación. No se guardó ningún cambio.');
+        }
+
+        return $exito;
+    }
+}

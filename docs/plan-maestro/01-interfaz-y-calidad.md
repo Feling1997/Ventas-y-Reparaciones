@@ -22,7 +22,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 
 ## Tareas
 
-### [PENDIENTE] UI-001 — Base visual Tailwind: tema, layout y componentes comunes
+### [HECHO] UI-001 — Base visual Tailwind: tema, layout y componentes comunes
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-01, DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
@@ -33,11 +33,11 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Invariantes:** solo Tailwind CSS como fuente de estilos; sin JavaScript propio; un solo inicio y un solo final (DEC-2026-11-26-02) en todo PHP nuevo
 - **Contratos y archivos previstos:** entrada CSS de Tailwind (hoy resources/css/app.css), layout y componentes Blade/Livewire en src/Core/UI, vite.config.js solo si cambia la entrada
 - **Criterios de aceptación:** npm run build compila sin errores; una pantalla de muestra usa el layout nuevo sin cargar recursos de AdminLTE; revisión visual en escritorio y móvil; foco visible y contraste comprobados; el aviso Livewire muestra carga, éxito y error en una mutación real y bloquea el doble envío; ningún <script> ni .js propio agregado
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** instalar Livewire (UI-005) y proponer al usuario la paleta y la tipografía
-- **Evidencia actual:** Tailwind 4 y su plugin de Vite ya están declarados; todavía no hay tema ni layout propios
+- **Responsable:** Claude — chat session_01P8yBwfww8qKQeHq9yuuqp4
+- **Fecha de inicio:** 2026-11-27
+- **Última actualización:** 2026-11-27
+- **Próximo paso:** ninguno en esta tarea; UI-002 registra rutas y componentes por contexto y UI-003 migra las pantallas usando core::layouts.base y los componentes x-ui.*
+- **Evidencia actual:** tomada el 2026-11-27 a pedido del usuario (reserva y liberación a mano en el plan). Decisión visual del usuario del 2026-11-27: paleta azul profesional (azul y grises slate) y tipografía del sistema (Segoe UI), sin fuentes externas. Entregado: tema con @theme en resources/css/app.css (colores marca, exito, peligro, advertencia e info; letra del sistema; foco visible global; @source ../../src); vite.config.js sin la fuente externa Instrument Sans (misma entrada). Layouts core::layouts.base (autenticado: menú lateral con details/summary y, en pantallas chicas, con el atributo HTML popover, sin JavaScript; barra superior con selector Ventas/Reparaciones y Salir; enlace Saltar al contenido) y core::layouts.invitado. Menú y permisos en Ventas\Core\UI\Navegacion\MenuNavegacion y ComposicionLayout (view composer), con las mismas secciones y reglas que el layout AdminLTE. Componentes anónimos x-ui.boton, campo, tabla, tarjeta, modal, aviso e icono en src/Core/UI/Views/components/ui. Aviso global Livewire Ventas\Core\UI\Livewire\AvisoGlobal (core.aviso-global: mensajes flash de sesión y evento aviso; el de éxito se cierra solo) y trait ConAvisos (avisa éxito solo si la operación terminó; DomainException e InvalidArgumentException muestran su mensaje; otro error se registra y muestra un mensaje genérico). Mutación real de muestra Ventas\Monedas\UI\Livewire\EditarNombreMoneda (monedas.editar-nombre-moneda) con confirmación en modal, sobre ActualizarMoneda. Pantalla de muestra core::muestra en /interfaz/muestra (core.muestra, permiso configuracion.monedas). Pruebas: tests/Feature/UI/BaseVisualTailwindTest.php (15 casos). npm install y npm run build sin errores (public/build/assets/app-Dexegjg2.css). Primera corrida: 345 pasadas y 1 falla de la prueba nueva (detectaba la palabra AdminLTE en los comentarios Blade; se corrigió la prueba para ignorar comentarios). php artisan test final: 346 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-001b.txt). Recorrido en el navegador integrado el 2026-11-27 con sesión del usuario: al elegir Euro se cargó su nombre; al confirmar Euro prueba UI-001 el botón quedó deshabilitado con indicador de carga, el segundo clic no tuvo efecto, apareció el aviso de éxito y el nombre cambió en la base; con la moneda principal apareció el aviso de error (role=alert) y no se modificó; el Euro se restauró a su nombre original. La página solo carga public/build/assets/app-*.css y public/vendor/livewire/livewire.js, sin recursos de AdminLTE ni Bootstrap y sin scripts en línea. Móvil 375x812: menú oculto, se abre con el botón y mide 288 px, sin desplazamiento horizontal. Escritorio 1280x800: menú lateral fijo visible y botón de menú oculto. Foco con Tab: contorno azul de 2 px en botones y anillo azul en campos. Contraste: textos slate-600 a slate-900 sobre blanco y blanco sobre azul 600 superan 4.5:1. Hallazgo fuera de alcance: public/js/inicio-dashboard.js (pantalla Inicio actual) produce errores de postMessage con origen null en la consola; queda para UI-003/UI-006. Ningún <script> ni .js propio agregado
 
 ### [PENDIENTE] UI-002 — Registro de rutas, vistas y componentes Livewire por contexto desde src/<Contexto>/UI
 
