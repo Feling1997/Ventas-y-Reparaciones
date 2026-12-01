@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ventas\Stock\Infrastructure;
 
 use PDO;
+use Ventas\Core\Infrastructure\Persistence\Mysql\ConTransaccionesPropias;
 use Ventas\Productos\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Stock\Domain\Entidades\Stock;
@@ -12,6 +13,8 @@ use Ventas\Stock\Domain\Repositorios\StockRepository;
 
 final class MySQLStockRepository implements StockRepository
 {
+    use ConTransaccionesPropias;
+
     private bool $esquemaStockInicializado = false;
 
     private bool $alertasStockInicializadas = false;
@@ -147,7 +150,7 @@ final class MySQLStockRepository implements StockRepository
                 $activo,
             ]);
         } catch (\Throwable $e) {
-            registrar_log('Stock::crear', $e->getMessage());
+            $this->registrarError('Stock::crear', $e->getMessage());
             $ok = false;
         }
 
@@ -189,7 +192,7 @@ final class MySQLStockRepository implements StockRepository
                 $id = (int) $this->pdo->lastInsertId();
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::crearRetornandoId', $e->getMessage());
+            $this->registrarError('Stock::crearRetornandoId', $e->getMessage());
         }
 
         return $id;
@@ -217,7 +220,7 @@ final class MySQLStockRepository implements StockRepository
             $transaccionPropia = ! $this->pdo->inTransaction();
 
             if ($transaccionPropia) {
-                $this->pdo->beginTransaction();
+                $this->iniciarTransaccion();
             } else {
                 $this->pdo->exec('SAVEPOINT actualizar_stock');
                 $savepoint = true;
@@ -302,13 +305,13 @@ final class MySQLStockRepository implements StockRepository
             if ($ok) {
                 $this->reiniciarLecturasResueltas($id);
                 if ($transaccionPropia) {
-                    $this->pdo->commit();
+                    $this->confirmarTransaccion();
                 } elseif ($savepoint) {
                     $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
                 }
             } else {
                 if ($transaccionPropia) {
-                    $this->pdo->rollBack();
+                    $this->revertirTransaccion();
                 } elseif ($savepoint) {
                     $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_stock');
                     $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
@@ -316,15 +319,13 @@ final class MySQLStockRepository implements StockRepository
             }
         } catch (\Throwable $e) {
             if ($transaccionPropia && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                $this->revertirTransaccion();
             } elseif ($savepoint && $this->pdo->inTransaction()) {
                 $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_stock');
                 $this->pdo->exec('RELEASE SAVEPOINT actualizar_stock');
             }
 
-            if (function_exists('registrar_log')) {
-                \registrar_log('Stock::actualizar', $e->getMessage());
-            }
+            $this->registrarError('Stock::actualizar', $e->getMessage());
             $ok = false;
         }
 
@@ -429,7 +430,7 @@ final class MySQLStockRepository implements StockRepository
         $ok = false;
 
         try {
-            $this->pdo->beginTransaction();
+            $this->iniciarTransaccion();
             $consulta = $this->pdo->prepare(
                 'SELECT cantidad FROM stock WHERE id = ? LIMIT 1 FOR UPDATE'
             );
@@ -462,16 +463,16 @@ final class MySQLStockRepository implements StockRepository
 
             if ($ok) {
                 $this->reiniciarLecturasResueltas($id);
-                $this->pdo->commit();
+                $this->confirmarTransaccion();
             } else {
-                $this->pdo->rollBack();
+                $this->revertirTransaccion();
             }
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                $this->revertirTransaccion();
             }
 
-            registrar_log('Stock::sumarCantidad', $e->getMessage());
+            $this->registrarError('Stock::sumarCantidad', $e->getMessage());
             $ok = false;
         }
 
@@ -491,7 +492,7 @@ final class MySQLStockRepository implements StockRepository
                 $cantidad = (int) ($row['total'] ?? 0);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::contarProductosAsociados', $e->getMessage());
+            $this->registrarError('Stock::contarProductosAsociados', $e->getMessage());
         }
 
         return $cantidad;
@@ -512,7 +513,7 @@ final class MySQLStockRepository implements StockRepository
                 $rel = true;
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::estaAsociadoAProductos', $e->getMessage());
+            $this->registrarError('Stock::estaAsociadoAProductos', $e->getMessage());
         }
 
         return $rel;
@@ -539,7 +540,7 @@ final class MySQLStockRepository implements StockRepository
                 ];
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::resumenDependenciasStockGeneral', $e->getMessage());
+            $this->registrarError('Stock::resumenDependenciasStockGeneral', $e->getMessage());
         }
 
         return $resumen;
@@ -555,7 +556,7 @@ final class MySQLStockRepository implements StockRepository
                 $ok = $statement->execute([$id]);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::eliminar', $e->getMessage());
+            $this->registrarError('Stock::eliminar', $e->getMessage());
             $ok = false;
         }
 
@@ -612,7 +613,7 @@ final class MySQLStockRepository implements StockRepository
                 }
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::alertasStockBajo', $e->getMessage());
+            $this->registrarError('Stock::alertasStockBajo', $e->getMessage());
         }
 
         return $lista;
@@ -649,7 +650,7 @@ final class MySQLStockRepository implements StockRepository
                 $resumen = ['total' => $total, 'pendientes' => $pendientes, 'leidas' => max(0, $total - $pendientes)];
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::resumenAlertasStockBajo', $e->getMessage());
+            $this->registrarError('Stock::resumenAlertasStockBajo', $e->getMessage());
         }
 
         return $resumen;
@@ -686,7 +687,7 @@ final class MySQLStockRepository implements StockRepository
                 ]);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::marcarAlertaLeida', $e->getMessage());
+            $this->registrarError('Stock::marcarAlertaLeida', $e->getMessage());
             $ok = false;
         }
 
@@ -706,7 +707,7 @@ final class MySQLStockRepository implements StockRepository
             );
             $statement->execute([$idStock]);
         } catch (\Throwable $e) {
-            registrar_log('Stock::reiniciarLecturasResueltas', $e->getMessage());
+            $this->registrarError('Stock::reiniciarLecturasResueltas', $e->getMessage());
         }
     }
 
@@ -737,7 +738,7 @@ final class MySQLStockRepository implements StockRepository
                 $lista = $rows;
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::listarFaltantes', $e->getMessage());
+            $this->registrarError('Stock::listarFaltantes', $e->getMessage());
         }
 
         return $lista;
@@ -842,7 +843,7 @@ final class MySQLStockRepository implements StockRepository
                 $stock = $this->mapearStock($fila);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::obtenerStockPorProducto', $e->getMessage());
+            $this->registrarError('Stock::obtenerStockPorProducto', $e->getMessage());
         }
 
         return $stock;
@@ -898,7 +899,7 @@ final class MySQLStockRepository implements StockRepository
                 $this->asegurarIndice('detalle_venta', 'idx_detalle_producto_venta', 'ALTER TABLE detalle_venta ADD INDEX idx_detalle_producto_venta (id_producto, id_venta)');
                 $this->esquemaStockInicializado = true;
             } catch (\Throwable $e) {
-                registrar_log('Stock::asegurar_columnas_minmax', $e->getMessage());
+                $this->registrarError('Stock::asegurar_columnas_minmax', $e->getMessage());
             }
         }
     }
@@ -907,7 +908,9 @@ final class MySQLStockRepository implements StockRepository
     {
         if (! $this->alertasStockInicializadas) {
             try {
-                $this->pdo->exec('CREATE TABLE IF NOT EXISTS stock_alertas_leidas (
+                $existe = $this->pdo->query("SHOW TABLES LIKE 'stock_alertas_leidas'");
+                if ($existe === false || $existe->fetch() === false) {
+                    $this->pdo->exec('CREATE TABLE IF NOT EXISTS stock_alertas_leidas (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 id_producto INT NOT NULL,
                 fecha_lectura DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -918,6 +921,7 @@ final class MySQLStockRepository implements StockRepository
                 KEY idx_stock_alertas_producto (id_producto),
                 KEY idx_stock_alertas_usuario (usuario)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+                }
 
                 $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock_alertas_leidas LIKE ?');
                 $statement->execute(['cantidad_leida']);
@@ -933,7 +937,7 @@ final class MySQLStockRepository implements StockRepository
 
                 $this->alertasStockInicializadas = true;
             } catch (\Throwable $e) {
-                registrar_log('Stock::asegurar_tabla_alertas_leidas', $e->getMessage());
+                $this->registrarError('Stock::asegurar_tabla_alertas_leidas', $e->getMessage());
             }
         }
     }
@@ -947,7 +951,7 @@ final class MySQLStockRepository implements StockRepository
                 $this->pdo->exec($sql);
             }
         } catch (\Throwable $e) {
-            registrar_log('Stock::asegurar_indice', $tabla.'.'.$indice.' '.$e->getMessage());
+            $this->registrarError('Stock::asegurar_indice', $tabla.'.'.$indice.' '.$e->getMessage());
         }
     }
 

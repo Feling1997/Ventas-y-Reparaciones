@@ -39,30 +39,35 @@ final class ConsultarInicio
         }
         $hoy = PeriodoEstadisticas::desdeFiltros(['periodo' => 'hoy'], $ahora);
         $semana = PeriodoEstadisticas::desdeFiltros(['periodo' => 'ultimos_7_dias'], $ahora);
+        // Cada cuadro lleva a su listado ya filtrado (la tarjeta solo aparece si el usuario tiene ese permiso).
+        $fecha = $ahora->format('Y-m-d');
+        $ventasHoy = isset($rutas['ventas.consultar']) ? $rutas['ventas.consultar'].'?fecha_desde='.$fecha.'&fecha_hasta='.$fecha : null;
+        $estadisticasHoy = isset($rutas['estadisticas.index']) ? $rutas['estadisticas.index'].'?periodo=hoy' : null;
+        $stockAlertas = isset($rutas['stock.index']) ? $rutas['stock.index'].'?tipo=alertas' : null;
         if ($permisos['ventas.ver'] ?? false) {
             $resumen = $this->consultar(fn (): array => $this->repository->resumen($hoy), ['ventas', 'unidades']);
             $datos['tarjetas'][] = $this->tarjeta('Ventas del día', 'bi-receipt', 'azul', $resumen,
-                isset($resumen['datos']) ? [(string) $resumen['datos']['ventas']] : []);
+                isset($resumen['datos']) ? [(string) $resumen['datos']['ventas']] : [], $ventasHoy);
             $datos['tarjetas'][] = $this->tarjeta('Unidades vendidas', 'bi-bag-check', 'neutro', $resumen,
-                isset($resumen['datos']) ? [PresentacionVisual::decimal((string) $resumen['datos']['unidades'], 6)] : []);
+                isset($resumen['datos']) ? [PresentacionVisual::decimal((string) $resumen['datos']['unidades'], 6)] : [], $ventasHoy);
             $datos['grafico'] = $this->consultar(fn (): array => $this->grafico($semana, $ahora));
             $datos['actividad'] = $this->consultar(fn (): array => $this->actividad($semana, $rutas));
             if ($permisos['estadisticas.ver'] ?? false) {
                 $importes = $this->consultar(fn (): array => $this->importes($hoy));
                 $datos['tarjetas'][] = $this->tarjeta('Importe vendido del día', 'bi-cash-stack', 'azul', $importes,
-                    array_column($importes['datos'] ?? [], 'facturacion'));
+                    array_column($importes['datos'] ?? [], 'facturacion'), $estadisticasHoy);
                 $gananciasPositivas = ($importes['datos'] ?? []) !== []
                     && !in_array(false, array_column($importes['datos'], 'ganancia_positiva'), true);
                 $datos['tarjetas'][] = $this->tarjeta('Ganancia estimada del día', 'bi-graph-up-arrow', $gananciasPositivas ? 'verde' : 'neutro', $importes,
-                    array_column($importes['datos'] ?? [], 'ganancia'));
+                    array_column($importes['datos'] ?? [], 'ganancia'), $estadisticasHoy);
                 $datos['estadisticas_url'] = $rutas['estadisticas.index'] ?? null;
             }
         }
         if ($permisos['stock.ver'] ?? false) {
             $stock = $this->consultar(fn (): array => $this->repository->stock(), ['bajo_minimo']);
             $cantidad = isset($stock['datos']) ? (int) $stock['datos']['bajo_minimo'] : null;
-            $datos['tarjetas'][] = $this->tarjeta('Productos con stock crítico', 'bi-boxes',
-                $cantidad !== null && $cantidad > 0 ? 'ambar' : 'neutro', $stock, $cantidad !== null ? [(string) $cantidad] : []);
+            $datos['tarjetas'][] = $this->tarjeta('Stock crítico', 'bi-boxes',
+                $cantidad !== null && $cantidad > 0 ? 'ambar' : 'neutro', $stock, $cantidad !== null ? [(string) $cantidad] : [], $stockAlertas);
             $datos['stock'] = ['estado' => $stock['estado'], 'cantidad' => $cantidad, 'url' => $rutas['stock.index'] ?? null];
         }
 
@@ -86,9 +91,11 @@ final class ConsultarInicio
         return $resultado;
     }
 
-    private function tarjeta(string $titulo, string $icono, string $color, array $consulta, array $valores): array
+    private function tarjeta(string $titulo, string $icono, string $color, array $consulta, array $valores, ?string $url = null): array
     {
-        return ['titulo' => $titulo, 'icono' => $icono, 'color' => $color, 'estado' => $consulta['estado'], 'valores' => $valores];
+        $tarjeta = ['titulo' => $titulo, 'icono' => $icono, 'color' => $color, 'estado' => $consulta['estado'], 'valores' => $valores, 'url' => $url];
+
+        return $tarjeta;
     }
 
     private function importes(PeriodoEstadisticas $periodo): array
@@ -136,7 +143,7 @@ final class ConsultarInicio
             $resultado[] = ['id' => (int) $venta['id'], 'fecha' => (new DateTimeImmutable($venta['fecha']))->format('d/m H:i'),
                 'cliente' => (string) $venta['cliente_nombre'], 'estado' => (string) $venta['estado'],
                 'total' => $contexto->codigo().' · '.$this->monedas->formatearContexto((string) $venta['total'], $contexto),
-                'url' => isset($rutas['ventas.show']) ? str_replace('__VENTA__', (string) $venta['id'], $rutas['ventas.show']) : null];
+                'url' => isset($rutas['ventas.consultar']) ? $rutas['ventas.consultar'].'?ver='.(int) $venta['id'] : null];
         }
 
         return $resultado;

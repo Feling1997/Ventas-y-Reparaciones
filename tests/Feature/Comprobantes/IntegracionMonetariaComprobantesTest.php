@@ -207,15 +207,6 @@ final class IntegracionMonetariaComprobantesTest extends TestCase
         self::assertStringNotContainsString('obtenerPrincipal(', (string) $venta.(string) $presupuesto);
     }
 
-    public function test_no_hay_dos_decimales_fijos_en_javascript_de_impresion(): void
-    {
-        $directa = file_get_contents(base_path('src/Core/UI/Views/components/impresion-directa.blade.php'));
-        $flotante = file_get_contents(base_path('src/Core/UI/Views/components/comprobante-flotante.blade.php'));
-
-        self::assertStringNotContainsString('toFixed(2)', (string) $directa.(string) $flotante);
-        self::assertStringNotContainsString('Intl.NumberFormat', (string) $directa.(string) $flotante);
-    }
-
     public function test_recibo_presenta_todos_los_importes_ya_formateados(): void
     {
         $html = view('cuentas-corrientes::recibo', [

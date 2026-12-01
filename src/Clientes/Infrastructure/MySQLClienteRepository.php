@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Clientes\Infrastructure;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use RuntimeException;
 use Ventas\Clientes\Domain\Entidades\Cliente;
@@ -30,22 +31,22 @@ final class MySQLClienteRepository implements ClienteRepository
         $statement = $this->pdo->prepare(
             $this->seleccionBase().
             ' WHERE (:texto_vacio = 1
-                OR c.nombre LIKE :texto
-                OR c.apellido LIKE :texto
-                OR c.razon_social LIKE :texto
-                OR c.telefono LIKE :texto
-                OR c.celular LIKE :texto
-                OR c.email LIKE :texto
-                OR c.numero_documento LIKE :texto
+                OR CONCAT(\' \', c.nombre) LIKE :texto
+                OR CONCAT(\' \', c.apellido) LIKE :texto
+                OR CONCAT(\' \', c.razon_social) LIKE :texto
+                OR CONCAT(\' \', c.telefono) LIKE :texto
+                OR CONCAT(\' \', c.celular) LIKE :texto
+                OR CONCAT(\' \', c.email) LIKE :texto
+                OR CONCAT(\' \', c.numero_documento) LIKE :texto
                 OR (:documento <> \'\' AND c.numero_documento_normalizado LIKE :documento_busqueda))
               ORDER BY c.es_sistema DESC, c.nombre ASC, c.apellido ASC, c.id ASC
               LIMIT '.$limiteSeguro
         );
         $statement->execute([
             'texto_vacio' => $textoLimpio === '' ? 1 : 0,
-            'texto' => '%'.$textoLimpio.'%',
+            'texto' => Busqueda::patronSql($textoLimpio),
             'documento' => $documento,
-            'documento_busqueda' => '%'.$documento.'%',
+            'documento_busqueda' => $documento.'%',
         ]);
         $clientes = $this->mapearFilas($statement->fetchAll(PDO::FETCH_ASSOC));
 

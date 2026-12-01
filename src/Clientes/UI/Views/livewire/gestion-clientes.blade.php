@@ -1,12 +1,8 @@
-{{-- Clientes comerciales (UI-010). Listado paginado de a 25. --}}
+{{-- Clientes comerciales (UI-010). Listado paginado (5 a 25 filas, 10 de entrada). --}}
 <div>
-    <x-ui.tarjeta titulo="Clientes comerciales">
-        <x-slot:acciones>
-            <a href="{{ url('/exportaciones') }}" class="inline-flex items-center rounded-md border border-[#ced4da] bg-white px-2.5 py-1 text-[13px] leading-5 text-[#212529] hover:bg-[#f8f9fa]">Exportar</a>
-            @if ($puede['crear'])
-                <x-ui.boton wire:click="nuevo" accion="nuevo">Nuevo cliente</x-ui.boton>
-            @endif
-        </x-slot:acciones>
+    <x-ui.titulo-pantalla>{{ $panelAbierto && $editandoId === null ? 'Nuevo cliente' : 'Clientes comerciales' }}</x-ui.titulo-pantalla>
+    @unless ($panelAbierto && $editandoId === null)
+    <x-ui.tarjeta>
         <div class="mb-3 flex flex-wrap items-end gap-2">
             <div class="min-w-48 flex-1"><x-ui.campo etiqueta="Buscar" nombre="q" tipo="search" wire:model.live.debounce.300ms="q" autocomplete="off" placeholder="Nombre, documento, teléfono o email" /></div>
             <div class="w-36"><x-ui.campo etiqueta="Estado" nombre="estado" tipo="select" wire:model.live="estado">
@@ -20,6 +16,12 @@
                 <span>Activos <strong class="text-slate-900">{{ $resumen['activos'] }}</strong></span>
                 <span>Inactivos <strong class="text-slate-900">{{ $resumen['inactivos'] }}</strong></span>
             </p>
+            <div class="flex flex-wrap items-end gap-2">
+                <a href="{{ url('/exportaciones') }}" class="inline-flex items-center rounded-md border border-[#ced4da] bg-white px-2.5 py-1 text-[13px] leading-5 text-[#212529] hover:bg-[#f8f9fa]">Exportar</a>
+                @if ($puede['crear'])
+                <x-ui.boton wire:click="nuevo" accion="nuevo">Nuevo cliente</x-ui.boton>
+                @endif
+            </div>
         </div>
 
         <x-ui.tabla titulo="Clientes">
@@ -67,24 +69,19 @@
             @endforelse
         </x-ui.tabla>
 
-        @if ($paginas > 1)
-            <nav class="mt-3 flex items-center justify-end gap-2 text-sm text-slate-600" aria-label="Paginación">
-                <x-ui.boton variante="secundario" wire:click="previousPage" :disabled="$pagina <= 1">Anterior</x-ui.boton>
-                <span>Página {{ $pagina }} de {{ $paginas }}</span>
-                <x-ui.boton variante="secundario" wire:click="nextPage" :disabled="$pagina >= $paginas">Siguiente</x-ui.boton>
-            </nav>
-        @endif
+        <x-ui.paginacion :pagina="$pagina" :paginas="$paginas" />
     </x-ui.tarjeta>
+    @endunless
 
-    <x-ui.modal :abierto="$panelAbierto" :titulo="$editandoId === null ? 'Nuevo cliente' : 'Editar cliente'" cerrar="cerrar" ancho="max-w-3xl">
-        <form wire:submit="guardar" id="form-cliente" class="grid gap-4 sm:grid-cols-2">
-            <x-ui.campo etiqueta="Nombre completo (*)" nombre="formulario.nombre_completo" wire:model="formulario.nombre_completo" required />
+    <x-ui.formulario :abierto="$panelAbierto" :en-pagina="$editandoId === null" :titulo="$editandoId === null ? 'Nuevo cliente' : 'Editar cliente'" cerrar="cerrar" ancho="max-w-4xl">
+        <form wire:submit="guardar" id="form-cliente" class="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            <x-ui.campo etiqueta="Nombre completo" obligatorio autofocus nombre="formulario.nombre_completo" wire:model="formulario.nombre_completo" />
             <x-ui.campo etiqueta="Razón social (opcional)" nombre="formulario.razon_social" wire:model="formulario.razon_social" />
-            <x-ui.campo etiqueta="Tipo de documento (*)" nombre="formulario.tipo_documento" tipo="select" wire:model="formulario.tipo_documento">
+            <x-ui.campo etiqueta="Tipo de documento" obligatorio nombre="formulario.tipo_documento" tipo="select" wire:model="formulario.tipo_documento">
                 <option value="DNI">DNI</option>
                 <option value="CUIT">CUIT</option>
             </x-ui.campo>
-            <x-ui.campo etiqueta="Número de documento (*)" nombre="formulario.numero_documento" wire:model="formulario.numero_documento" required />
+            <x-ui.campo etiqueta="Número de documento" obligatorio nombre="formulario.numero_documento" wire:model="formulario.numero_documento" />
             <x-ui.campo etiqueta="Teléfono (opcional)" nombre="formulario.telefono" wire:model="formulario.telefono" />
             <x-ui.campo etiqueta="Email (opcional)" nombre="formulario.email" tipo="email" wire:model="formulario.email" />
             <div class="sm:col-span-2"><x-ui.campo etiqueta="Dirección (opcional)" nombre="formulario.direccion" wire:model="formulario.direccion" /></div>
@@ -102,7 +99,7 @@
             <x-ui.boton variante="secundario" wire:click="cerrar">Cancelar</x-ui.boton>
             <x-ui.boton tipo="submit" form="form-cliente" accion="guardar">Guardar</x-ui.boton>
         </x-slot:pie>
-    </x-ui.modal>
+    </x-ui.formulario>
 
     <x-ui.modal :abierto="$confirmandoEliminarId !== null" titulo="Eliminar cliente" cerrar="cancelarEliminar">
         ¿Eliminar este cliente comercial? Esta acción no se puede deshacer.

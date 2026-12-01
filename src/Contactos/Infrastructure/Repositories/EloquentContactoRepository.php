@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Contactos\Infrastructure\Repositories;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use Throwable;
 use Ventas\Contactos\Domain\Entidades\Contacto;
 use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
@@ -156,10 +157,12 @@ final class EloquentContactoRepository implements ContactoRepository
 
     private function aplicarTerminoBusqueda(mixed $query, string $busqueda): void
     {
-        $query->where('nombre', 'like', '%'.$busqueda.'%')
-            ->orWhere('apellido', 'like', '%'.$busqueda.'%')
-            ->orWhere('telefono', 'like', '%'.$busqueda.'%')
-            ->orWhere('documento', 'like', '%'.$busqueda.'%');
+        $patron = Busqueda::patronSql($busqueda);
+        $query->whereRaw("CONCAT(' ', COALESCE(nombre, '')) LIKE ?", [$patron])
+            ->orWhereRaw("CONCAT(' ', COALESCE(apellido, '')) LIKE ?", [$patron])
+            ->orWhereRaw("CONCAT(' ', COALESCE(nombre, ''), ' ', COALESCE(apellido, '')) LIKE ?", [$patron])
+            ->orWhere('telefono', 'like', trim($busqueda).'%')
+            ->orWhere('documento', 'like', trim($busqueda).'%');
     }
 
     private function contactoDesdeModelo(mixed $modelo): ?Contacto

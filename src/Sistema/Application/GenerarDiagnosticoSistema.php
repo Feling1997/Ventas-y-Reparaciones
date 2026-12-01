@@ -44,11 +44,17 @@ final class GenerarDiagnosticoSistema
             'migraciones' => $migraciones,
             'backups' => $backups,
             'salud' => $salud,
+            'rendimiento' => $this->rendimiento(),
         ];
 
-        $resultado['incidentes_criticos'] = AuditoriaReparacionModel::query()->where('severidad', 'critico')->latest()->limit(50)->get(['created_at', 'accion', 'mensaje', 'severidad'])->map(static fn ($evento): array => [
-            'fecha' => (string) $evento->created_at, 'accion' => $evento->accion, 'mensaje' => $evento->mensaje, 'severidad' => $evento->severidad,
-        ])->all();
+        // UI-031: con solo Ventas instalado la tabla de auditoría de Reparaciones no existe; el diagnóstico sigue igual.
+        try {
+            $resultado['incidentes_criticos'] = AuditoriaReparacionModel::query()->where('severidad', 'critico')->latest()->limit(50)->get(['created_at', 'accion', 'mensaje', 'severidad'])->map(static fn ($evento): array => [
+                'fecha' => (string) $evento->created_at, 'accion' => $evento->accion, 'mensaje' => $evento->mensaje, 'severidad' => $evento->severidad,
+            ])->all();
+        } catch (Throwable) {
+            $resultado['incidentes_criticos'] = [];
+        }
 
         return $this->presentador->ejecutar($resultado);
     }
@@ -116,6 +122,25 @@ final class GenerarDiagnosticoSistema
     private function backups(): array
     {
         return $this->estadoBackups->ejecutar();
+    }
+
+    /**
+     * Caché de PHP (OPcache): sin ella cada pantalla tarda varias veces más en cargar.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function rendimiento(): array
+    {
+        $activa = false;
+
+        try {
+            $estado = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+            $activa = is_array($estado) && ($estado['opcache_enabled'] ?? false) === true;
+        } catch (Throwable) {
+            $activa = false;
+        }
+
+        return ['opcache' => ['estado' => $activa ? 'OK' : 'WARNING', 'mensaje' => $activa ? 'Caché de PHP activa' : 'Caché de PHP desactivada']];
     }
 
     /**

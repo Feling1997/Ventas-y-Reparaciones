@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Ventas\Infrastructure;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\AplicarSaldoFavorRepository;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CrearCuentaCorrienteVentaRepository;
@@ -1076,9 +1077,9 @@ final class MySQLVentaRepository implements VentaRepository
         $tipoComprobante = (int) ($filtros['tipo_comprobante'] ?? 0);
 
         if ($busqueda !== '') {
-            $valor = '%'.$busqueda.'%';
-            $condiciones[] = "(CAST(v.id AS CHAR) LIKE ? OR c.nombre LIKE ? OR c.numero_documento LIKE ? OR REPLACE(v.plan_pago, '_', ' ') LIKE ? OR COALESCE(fp.nombre, '') LIKE ?)";
-            array_push($parametros, $valor, $valor, $valor, $valor, $valor);
+            $valor = Busqueda::patronSql($busqueda);
+            $condiciones[] = "(CAST(v.id AS CHAR) LIKE ? OR CONCAT(' ', c.nombre) LIKE ? OR c.numero_documento LIKE ? OR CONCAT(' ', REPLACE(v.plan_pago, '_', ' ')) LIKE ? OR CONCAT(' ', COALESCE(fp.nombre, '')) LIKE ?)";
+            array_push($parametros, $busqueda.'%', $valor, $busqueda.'%', $valor, $valor);
         }
 
         if ($fechaDesde !== '') {

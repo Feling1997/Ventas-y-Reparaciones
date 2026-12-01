@@ -19,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // El sistema está en castellano: los mensajes de validación salen de lang/es (campos obligatorios en rojo).
+        app()->setLocale('es');
     }
 }

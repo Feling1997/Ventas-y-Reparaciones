@@ -86,13 +86,16 @@ final class EstadisticasTest extends TestCase
         self::assertSame([], $datos['resumen']['monedas']);
         self::assertSame('igual', $datos['resumen']['comparacion_ventas']['direccion']);
 
-        $respuesta = $this->withoutMiddleware()->get('/estadisticas?periodo=personalizado&desde=1990-01-01&hasta=1990-01-02', [
-            'X-Requested-With' => 'XMLHttpRequest',
-        ]);
-
-        $respuesta->assertOk();
-        $respuesta->assertSee('data-panel-estadisticas', false);
-        $respuesta->assertDontSee('filtros-estadisticas', false);
+        // UI-016: la pantalla es Livewire; al cambiar el período se vuelve a dibujar el panel sin recargar.
+        \Livewire\Livewire::withQueryParams(['periodo' => 'personalizado', 'desde' => '1990-01-01', 'hasta' => '1990-01-02'])
+            ->test(\Ventas\Estadisticas\UI\Livewire\Estadisticas::class)
+            ->assertSet('periodo', 'personalizado')
+            ->assertSeeHtml('data-panel-estadisticas')
+            ->assertSee('Sin ventas')
+            ->set('hasta', '1989-12-31')
+            ->assertSee('La fecha desde no puede ser posterior a la fecha hasta.')
+            ->call('limpiar')
+            ->assertSet('periodo', 'este_mes');
     }
 
     public function test_consultas_agregadas_cubren_rankings_formas_clientes_stock_y_cuentas(): void

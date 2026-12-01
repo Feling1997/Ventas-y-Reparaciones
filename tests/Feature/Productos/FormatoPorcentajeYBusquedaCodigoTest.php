@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Productos;
 
-use Ventas\Productos\UI\Http\Controllers\ProductosController;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use ReflectionMethod;
 use Tests\TestCase;
+use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Productos\Infrastructure\MySQLProductoRepository;
+use Ventas\Productos\UI\ProductosPantalla;
 
 final class FormatoPorcentajeYBusquedaCodigoTest extends TestCase
 {
@@ -90,10 +90,9 @@ final class FormatoPorcentajeYBusquedaCodigoTest extends TestCase
      */
     private function filtrarPorCodigo(array $productos, string $codigo): array
     {
-        $metodo = new ReflectionMethod(ProductosController::class, 'filtrarProductos');
-        $resultado = $metodo->invoke(new ProductosController, $productos, $codigo, '', '');
+        $resultado = (new ProductosPantalla(app(Container::class)))->filtrarProductos($productos, $codigo, '', '');
 
-        return is_array($resultado) ? $resultado : [];
+        return $resultado;
     }
 
     /** @param array<int, array<string, mixed>> $productos */
@@ -106,9 +105,8 @@ final class FormatoPorcentajeYBusquedaCodigoTest extends TestCase
 
     private function formatearPorcentaje(string $porcentaje): string
     {
-        $metodo = new ReflectionMethod(ProductosController::class, 'formatearPorcentajeFormulario');
-        $resultado = $metodo->invoke(new ProductosController, $porcentaje);
+        $resultado = (new ProductosPantalla(app(Container::class)))->formatearPorcentajeFormulario($porcentaje);
 
-        return is_string($resultado) ? $resultado : '';
+        return $resultado;
     }
 }

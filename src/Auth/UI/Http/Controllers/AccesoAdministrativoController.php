@@ -10,6 +10,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 use Ventas\Auth\Application\IniciarAccesoAdministrativo;
+use Ventas\Core\Domain\Valores\SistemasInstalados;
 
 final class AccesoAdministrativoController
 {
@@ -37,7 +38,7 @@ final class AccesoAdministrativoController
             );
             $request->session()->regenerate();
             $request->session()->put('usuario_logueado', $usuario);
-            $respuesta = redirect()->route('configuracion.funcionalidades.index');
+            $respuesta = redirect($this->inicio($request));
         } catch (Throwable $excepcion) {
             $respuesta = back()
                 ->withErrors(['usuario' => $excepcion->getMessage()])
@@ -45,6 +46,17 @@ final class AccesoAdministrativoController
         }
 
         return $respuesta;
+    }
+
+    /** Vuelve al Inicio del sistema desde el que se pidió el acceso (UI-031). */
+    private function inicio(Request $request): string
+    {
+        $sistemas = app(SistemasInstalados::class);
+        $desdeReparaciones = $request->session()->get('sistema_activo') === SistemasInstalados::REPARACIONES
+            && $sistemas->instalado(SistemasInstalados::REPARACIONES);
+        $ruta = $desdeReparaciones ? '/reparaciones/inicio' : $sistemas->rutaInicio();
+
+        return $ruta;
     }
 
     private function validarSesionLocal(Request $request): void

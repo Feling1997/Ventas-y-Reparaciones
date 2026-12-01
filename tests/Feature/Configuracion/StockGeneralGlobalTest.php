@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Configuracion;
 
-use Ventas\Estadisticas\UI\Http\Controllers\EstadisticasController;
-use Ventas\Productos\UI\Http\Controllers\ProductosController;
-use Ventas\Stock\UI\Http\Controllers\StockController;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
+use Ventas\Productos\UI\Livewire\Productos;
+use Ventas\Productos\UI\ProductosPantalla;
+use Ventas\Stock\UI\Livewire\Stock;
+use Ventas\Stock\UI\StockPantalla;
+use Ventas\Usuarios\Application\InicializarRbacSistema;
+use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
 use Livewire\Livewire;
 use Tests\TestCase;
 use Ventas\Configuracion\UI\Livewire\Financiacion;
+use Ventas\Estadisticas\UI\Livewire\Estadisticas;
 use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
 use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Configuracion\Infrastructure\MySQLConfiguracionRepository;
@@ -52,8 +53,8 @@ final class StockGeneralGlobalTest extends TestCase
             ->assertSet('stockGeneral', true)
             ->set('stockGeneral', false)
             ->call('guardar')
-            ->assertDispatched('aviso', fn (string $evento, array $datos): bool => $datos['tipo'] === 'error'
-                && str_contains($datos['mensaje'], 'No se puede desactivar Stock General'))
+            ->assertHasErrors(['general'])
+            ->assertSee('No se puede desactivar Stock General')
             ->assertSet('stockGeneral', true);
 
         self::assertSame('1', $this->valorConfiguracion());
@@ -81,13 +82,14 @@ final class StockGeneralGlobalTest extends TestCase
         self::assertSame('0', $this->valorConfiguracion());
         self::assertFalse($consultar->ejecutar());
 
-        $productos = $this->contenidoIndice('/productos', ProductosController::class);
-        $stock = $this->contenidoVistaStock(false);
-        $estadisticas = $this->contenidoIndice('/estadisticas', EstadisticasController::class);
+        $productos = $this->contenidoProductos();
+        $stock = $this->contenidoStock();
+        $estadisticas = $this->contenidoEstadisticas();
 
-        self::assertFalse(str_contains($productos, 'id="buscarStockGeneral"'));
-        self::assertFalse(str_contains($productos, '>Asociado<'));
-        self::assertFalse(str_contains($productos, '>Único<'));
+        self::assertFalse(str_contains($productos, 'id="campo-buscarStock"'));
+        self::assertFalse(str_contains($productos, 'value="general"'));
+        self::assertFalse(str_contains($productos, '>Asociado</span>'));
+        self::assertFalse(str_contains($productos, '>Único</span>'));
         self::assertFalse(str_contains($stock, 'value="asociado"'));
         self::assertFalse(str_contains($stock, 'value="unico"'));
         self::assertFalse(str_contains($estadisticas, 'Stocks asociados'));
@@ -98,12 +100,12 @@ final class StockGeneralGlobalTest extends TestCase
     {
         $this->guardarEstadoConfiguracion(true);
 
-        $productos = $this->contenidoIndice('/productos', ProductosController::class);
-        $stock = $this->contenidoVistaStock(true);
-        $estadisticas = $this->contenidoIndice('/estadisticas', EstadisticasController::class);
+        $productos = $this->contenidoProductos();
+        $stock = $this->contenidoStock();
+        $estadisticas = $this->contenidoEstadisticas();
 
-        self::assertTrue(str_contains($productos, 'data-stock-type-option="general"'));
-        self::assertTrue(str_contains($productos, 'id="buscarStockGeneral"'));
+        self::assertTrue(str_contains($productos, 'value="general"'));
+        self::assertTrue(str_contains($productos, 'id="campo-buscarStock"'));
         self::assertTrue(str_contains($stock, 'value="asociado"'));
         self::assertTrue(str_contains($stock, 'value="unico"'));
         self::assertTrue(str_contains($estadisticas, 'Stocks asociados'));
@@ -115,14 +117,11 @@ final class StockGeneralGlobalTest extends TestCase
         $this->guardarEstadoConfiguracion(false);
         $stockGeneral = $this->crearStock('general');
         $codigo = 'SG-OFF-'.str_replace('.', '', uniqid('', true));
-        $respuesta = (new ProductosController)->store(
-            $this->solicitudProducto($codigo, $stockGeneral, '0.25'),
-            $this->container()
-        );
+        $respuesta = $this->productos()->guardar(null, $this->solicitudProducto($codigo, $stockGeneral, '0.25'));
         $producto = DB::table('productos')->where('cod_barras', $codigo)->firstOrFail();
         $stock = DB::table('stock')->where('id', (int) $producto->id_stock)->firstOrFail();
 
-        self::assertSame(201, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertTrue($respuesta['ok'], $respuesta['mensaje']);
         self::assertNotSame($stockGeneral, (int) $producto->id_stock);
         self::assertSame('propio', (string) $stock->tipo_stock);
         self::assertSame(0, bccomp('1', (string) $producto->factor_conversion, 6));
@@ -134,13 +133,10 @@ final class StockGeneralGlobalTest extends TestCase
         $this->guardarEstadoConfiguracion(true);
         $stockGeneral = $this->crearStock('general');
         $codigo = 'SG-ON-'.str_replace('.', '', uniqid('', true));
-        $respuesta = (new ProductosController)->store(
-            $this->solicitudProducto($codigo, $stockGeneral, '0.25'),
-            $this->container()
-        );
+        $respuesta = $this->productos()->guardar(null, $this->solicitudProducto($codigo, $stockGeneral, '0.25'));
         $producto = DB::table('productos')->where('cod_barras', $codigo)->firstOrFail();
 
-        self::assertSame(201, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertTrue($respuesta['ok'], $respuesta['mensaje']);
         self::assertSame($stockGeneral, (int) $producto->id_stock);
         self::assertSame(0, bccomp('0.25', (string) $producto->factor_conversion, 6));
         self::assertSame(0, bccomp('30', (string) $producto->precio_final, 6));
@@ -150,7 +146,7 @@ final class StockGeneralGlobalTest extends TestCase
     {
         $this->guardarEstadoConfiguracion(false);
         $nombre = 'Stock forzado '.str_replace('.', '', uniqid('', true));
-        $solicitud = Request::create('/stock', 'POST', [
+        $respuesta = (new StockPantalla($this->container()))->crear([
             'nombre' => $nombre,
             'unidad' => 'kg',
             'cantidad' => '5',
@@ -161,10 +157,9 @@ final class StockGeneralGlobalTest extends TestCase
             'tipo_stock' => 'general',
             'activo' => '1',
         ]);
-        $respuesta = (new StockController)->store($solicitud, $this->container());
         $stock = DB::table('stock')->where('nombre', $nombre)->firstOrFail();
 
-        self::assertSame(201, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertTrue($respuesta['ok'], $respuesta['mensaje']);
         self::assertSame('propio', (string) $stock->tipo_stock);
         self::assertSame(0, bccomp('5', (string) $stock->cantidad, 6));
     }
@@ -173,21 +168,16 @@ final class StockGeneralGlobalTest extends TestCase
     {
         $this->guardarEstadoConfiguracion(false);
         $codigo = 'SG-EDIT-'.str_replace('.', '', uniqid('', true));
-        $controlador = new ProductosController;
-        $creacion = $controlador->store(
-            $this->solicitudProducto($codigo, 999999, '0.5'),
-            $this->container()
-        );
+        $creacion = $this->productos()->guardar(null, $this->solicitudProducto($codigo, 999999, '0.5'));
         $productoAntes = DB::table('productos')->where('cod_barras', $codigo)->firstOrFail();
         $stockAntes = (int) $productoAntes->id_stock;
-        $solicitud = $this->solicitudProducto($codigo, 999999, '0.25');
-        $solicitud->merge(['nombre' => 'Producto editado '.$codigo, 'precio_costo' => '200']);
-        $respuesta = $controlador->update((int) $productoAntes->id, $solicitud, $this->container());
+        $solicitud = array_replace($this->solicitudProducto($codigo, 999999, '0.25'), ['nombre' => 'Producto editado '.$codigo, 'precio_costo' => '200']);
+        $respuesta = $this->productos()->guardar((int) $productoAntes->id, $solicitud);
         $productoDespues = DB::table('productos')->where('id', (int) $productoAntes->id)->firstOrFail();
         $stockDespues = DB::table('stock')->where('id', $stockAntes)->firstOrFail();
 
-        self::assertSame(201, $creacion->getStatusCode(), (string) $creacion->getContent());
-        self::assertSame(200, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertTrue($creacion['ok'], $creacion['mensaje']);
+        self::assertTrue($respuesta['ok'], $respuesta['mensaje']);
         self::assertSame($stockAntes, (int) $productoDespues->id_stock);
         self::assertSame(0, bccomp('1', (string) $productoDespues->factor_conversion, 6));
         self::assertSame(0, bccomp('200', (string) $stockDespues->precio_costo, 6));
@@ -199,13 +189,11 @@ final class StockGeneralGlobalTest extends TestCase
         $this->guardarEstadoConfiguracion(false);
         $codigo = 'SG-ROLLBACK-'.str_replace('.', '', uniqid('', true));
         $solicitud = $this->solicitudProducto($codigo, 999999, '0.5');
-        $solicitud->merge([
-            'listas' => [PHP_INT_MAX => ['porcentaje' => '20']],
-        ]);
+        $solicitud['listas'] = [PHP_INT_MAX => ['porcentaje' => '20']];
 
-        $respuesta = (new ProductosController)->store($solicitud, $this->container());
+        $respuesta = $this->productos()->guardar(null, $solicitud);
 
-        self::assertSame(422, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertFalse($respuesta['ok']);
         self::assertFalse(DB::table('productos')->where('cod_barras', $codigo)->exists());
         self::assertFalse(DB::table('stock')->where('nombre', 'Producto '.$codigo)->exists());
     }
@@ -279,9 +267,10 @@ final class StockGeneralGlobalTest extends TestCase
         return $estado;
     }
 
-    private function solicitudProducto(string $codigo, int $idStock, string $factor): Request
+    /** @return array<string, mixed> */
+    private function solicitudProducto(string $codigo, int $idStock, string $factor): array
     {
-        $solicitud = Request::create('/productos', 'POST', [
+        $solicitud = [
             'nombre' => 'Producto '.$codigo,
             'codigo_barras' => $codigo,
             'precio_costo' => '100',
@@ -292,43 +281,52 @@ final class StockGeneralGlobalTest extends TestCase
             'factor_conversion' => $factor,
             'activo' => '1',
             'listas' => [],
-        ]);
+        ];
 
         return $solicitud;
     }
 
-    /** @param class-string $controlador */
-    private function contenidoIndice(string $url, string $controlador): string
+    /** Estadísticas pasó a Livewire (UI-016): se toma el HTML que dibuja el componente. */
+    private function contenidoEstadisticas(): string
     {
-        $solicitud = Request::create($url, 'GET');
-        $solicitud->setLaravelSession(app('session.store'));
-        $respuesta = (new $controlador)->index($solicitud, $this->container());
-        $contenido = $respuesta instanceof View
-            ? $respuesta->render()
-            : (string) $respuesta->getContent();
+        $this->container();
+        $contenido = Livewire::test(Estadisticas::class)->html();
 
-        return html_entity_decode($contenido);
+        return $contenido;
     }
 
-    private function contenidoVistaStock(bool $stockGeneralHabilitado): string
+    /** Productos pasó a Livewire (UI-021): HTML del listado con el formulario de alta abierto. */
+    private function contenidoProductos(): string
     {
-        $stocks = new LengthAwarePaginator([], 0, 10, 1, ['path' => '/stock']);
-        $contenido = view('stock::index', [
-            'q' => '',
-            'stocks' => $stocks,
-            'resumenAlertas' => ['total' => 0, 'pendientes' => 0, 'activos' => 0],
-            'monedasStock' => [],
-            'activo' => '',
-            'tipo' => '',
-            'costosStock' => [],
-            'monedaPrincipal' => ['codigo' => 'ARS'],
-            'stockPuedeEliminar' => [],
-            'sort' => 'nombre',
-            'direction' => 'asc',
-            'stockGeneralHabilitado' => $stockGeneralHabilitado,
-        ])->render();
+        $this->container();
+        $this->comoSistema();
+        $contenido = html_entity_decode(Livewire::test(Productos::class)->call('nuevo')->assertSet('panelAbierto', true)->html());
 
-        return html_entity_decode($contenido);
+        return $contenido;
+    }
+
+    /** Stock pasó a Livewire (UI-022). */
+    private function contenidoStock(): string
+    {
+        $this->container();
+        $this->comoSistema();
+        $contenido = html_entity_decode(Livewire::test(Stock::class)->html());
+
+        return $contenido;
+    }
+
+    private function productos(): ProductosPantalla
+    {
+        $productos = new ProductosPantalla($this->container());
+
+        return $productos;
+    }
+
+    private function comoSistema(): void
+    {
+        app(InicializarRbacSistema::class)->ejecutar();
+        $sistema = UsuarioCoreModel::query()->where('usuario', 'sistema')->firstOrFail();
+        session(['usuario_logueado' => ['id' => (int) $sistema->id, 'usuario' => 'sistema']]);
     }
 
     private function container(): Container

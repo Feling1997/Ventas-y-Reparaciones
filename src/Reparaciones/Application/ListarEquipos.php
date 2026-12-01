@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Reparaciones\Infrastructure\Models\EquipoReparacionModel;
 
@@ -18,8 +19,8 @@ final class ListarEquipos
 
         if ($buscar !== '') {
             $query->where(function ($consulta) use ($buscar): void {
-                $consulta->where('marca', 'like', '%'.$buscar.'%')
-                    ->orWhere('modelo', 'like', '%'.$buscar.'%');
+                $consulta->whereRaw("CONCAT(' ', COALESCE(marca, '')) LIKE ?", [Busqueda::patronSql($buscar)])
+                    ->orWhereRaw("CONCAT(' ', COALESCE(modelo, '')) LIKE ?", [Busqueda::patronSql($buscar)]);
             });
         }
 

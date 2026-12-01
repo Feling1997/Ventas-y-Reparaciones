@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Ventas\Monedas\UI\Livewire;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use Collator;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
+use Livewire\WithPagination;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
+use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Monedas\Application\ActualizarMoneda;
 use Ventas\Monedas\Application\CambiarMonedaPrincipal;
 use Ventas\Monedas\Application\CrearMoneda;
@@ -25,6 +28,8 @@ use Ventas\Monedas\Domain\Repositorios\MonedaRepository;
 final class GestionMonedas extends Component
 {
     use ConAvisos;
+    use ConPorPagina;
+    use WithPagination;
 
     private const NUEVA = [
         'nombre' => '',
@@ -91,7 +96,7 @@ final class GestionMonedas extends Component
         $datos = $this->normalizar($this->nueva, false);
         $creada = $this->ejecutarConAviso(function () use ($datos): void {
             $this->casoDeUso(CrearMoneda::class)->ejecutar($datos);
-        }, 'Moneda creada correctamente.');
+        }, 'Moneda creada correctamente.', campoError: ['codigo' => 'nueva.codigo', 'simbolo' => 'nueva.simbolo', 'conversion' => 'nueva.valor_conversion', '*' => 'general']);
 
         if ($creada) {
             $this->creando = false;
@@ -190,11 +195,15 @@ final class GestionMonedas extends Component
             ];
         }
 
+        $paginas = max(1, (int) ceil(count($monedas) / $this->porPaginaValido()));
+        $pagina = min(max(1, (int) $this->getPage()), $paginas);
         $vista = view('monedas::livewire.gestion-monedas', [
-            'monedas' => $monedas,
+            'monedas' => array_slice($monedas, ($pagina - 1) * $this->porPaginaValido(), $this->porPaginaValido()),
+            'pagina' => $pagina,
+            'paginas' => $paginas,
             'sugerencias' => $this->sugerencias(),
             'editandoEsBase' => $this->editandoId !== null && $this->buscar($this->editandoId)?->esBase() === true,
-        ])->extends('core::layouts.base', ['title' => 'Monedas'])->section('contenido');
+        ])->extends('core::layouts.base', ['title' => 'Monedas', 'tituloPropio' => true])->section('contenido');
 
         return $vista;
     }
@@ -205,7 +214,7 @@ final class GestionMonedas extends Component
         $id = (int) $moneda->id();
         $guardada = $this->ejecutarConAviso(function () use ($id, $datos): void {
             $this->casoDeUso(ActualizarMoneda::class)->ejecutar($id, $datos);
-        }, 'Moneda actualizada correctamente.');
+        }, 'Moneda actualizada correctamente.', campoError: ['codigo' => 'edicion.codigo', 'simbolo' => 'edicion.simbolo', 'conversion' => 'edicion.valor_conversion', '*' => 'general']);
 
         if ($guardada) {
             $this->editandoId = null;
@@ -327,7 +336,7 @@ final class GestionMonedas extends Component
             foreach ($this->catalogo() as $moneda) {
                 $texto = $this->normalizarTexto($moneda['nombre'] . ' ' . $moneda['codigo'] . ' ' . $moneda['simbolo']);
 
-                if (count($resultado) < 30 && str_contains($texto, $consulta)) {
+                if (count($resultado) < 30 && Busqueda::coincide($texto, $consulta)) {
                     $resultado[] = $moneda;
                 }
             }

@@ -15,39 +15,22 @@ use App\Support\Jobs\EstadoJobStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use InvalidArgumentException;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
 use Ventas\Exportaciones\Application\GenerarReporteExportacion;
 use Ventas\Exportaciones\Domain\Servicios\GeneradorArchivoExcel;
 
+/**
+ * Reporte imprimible, Excel, balanza Systel y tareas de exportación/importación.
+ * La pantalla del centro de reportes pasó a Livewire (UI-017, exportaciones::centro-reportes).
+ */
 final class ExportacionesController
 {
     public function __construct(private readonly EstadoJobStore $estadoJobStore) {}
-
-    public function index(Request $request, Container $container): View
-    {
-        $this->prepararDirectorios();
-        $ordenamiento = OrdenamientoListado::resolver(
-            (string) $request->query('sort', 'fecha'),
-            (string) $request->query('direction', 'desc'),
-            ['fecha', 'usuario', 'tipo', 'formato', 'estado', 'archivo'],
-            'fecha',
-            'desc'
-        );
-
-        return view('exportaciones::index', [
-            'catalogoReportes' => $this->catalogoReportes($container),
-            'jobsIniciales' => $this->estadoJobStore->listar($ordenamiento['sort'], $ordenamiento['direction']),
-            'sort' => $ordenamiento['sort'],
-            'direction' => $ordenamiento['direction'],
-        ]);
-    }
 
     public function reporte(Request $request, string $reporte, Container $container): View|Response
     {
@@ -162,28 +145,5 @@ final class ExportacionesController
         ImportarClientesJob::dispatch($estado['id']);
 
         return response()->json($this->estadoJobStore->obtener($estado['id']));
-    }
-
-    public function estadoJob(string $id): JsonResponse
-    {
-        return response()->json($this->estadoJobStore->obtener($id));
-    }
-
-    private function prepararDirectorios(): void
-    {
-        Storage::disk('local')->makeDirectory('exportaciones');
-        Storage::disk('local')->makeDirectory('importaciones');
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function catalogoReportes(Container $container): array
-    {
-        /** @var GenerarReporteExportacion $generarReporte */
-        $generarReporte = $container->get(GenerarReporteExportacion::class);
-        $catalogo = $generarReporte->catalogo();
-
-        return $catalogo;
     }
 }

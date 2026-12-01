@@ -13,6 +13,8 @@ final class ConsultarVentas
 {
     private const POR_PAGINA = 10;
 
+    private const POR_PAGINA_MAXIMO = 25;
+
     private const COLUMNAS_ORDENABLES = [
         'id',
         'fecha',
@@ -35,6 +37,7 @@ final class ConsultarVentas
     public function ejecutar(array $filtros): array
     {
         $pagina = max(1, (int) ($filtros['pagina'] ?? 1));
+        $porPagina = max(1, min(self::POR_PAGINA_MAXIMO, (int) ($filtros['por_pagina'] ?? self::POR_PAGINA)));
         $ordenamiento = OrdenamientoListado::resolver(
             (string) ($filtros['sort'] ?? 'fecha'),
             (string) ($filtros['direction'] ?? 'desc'),
@@ -54,12 +57,12 @@ final class ConsultarVentas
         ];
         $resultado = $this->ventaRepository->consultar(
             $filtrosNormalizados,
-            self::POR_PAGINA,
-            ($pagina - 1) * self::POR_PAGINA
+            $porPagina,
+            ($pagina - 1) * $porPagina
         );
         $resultado['items'] = $this->formatearVentas((array) ($resultado['items'] ?? []));
         $resultado['pagina'] = $pagina;
-        $resultado['por_pagina'] = self::POR_PAGINA;
+        $resultado['por_pagina'] = $porPagina;
         $resultado['sort'] = $sort;
         $resultado['direction'] = $direction;
 

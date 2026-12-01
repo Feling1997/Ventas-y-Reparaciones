@@ -216,7 +216,7 @@ final class MySQLEstadisticasRepository implements EstadisticasRepository
     {
         $statement = $this->pdo->query(
             "SELECT COUNT(DISTINCT CASE WHEN p.activo = 1 AND s.activo = 1 AND s.cantidad <= 0 THEN p.id END) AS productos_sin_stock,
-                    COUNT(DISTINCT CASE WHEN p.activo = 1 AND s.activo = 1 AND s.cantidad <= s.stock_minimo THEN p.id END) AS bajo_minimo,
+                    COUNT(DISTINCT CASE WHEN p.activo = 1 AND s.activo = 1 AND s.tipo_stock = 'propio' AND s.cantidad <= s.stock_minimo THEN s.id END) AS bajo_minimo,
                     COUNT(DISTINCT CASE WHEN p.activo = 1 AND s.activo = 1 AND s.cantidad <= s.stock_minimo THEN p.id END) AS con_alerta,
                     COUNT(DISTINCT CASE WHEN s.activo = 1 AND s.tipo_stock = 'general' THEN s.id END) AS asociados,
                     COUNT(DISTINCT CASE WHEN s.activo = 1 AND s.tipo_stock = 'propio' THEN s.id END) AS unicos

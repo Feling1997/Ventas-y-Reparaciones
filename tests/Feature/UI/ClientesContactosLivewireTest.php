@@ -25,12 +25,52 @@ final class ClientesContactosLivewireTest extends TestCase
         $this->clientes(30);
 
         Livewire::test(GestionClientes::class)
+            ->set('porPagina', 25)
             ->assertSee('Página 1 de 2')
             ->assertSee('Cliente 01')
             ->assertDontSee('Cliente 30')
             ->call('nextPage')
             ->assertSee('Cliente 30')
             ->assertSee('Página 2 de 2');
+    }
+
+    /** UI-033: el pie de la tabla elige 5, 10, 15, 20 o 25 filas; siempre arranca en 10 y otro valor vuelve a 10. */
+    public function test_filas_por_pagina_arranca_en_10_y_se_elige_al_pie(): void
+    {
+        $this->clientes(30);
+
+        Livewire::test(GestionClientes::class)
+            ->assertSet('porPagina', 10)
+            ->assertViewHas('clientes', static fn (array $clientes): bool => count($clientes) === 10)
+            ->assertSeeHtml('wire:model.live="porPagina"')
+            ->set('porPagina', 5)
+            ->assertViewHas('clientes', static fn (array $clientes): bool => count($clientes) === 5)
+            ->set('porPagina', 15)
+            ->assertViewHas('clientes', static fn (array $clientes): bool => count($clientes) === 15)
+            ->set('porPagina', 99)
+            ->assertSet('porPagina', 10)
+            ->assertViewHas('clientes', static fn (array $clientes): bool => count($clientes) === 10);
+    }
+
+    /** UI-033: todos los listados usan el mismo pie con la elección de filas. */
+    public function test_todos_los_listados_tienen_el_pie_con_filas_por_pagina(): void
+    {
+        $listados = [
+            'Ventas/UI/Views/livewire/consultar-ventas', 'Stock/UI/Views/livewire/stock', 'Productos/UI/Views/livewire/productos',
+            'Clientes/UI/Views/livewire/gestion-clientes', 'Reparaciones/UI/Views/livewire/equipos', 'Reparaciones/UI/Views/livewire/reparaciones',
+            'Usuarios/UI/Views/livewire/gestion-usuarios', 'CuentasCorrientes/UI/Views/livewire/recibos',
+            'CuentasCorrientes/UI/Views/livewire/cuentas-corrientes', 'Presupuestos/UI/Views/livewire/gestion-presupuestos',
+            'Backups/UI/Views/livewire/backups', 'Monedas/UI/Views/livewire/gestion-monedas',
+        ];
+
+        foreach ($listados as $listado) {
+            $vista = (string) file_get_contents(base_path('src/' . $listado . '.blade.php'));
+            self::assertStringContainsString('<x-ui.paginacion', $vista, $listado);
+            self::assertStringNotContainsString('wire:click="nextPage"', $vista, $listado);
+        }
+
+        self::assertSame([5, 10, 15, 20, 25], \Ventas\Core\UI\Livewire\PorPagina::OPCIONES);
+        self::assertSame(10, \Ventas\Core\UI\Livewire\PorPagina::DEFECTO);
     }
 
     public function test_clientes_filtra_por_estado_y_busca(): void

@@ -6,9 +6,11 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Ventas\Backups\Application\ProgramarBackupDiario;
+use Ventas\Usuarios\Application\DesignarProgramador;
 use Ventas\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Usuarios\Application\RestablecerAccesoAdministrador;
 use Ventas\Usuarios\Infrastructure\Repositories\EloquentAccesoAdministradorRepository;
+use Ventas\Usuarios\Infrastructure\Repositories\EloquentProgramadorRepository;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -54,5 +56,18 @@ Artisan::command('usuarios:restablecer-acceso {usuario? : Nombre de usuario a cr
 
     return $resultado['ok'] ? 0 : 1;
 })->purpose('Crea o restablece un usuario Administrador pidiendo la contraseña sin mostrarla');
+
+Artisan::command('usuarios:programador {usuario : Nombre de usuario con el que ingresás}', function () {
+    app(InicializarRbacSistema::class)->ejecutar();
+    $resultado = (new DesignarProgramador(new EloquentProgramadorRepository()))->ejecutar((string) $this->argument('usuario'));
+
+    if ($resultado['ok']) {
+        $this->info($resultado['mensaje']);
+    } else {
+        $this->error($resultado['mensaje']);
+    }
+
+    return $resultado['ok'] ? 0 : 1;
+})->purpose('Marca a un usuario como programador: todos los permisos, siempre, y nadie se los puede quitar');
 
 Schedule::command('backups:programados')->everyMinute()->withoutOverlapping(1440);

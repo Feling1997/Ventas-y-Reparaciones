@@ -3,6 +3,7 @@
     <x-ui.tarjeta titulo="Financiación de ventas">
         <p class="mb-4 text-sm text-slate-600">Valores predeterminados para nuevas cuentas corrientes.</p>
         <form wire:submit="guardar" class="space-y-4">
+            <x-ui.error-general style="flex-basis: 100%; grid-column: 1 / -1" />
             <div class="rounded-lg border border-slate-200 px-3 py-2">
                 <x-ui.interruptor etiqueta="Stock general" wire:model="stockGeneral"
                     descripcion="Permite compartir un mismo stock entre varios productos mediante factores de conversión." />

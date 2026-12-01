@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use Ventas\Core\Domain\Valores\SistemasInstalados;
 use Illuminate\Support\ServiceProvider;
 use Ventas\Contactos\Application\ActualizarContacto;
 use Ventas\Contactos\Application\AutocompletarContactos;
@@ -45,10 +46,12 @@ final class CoreServiceProvider extends ServiceProvider
          * Usuarios, Roles, Permisos, Sesiones, Configuraciones, Contactos,
          * Preferencias y Auditoria.
          *
-         * Las conexiones futuras permitiran sistema_core como base obligatoria
-         * y sistema_ventas / sistema_reparaciones como bases opcionales.
+         * Una sola base para todo (ARQ-010, DEC-2026-11-30-02): sistema_core y sistema_reparaciones
+         * son nombres de conexión que apuntan a la misma base que DB_DATABASE.
+         * Ventas y Reparaciones se instalan por separado con SISTEMAS_INSTALADOS (config/sistemas.php).
          */
         $this->configurarConexionSistemaCore();
+        $this->app->singleton(SistemasInstalados::class, static fn (): SistemasInstalados => new SistemasInstalados((array) config('sistemas.instalados', [])));
         $this->app->bind(ContactoRepository::class, EloquentContactoRepository::class);
         $this->app->bind(BuscarContacto::class);
         $this->app->bind(BuscarContactoPorDocumento::class);
@@ -88,7 +91,7 @@ final class CoreServiceProvider extends ServiceProvider
     private function configurarConexionSistemaCore(): void
     {
         $conexion = config('database.connections.mysql', []);
-        $conexion['database'] = env('CORE_DB_DATABASE', 'sistema_core');
+        $conexion['database'] = env('CORE_DB_DATABASE', env('DB_DATABASE', 'sistema_ventas'));
         $conexion['username'] = env('CORE_DB_USERNAME', env('DB_USERNAME', 'root'));
         $conexion['password'] = env('CORE_DB_PASSWORD', env('DB_PASSWORD', ''));
         $conexion['host'] = env('CORE_DB_HOST', env('DB_HOST', '127.0.0.1'));

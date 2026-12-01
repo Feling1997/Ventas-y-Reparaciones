@@ -61,7 +61,8 @@ final class ReparacionesServiceProvider extends ServiceProvider
     private function configurarConexionSistemaReparaciones(): void
     {
         $conexion = config('database.connections.mysql', []);
-        $conexion['database'] = env('REPARACIONES_DB_DATABASE', 'sistema_reparaciones');
+        // Misma base que el resto (ARQ-010): las tablas de Reparaciones conviven con las de Ventas y las comunes.
+        $conexion['database'] = env('REPARACIONES_DB_DATABASE', env('DB_DATABASE', 'sistema_ventas'));
         $conexion['username'] = env('REPARACIONES_DB_USERNAME', env('DB_USERNAME', 'root'));
         $conexion['password'] = env('REPARACIONES_DB_PASSWORD', env('DB_PASSWORD', ''));
         $conexion['host'] = env('REPARACIONES_DB_HOST', env('DB_HOST', '127.0.0.1'));

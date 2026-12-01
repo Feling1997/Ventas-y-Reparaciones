@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Ventas\Auth\UI\Http\Middleware\VerificarAutenticacionSistema;
+use Ventas\Core\UI\Http\Middleware\VerificarSistemaInstalado;
 use Ventas\Core\UI\Navegacion\ComposicionLayout;
 use Ventas\Permisos\UI\Http\Middleware\VerificarPermisoRutaSistema;
 use Ventas\Permisos\UI\Http\Middleware\VerificarPermisoSistema;
@@ -21,6 +22,8 @@ use Ventas\Permisos\UI\Http\Middleware\VerificarPermisoSistema;
  * - las vistas de UI/Views: view('<prefijo>::vista');
  * - los componentes Livewire de UI/Livewire (namespace Ventas\<Contexto>\UI\Livewire): <livewire:<prefijo>::componente />;
  * - las rutas de UI/rutas.php, si existe, dentro del grupo web (allí se usa Route::livewire).
+ *   Si el contexto pertenece a Ventas o a Reparaciones (config/sistemas.php), sus rutas llevan además
+ *   VerificarSistemaInstalado: responden 404 cuando ese sistema no está instalado (ARQ-010).
  * La UI compartida (layout y componentes anónimos <x-...>) vive en src/Core/UI con el prefijo core::.
  * Los middleware de sesión y permisos se vuelven a aplicar en cada acción Livewire (middleware persistente),
  * así una acción respeta el mismo permiso que la ruta donde se cargó el componente.
@@ -52,6 +55,14 @@ final class UiServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $sistemaDeContexto = [];
+
+        foreach ((array) config('sistemas.contextos', []) as $sistema => $carpetas) {
+            foreach ((array) $carpetas as $carpetaSistema) {
+                $sistemaDeContexto[(string) $carpetaSistema] = (string) $sistema;
+            }
+        }
+
         foreach (self::CONTEXTOS as $prefijo => $carpeta) {
             $ui = base_path('src/' . $carpeta . '/UI');
             $this->loadViewsFrom($ui . '/Views', $prefijo);
@@ -63,7 +74,10 @@ final class UiServiceProvider extends ServiceProvider
             );
 
             if (is_file($ui . '/rutas.php') && ! $this->app->routesAreCached()) {
-                Route::middleware('web')->group($ui . '/rutas.php');
+                $middleware = isset($sistemaDeContexto[$carpeta])
+                    ? ['web', VerificarSistemaInstalado::class . ':' . $sistemaDeContexto[$carpeta]]
+                    : ['web'];
+                Route::middleware($middleware)->group($ui . '/rutas.php');
             }
         }
 
@@ -75,6 +89,7 @@ final class UiServiceProvider extends ServiceProvider
             VerificarAutenticacionSistema::class,
             VerificarPermisoSistema::class,
             VerificarPermisoRutaSistema::class,
+            VerificarSistemaInstalado::class,
         ]);
     }
 }

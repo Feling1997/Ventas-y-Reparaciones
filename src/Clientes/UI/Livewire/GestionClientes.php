@@ -21,12 +21,13 @@ use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
 
 /**
  * Clientes comerciales en Livewire (UI-010). Reemplaza a ClientesController y su vista con JavaScript.
- * Listado paginado de a 25 (DEC-2026-11-27-02), búsqueda, filtro por estado, orden, alta, edición, estado y eliminación,
+ * Listado paginado (5 a 25 filas, 10 de entrada) (DEC-2026-11-27-02), búsqueda, filtro por estado, orden, alta, edición, estado y eliminación,
  * cada acción con el mismo permiso que tenía su ruta (clientes.ver, crear, editar, eliminar).
  */
 final class GestionClientes extends Component
@@ -34,8 +35,8 @@ final class GestionClientes extends Component
     use ConAvisos;
     use ConPermisos;
     use WithPagination;
+    use ConPorPagina;
 
-    private const POR_PAGINA = 25;
 
     private const VACIO = [
         'nombre_completo' => '', 'razon_social' => '', 'tipo_documento' => 'DNI', 'numero_documento' => '',
@@ -162,7 +163,7 @@ final class GestionClientes extends Component
                 } else {
                     $this->contenedor()->get(ActualizarCliente::class)->ejecutar($cliente);
                 }
-            }, $id === null ? 'Cliente creado.' : 'Cliente actualizado.');
+            }, $id === null ? 'Cliente creado.' : 'Cliente actualizado.', campoError: ['documento' => 'formulario.numero_documento', '*' => 'general']);
 
             if ($guardado) {
                 $this->panelAbierto = false;
@@ -210,9 +211,9 @@ final class GestionClientes extends Component
         $filtrados = array_values(array_filter($todos, fn (array $cliente): bool => $this->estado === '' || ((bool) $cliente['activo'] ? '1' : '0') === $this->estado));
         $ordenados = OrdenamientoListado::ordenar($filtrados, $this->criteriosOrden(), $this->sort, $this->direction);
         $total = count($ordenados);
-        $paginas = max(1, (int) ceil($total / self::POR_PAGINA));
+        $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);
-        $visibles = array_slice($ordenados, ($pagina - 1) * self::POR_PAGINA, self::POR_PAGINA);
+        $visibles = array_slice($ordenados, ($pagina - 1) * $this->porPaginaValido(), $this->porPaginaValido());
         $puedeEliminar = $this->contenedor()->get(PuedeEliminarCliente::class);
 
         foreach ($visibles as $indice => $cliente) {
@@ -231,7 +232,7 @@ final class GestionClientes extends Component
                 'editar' => $this->permitido('clientes.editar'),
                 'eliminar' => $this->permitido('clientes.eliminar'),
             ],
-        ])->extends('core::layouts.base', ['title' => 'Clientes comerciales'])->section('contenido');
+        ])->extends('core::layouts.base', ['title' => 'Clientes comerciales', 'tituloPropio' => true])->section('contenido');
 
         return $vista;
     }

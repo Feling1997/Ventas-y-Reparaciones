@@ -1,4 +1,4 @@
-{{-- Layout de invitado (sin sesión) con Tailwind y Livewire (UI-001). Sin AdminLTE ni JavaScript propio. --}}
+{{-- Layout de invitado (sin sesión) con Tailwind y Livewire (UI-001; rediseño UI-026 para el ingreso). Sin AdminLTE ni JavaScript propio. --}}
 <!DOCTYPE html>
 <html lang="es" class="h-full bg-slate-100">
 <head>
@@ -9,10 +9,18 @@
     @vite('resources/css/app.css')
     @livewireStyles
 </head>
-<body class="flex min-h-full items-center justify-center p-4 font-sans text-slate-900 antialiased">
+<body class="flex min-h-full items-center justify-center p-4 font-sans text-slate-900 antialiased" style="background: linear-gradient(135deg, #e7f0ff 0%, #f8fafc 55%, #e2e8f0 100%)">
     <livewire:core::aviso-global />
-    <main id="contenido" class="w-full max-w-md">
-        <p class="mb-6 text-center text-xl font-bold text-marca-700">{{ config('app.name', 'Sistema de Ventas') }}</p>
+    <main id="contenido" class="w-full" style="max-width: 380px">
+        <div class="mb-5 flex flex-col items-center gap-2 text-center">
+            <span class="flex items-center justify-center rounded-xl bg-marca-600 text-white shadow-sm" style="width: 44px; height: 44px">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="@yield('icono', 'M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z')" /></svg>
+            </span>
+            <h1 class="text-lg font-bold text-slate-900">@yield('encabezado', config('app.name', 'Sistema de Ventas'))</h1>
+            @hasSection('subtitulo')
+                <p class="text-sm text-slate-500">@yield('subtitulo')</p>
+            @endif
+        </div>
         <div class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
             @yield('contenido')
         </div>

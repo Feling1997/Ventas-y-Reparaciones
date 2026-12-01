@@ -54,7 +54,8 @@ final class ConfiguracionLivewireTest extends TestCase
         Livewire::test(Financiacion::class)
             ->set('cuotas', '0')
             ->call('guardar')
-            ->assertDispatched('aviso', tipo: 'error', mensaje: 'No se pudo guardar la configuracion comercial.')
+            ->assertHasErrors(['cuotas'])
+            ->assertNotDispatched('aviso', tipo: 'error')
             ->assertNotDispatched('aviso', tipo: 'exito');
     }
 
@@ -71,9 +72,8 @@ final class ConfiguracionLivewireTest extends TestCase
             }
         }
 
-        $this->assertTrue($spa['Funcionalidades']);
+        $this->assertArrayNotHasKey('Funcionalidades', $spa);
         $this->assertTrue($spa['Acceso']);
         $this->assertTrue($spa['Monedas']);
-        $this->assertFalse($spa['Datos del negocio']);
     }
 }

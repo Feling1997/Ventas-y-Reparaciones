@@ -49,7 +49,7 @@ final class Funcionalidades extends Component
         $actorId = $this->actorId();
         $guardado = $this->ejecutarConAviso(function () use ($seleccion, $actorId): void {
             app(ActualizarConfiguracionInstalacion::class)->ejecutar(['funcionalidades' => $seleccion], $actorId);
-        }, 'Configuración actualizada correctamente.', [RuntimeException::class]);
+        }, 'Configuración actualizada correctamente.', [RuntimeException::class], campoError: 'general');
 
         if ($guardado) {
             $this->guardadas = $this->habilitadas;

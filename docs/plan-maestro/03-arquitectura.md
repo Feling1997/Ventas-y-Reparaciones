@@ -173,3 +173,21 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Última actualización:** 2026-11-26
 - **Próximo paso:** ninguno
 - **Evidencia actual:** inventario del 2026-11-26 (usos por carpeta). Dueño de FormatoImpresionComprobante confirmado: Configuración guarda formato_impresion (MySQLConfiguracionRepository). Copiados NombreBaseProductoStock en src/Productos/Domain/Servicios y FormatoImpresionComprobante en src/Configuracion/Domain/Servicios; 9 archivos de Ventas, Presupuestos, Cuentas corrientes, Exportaciones, Productos, Stock y Configuración, y 2 pruebas, actualizados; respaldo en .respaldos-kit/2026-11-26-arq-009/. 2026-11-26 21:39: el usuario ejecutó git rm; php artisan test dio 318 pasadas y ninguna falla; src/Core/Domain/Servicios solo conserva PresentacionVisual
+
+### [EN_CURSO] ARQ-010 — Ventas y Reparaciones como dos sistemas instalables por separado en una sola base
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-30-02 (pedido del usuario del 2026-11-30 09:07)
+- **Contexto propietario:** Core (composición), Reparaciones, Instalación
+- **Dependencias:** ARQ-007, UI-023, UI-026
+- **Alcance:** una sola base para todas las conexiones; `SISTEMAS_INSTALADOS` y `config/sistemas.php` (contextos, tablas y migraciones por sistema); `SistemasInstalados` (valor de dominio) y middleware `VerificarSistemaInstalado` (404); menú, selector e Inicio según el sistema; Inicio propio de Reparaciones; Instalación con una base; quitar Reparaciones de las Funcionalidades de Ventas
+- **Fuera de alcance:** renombrar tablas; unificar «Datos del negocio» de los dos sistemas; Backups (ya deduplica bases iguales)
+- **Invariantes:** con los dos sistemas instalados todo funciona como antes; ningún dato se mueve ni se borra; Reparaciones no importa código de Ventas ni Ventas de Reparaciones
+- **Contratos y archivos previstos:** config/sistemas.php, src/Core/Domain/Valores/SistemasInstalados.php, src/Core/UI/Http/Middleware/VerificarSistemaInstalado.php, app/Providers/{Core,Reparaciones,Ui}ServiceProvider.php, routes/web.php, src/Core/UI/Navegacion/*, src/Core/UI/Views/layouts/base.blade.php, src/Auth/Application/ResolverRutaInicial.php, src/Configuracion/Application/EstadoFuncionalidades.php, src/Instalacion/Application/VerificarInstalacion.php, src/Reparaciones/UI/{Livewire/Inicio.php,Views/livewire/inicio.blade.php,rutas.php}
+- **Criterios de aceptación:** SistemasInstaladosTest y SistemasSeparadosTest en verde; con `SISTEMAS_INSTALADOS=ventas` las rutas de Reparaciones dan 404 y al revés; suite completa sin regresiones; el usuario prueba en el navegador con un solo sistema
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** suite del usuario (pruebas-arq-010b.txt) y prueba en el navegador con `SISTEMAS_INSTALADOS=reparaciones`
+- **Evidencia actual:** el `.env` ya apuntaba CORE_DB_DATABASE y REPARACIONES_DB_DATABASE a sistema_ventas. Reparaciones y Contactos solo importan Core, Auth, Permisos, Contactos y Reparaciones. Backups ya agrupa conexiones que apuntan a la misma base física (un solo archivo). 2026-11-30 15:49: suite 398 pasadas y 2 fallas (pruebas-arq-010.txt): con un sistema sin instalar, el pedido de ingreso (302) corría antes que el 404; se corrigió con la prioridad de middleware en bootstrap/app.php (VerificarSistemaInstalado antes que VerificarAutenticacionSistema).
+

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\CuentasCorrientes\Infrastructure;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CuentaCorrienteRepository;
 use Ventas\CuentasCorrientes\Domain\Servicios\CalculadoraPagoCuentaCorriente;
@@ -49,14 +50,14 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         $ordenSeguro = array_key_exists($orden, $ordenes) ? $orden : 'vencimiento';
 
         if ($buscarLimpio !== '') {
-            $where[] = '(c.nombre LIKE ?
-                OR cc.concepto LIKE ?
-                OR CAST(v.id AS CHAR) LIKE ?
-                OR v.tipo_comprobante LIKE ?
-                OR CONCAT(\'Venta \', COALESCE(v.id, \'\')) LIKE ?
-                OR CONCAT(\'Comprobante \', COALESCE(v.id, \'\')) LIKE ?
-                OR CONCAT(COALESCE(v.tipo_comprobante, \'\'), \' \', COALESCE(v.id, \'\')) LIKE ?)';
-            $like = '%'.$buscarLimpio.'%';
+            $where[] = '(CONCAT(\' \', c.nombre) LIKE ?
+                OR CONCAT(\' \', cc.concepto) LIKE ?
+                OR CONCAT(\' \', CAST(v.id AS CHAR)) LIKE ?
+                OR CONCAT(\' \', v.tipo_comprobante) LIKE ?
+                OR CONCAT(\' Venta \', COALESCE(v.id, \'\')) LIKE ?
+                OR CONCAT(\' Comprobante \', COALESCE(v.id, \'\')) LIKE ?
+                OR CONCAT(\' \', COALESCE(v.tipo_comprobante, \'\'), \' \', COALESCE(v.id, \'\')) LIKE ?)';
+            $like = Busqueda::patronSql($buscarLimpio);
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
@@ -154,9 +155,9 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
         $direccionSegura = strtoupper($direccion) === 'ASC' ? 'ASC' : 'DESC';
 
         if ($buscar !== '') {
-            $condiciones[] = '(CAST(r.id AS CHAR) LIKE ? OR c.nombre LIKE ?)';
-            $parametros[] = '%'.$buscar.'%';
-            $parametros[] = '%'.$buscar.'%';
+            $condiciones[] = '(CAST(r.id AS CHAR) LIKE ? OR CONCAT(\' \', c.nombre) LIKE ?)';
+            $parametros[] = $buscar.'%';
+            $parametros[] = Busqueda::patronSql($buscar);
         }
 
         if (in_array($estado, ['VIGENTE', 'ANULADO'], true)) {

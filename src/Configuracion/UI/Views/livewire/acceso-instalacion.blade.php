@@ -1,12 +1,13 @@
 {{-- Configuración › Acceso de la instalación (UI-009). --}}
 <div>
     @if ($esSistema)
-        <x-ui.tarjeta titulo="Acceso de la instalación">
+        <x-ui.tarjeta>
             <x-slot:acciones>
                 <x-ui.boton tipo="submit" form="form-acceso" accion="guardar">Guardar</x-ui.boton>
             </x-slot:acciones>
             <p class="mb-4 text-sm text-slate-600">Define cómo ingresa normalmente el comercio en esta PC.</p>
             <form wire:submit="guardar" id="form-acceso" class="grid gap-4 md:grid-cols-[2fr_3fr]">
+                <x-ui.error-general style="flex-basis: 100%; grid-column: 1 / -1" />
                 <x-ui.campo etiqueta="Modo de acceso" nombre="modo" tipo="select" wire:model.live="modo">
                     <option value="login">Login normal</option>
                     <option value="local_directo">Acceso local sin contraseña</option>

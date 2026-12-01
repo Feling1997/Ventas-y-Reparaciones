@@ -88,7 +88,7 @@ final class AccesoAdministrativoTest extends TestCase
                 'clave' => 'ClaveSistemaTemporal123',
             ]);
 
-        $ingreso->assertRedirect('/configuracion/funcionalidades');
+        $ingreso->assertRedirect('/inicio');
         $ingreso->assertSessionHas('usuario_logueado.usuario', 'sistema');
         $ingreso->assertSessionHas('usuario_logueado.retornar_acceso_local', true);
     }

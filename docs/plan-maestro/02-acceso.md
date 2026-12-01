@@ -37,3 +37,21 @@ Observado el 2026-11-26: no existía un comando de recuperación. Las pruebas de
 - **Última actualización:** 2026-11-26
 - **Próximo paso:** ninguno
 - **Evidencia actual:** archivos copiados al proyecto el 2026-11-26; respaldo previo de routes/console.php en .respaldos-kit/2026-11-26-auth-001/. En el espacio de trabajo del agente (PHP 8.3.6, sin vendor): php -l correcto en los 6 archivos; 8/8 comprobaciones de la lógica del caso de uso correctas con un repositorio falso; verificador de reglas sin hallazgos (validado antes con casos positivos y negativos). El 2026-11-26 18:13 el usuario confirmó que creó el nuevo acceso con el comando y puede seguir trabajando. Resultado del 2026-11-26 18:17: pasaron las 3 pruebas de integración (crea un administrador que inicia sesión, restablece sin duplicar y rechaza una confirmación distinta) y 3 de las 4 unitarias. La cuarta falló con ArgumentCountError porque la prueba usaba la anotación @dataProvider, que PHPUnit 12 ya no lee; se cambió por el atributo #[DataProvider]. El código del comando no cambió. Suite completa: 276 pasadas y esa única falla. Nueva ejecución del 2026-11-26 18:19 con php artisan test --filter RestablecerAccesoAdministrador: 11 pasadas (41 aserciones), 8 unitarias (incluidos los 5 casos inválidos) y 3 de integración. El usuario inició sesión con el administrador creado. Todos los criterios se cumplen
+
+### [EN_CURSO] AUTH-002 — Programador con todos los permisos, que nadie le puede quitar
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-30-03 (pedido del usuario del 2026-11-30 09:26)
+- **Contexto propietario:** Usuarios
+- **Dependencias:** AUTH-001
+- **Alcance:** comando usuarios:programador que agrega el rol Técnico del sistema a un usuario existente; impedir desactivar o eliminar a un usuario con ese rol desde la administración; el programador que entra con su usuario va al Inicio
+- **Fuera de alcance:** cambiar el modelo de roles y permisos
+- **Invariantes:** el rol Técnico del sistema sigue teniendo todos los permisos; la cuenta «sistema» sigue abriendo Funcionalidades
+- **Contratos y archivos previstos:** src/Usuarios/Application/DesignarProgramador.php, src/Usuarios/Domain/Repositorios/ProgramadorRepository.php, src/Usuarios/Infrastructure/Repositories/EloquentProgramadorRepository.php, routes/console.php, src/Usuarios/Infrastructure/Repositories/EloquentUsuarioCoreRepository.php, src/Auth/Application/ResolverRutaInicial.php
+- **Criterios de aceptación:** DesignarProgramadorTest en verde; después de correr el comando, el usuario abre «Nueva reparación» sin aviso de permiso; desde Usuarios no se lo puede desactivar ni eliminar
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** que el usuario corra el comando con su usuario, la suite, y pruebe «Nueva reparación»
+- **Evidencia actual:** el aviso «No tiene permiso» sale de ConPermisos::exigirPermiso('reparaciones.crear'): la cuenta del usuario no tenía el rol Técnico del sistema ni ese permiso en su rol o lista individual
+

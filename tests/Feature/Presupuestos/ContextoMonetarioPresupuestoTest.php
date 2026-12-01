@@ -86,8 +86,8 @@ final class ContextoMonetarioPresupuestoTest extends TestCase
     public function test_vistas_y_comprobante_no_contienen_formato_ars_monetario_fijo(): void
     {
         $archivos = [
-            base_path('src/Presupuestos/UI/Views/index.blade.php'),
-            base_path('src/Presupuestos/UI/Views/show.blade.php'),
+            base_path('src/Presupuestos/UI/Views/livewire/gestion-presupuestos.blade.php'),
+            base_path('src/Presupuestos/UI/Views/livewire/partes/detalle.blade.php'),
             base_path('src/Presupuestos/Infrastructure/HtmlPdfPresupuestoRepository.php'),
         ];
 

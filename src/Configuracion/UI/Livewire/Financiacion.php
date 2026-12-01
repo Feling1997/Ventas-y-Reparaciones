@@ -66,9 +66,7 @@ final class Financiacion extends Component
                 if (! $contenedor->get(GuardarConfiguracion::class)->ejecutar($datos)) {
                     throw new RuntimeException('No se pudo guardar la configuracion comercial.');
                 }
-            }, 'Configuracion comercial guardada.', [RuntimeException::class]);
-        } else {
-            $this->dispatch('aviso', tipo: 'error', mensaje: 'No se pudo guardar la configuracion comercial.');
+            }, 'Configuracion comercial guardada.', [RuntimeException::class], campoError: 'general');
         }
 
         if ($guardado) {
@@ -87,15 +85,25 @@ final class Financiacion extends Component
         return $vista;
     }
 
-    /** @param array<string, string> $datos */
+    /**
+     * Marca en rojo, debajo de cada campo, lo que no es válido (sin aviso flotante).
+     *
+     * @param array<string, string> $datos
+     */
     private function datosValidos(array $datos): bool
     {
-        $valido = is_numeric($datos['ventas_interes_predeterminado'])
-            && (float) $datos['ventas_interes_predeterminado'] >= 0
-            && in_array($datos['ventas_tipo_interes_predeterminado'], ['MENSUAL', 'TOTAL'], true)
-            && (int) $datos['ventas_cuotas_maximas'] > 0
-            && in_array((int) $datos['ventas_aviso_vencimiento_dias'], self::AVISOS_DIAS, true);
+        $this->resetErrorBag();
+        $errores = array_filter([
+            'interes' => is_numeric($datos['ventas_interes_predeterminado']) && (float) $datos['ventas_interes_predeterminado'] >= 0 ? '' : 'Ingresá un interés de 0 o más.',
+            'tipoInteres' => in_array($datos['ventas_tipo_interes_predeterminado'], ['MENSUAL', 'TOTAL'], true) ? '' : 'Elegí el tipo de interés.',
+            'cuotas' => (int) $datos['ventas_cuotas_maximas'] > 0 ? '' : 'Ingresá 1 cuota o más.',
+            'avisoDias' => in_array((int) $datos['ventas_aviso_vencimiento_dias'], self::AVISOS_DIAS, true) ? '' : 'Elegí cuándo avisar.',
+        ]);
 
-        return $valido;
+        foreach ($errores as $campo => $mensaje) {
+            $this->addError($campo, $mensaje);
+        }
+
+        return $errores === [];
     }
 }

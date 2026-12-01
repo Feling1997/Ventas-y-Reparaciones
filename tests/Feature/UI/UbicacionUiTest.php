@@ -19,89 +19,12 @@ final class UbicacionUiTest extends TestCase
     public static function contextosMigrados(): array
     {
         $casos = [
-            'sistema' => [
-                'sistema::diagnostico',
-                'src/Sistema/UI/Views/diagnostico.blade.php',
-                'sistema.diagnostico',
-                'Ventas\\Sistema\\UI\\Http\\Controllers\\SistemaController',
-                'resources/views/sistema/diagnostico.blade.php',
-            ],
-            'instalacion' => [
-                'instalacion::index',
-                'src/Instalacion/UI/Views/index.blade.php',
-                'instalacion.index',
-                'Ventas\\Instalacion\\UI\\Http\\Controllers\\InstalacionController',
-                'resources/views/instalacion/index.blade.php',
-            ],
-            'backups' => [
-                'backups::index',
-                'src/Backups/UI/Views/index.blade.php',
-                'backups.index',
-                'Ventas\\Backups\\UI\\Http\\Controllers\\BackupsController',
-                'resources/views/backups/index.blade.php',
-            ],
-            'estadisticas' => [
-                'estadisticas::index',
-                'src/Estadisticas/UI/Views/index.blade.php',
-                'estadisticas.index',
-                'Ventas\\Estadisticas\\UI\\Http\\Controllers\\EstadisticasController',
-                'resources/views/estadisticas/index.blade.php',
-            ],
-            'estadisticas-panel' => [
-                'estadisticas::panel',
-                'src/Estadisticas/UI/Views/panel.blade.php',
-                'estadisticas.index',
-                'Ventas\\Estadisticas\\UI\\Http\\Controllers\\EstadisticasController',
-                'resources/views/estadisticas/panel.blade.php',
-            ],
-            'exportaciones' => [
-                'exportaciones::index',
-                'src/Exportaciones/UI/Views/index.blade.php',
-                'exportaciones.index',
-                'Ventas\\Exportaciones\\UI\\Http\\Controllers\\ExportacionesController',
-                'resources/views/exportaciones/index.blade.php',
-            ],
             'exportaciones-reporte' => [
                 'exportaciones::reporte',
                 'src/Exportaciones/UI/Views/reporte.blade.php',
                 'exportaciones.reportes.mostrar',
                 'Ventas\\Exportaciones\\UI\\Http\\Controllers\\ExportacionesController',
                 'resources/views/exportaciones/reporte.blade.php',
-            ],
-            'inicio' => [
-                'inicio::index',
-                'src/Inicio/UI/Views/index.blade.php',
-                'inicio.index',
-                'Ventas\\Inicio\\UI\\Http\\Controllers\\InicioController',
-                'resources/views/inicio/index.blade.php',
-            ],
-            'inicio-dashboard' => [
-                'inicio::dashboard',
-                'src/Inicio/UI/Views/dashboard.blade.php',
-                'inicio.index',
-                'Ventas\\Inicio\\UI\\Http\\Controllers\\InicioController',
-                'resources/views/inicio/dashboard.blade.php',
-            ],
-            'inicio-actividad' => [
-                'inicio::componentes.actividad',
-                'src/Inicio/UI/Views/componentes/actividad.blade.php',
-                'inicio.index',
-                'Ventas\\Inicio\\UI\\Http\\Controllers\\InicioController',
-                'resources/views/inicio/componentes/actividad.blade.php',
-            ],
-            'inicio-icono-3' => [
-                'inicio::componentes.icono-3',
-                'src/Inicio/UI/Views/componentes/icono-3.blade.php',
-                'inicio.index',
-                'Ventas\\Inicio\\UI\\Http\\Controllers\\InicioController',
-                'resources/views/inicio/componentes/icono-3.blade.php',
-            ],
-            'usuarios' => [
-                'usuarios::index',
-                'src/Usuarios/UI/Views/index.blade.php',
-                'usuarios.index',
-                'Ventas\\Usuarios\\UI\\Http\\Controllers\\UsuariosController',
-                'resources/views/usuarios/index.blade.php',
             ],
             'auth-login' => [
                 'auth::login',
@@ -117,103 +40,12 @@ final class UbicacionUiTest extends TestCase
                 'Ventas\\Auth\\UI\\Http\\Controllers\\AccesoAdministrativoController',
                 'resources/views/auth/acceso-administrativo.blade.php',
             ],
-            'configuracion-ventas' => [
-                'configuracion::ventas',
-                'src/Configuracion/UI/Views/ventas.blade.php',
-                'configuracion.ventas',
-                'Ventas\\Configuracion\\UI\\Http\\Controllers\\ConfiguracionController',
-                'resources/views/configuracion/ventas.blade.php',
-            ],
-            'presupuestos' => [
-                'presupuestos::index',
-                'src/Presupuestos/UI/Views/index.blade.php',
-                'presupuestos.index',
-                'Ventas\\Presupuestos\\UI\\Http\\Controllers\\PresupuestosController',
-                'resources/views/presupuestos/index.blade.php',
-            ],
-            'presupuestos-show' => [
-                'presupuestos::show',
-                'src/Presupuestos/UI/Views/show.blade.php',
-                'presupuestos.show',
-                'Ventas\\Presupuestos\\UI\\Http\\Controllers\\PresupuestosController',
-                'resources/views/presupuestos/show.blade.php',
-            ],
-            'cuentas-corrientes' => [
-                'cuentas-corrientes::index',
-                'src/CuentasCorrientes/UI/Views/index.blade.php',
-                'cuentas-corrientes.index',
-                'Ventas\\CuentasCorrientes\\UI\\Http\\Controllers\\CuentasCorrientesController',
-                'resources/views/cuentas-corrientes/index.blade.php',
-            ],
-            'cuentas-corrientes-recibos' => [
-                'cuentas-corrientes::recibos',
-                'src/CuentasCorrientes/UI/Views/recibos.blade.php',
-                'cuentas-corrientes.recibos',
-                'Ventas\\CuentasCorrientes\\UI\\Http\\Controllers\\CuentasCorrientesController',
-                'resources/views/cuentas-corrientes/recibos.blade.php',
-            ],
             'cuentas-corrientes-recibo' => [
                 'cuentas-corrientes::recibo',
                 'src/CuentasCorrientes/UI/Views/recibo.blade.php',
                 'cuentas-corrientes.recibo',
                 'Ventas\\CuentasCorrientes\\UI\\Http\\Controllers\\CuentasCorrientesController',
                 'resources/views/cuentas-corrientes/recibo.blade.php',
-            ],
-            'stock' => [
-                'stock::index',
-                'src/Stock/UI/Views/index.blade.php',
-                'stock.index',
-                'Ventas\\Stock\\UI\\Http\\Controllers\\StockController',
-                'resources/views/stock/index.blade.php',
-            ],
-            'productos' => [
-                'productos::index',
-                'src/Productos/UI/Views/index.blade.php',
-                'productos.index',
-                'Ventas\\Productos\\UI\\Http\\Controllers\\ProductosController',
-                'resources/views/productos/index.blade.php',
-            ],
-            'reparaciones' => [
-                'reparaciones::index',
-                'src/Reparaciones/UI/Views/index.blade.php',
-                'reparaciones.index',
-                'Ventas\\Reparaciones\\UI\\Http\\Controllers\\ReparacionesController',
-                'resources/views/reparaciones/index.blade.php',
-            ],
-            'reparaciones-configuracion' => [
-                'reparaciones::configuracion',
-                'src/Reparaciones/UI/Views/configuracion.blade.php',
-                'reparaciones.configuracion',
-                'Ventas\\Reparaciones\\UI\\Http\\Controllers\\ReparacionesController',
-                'resources/views/reparaciones/configuracion.blade.php',
-            ],
-            'reparaciones-equipos' => [
-                'reparaciones::equipos',
-                'src/Reparaciones/UI/Views/equipos.blade.php',
-                'reparaciones.equipos',
-                'Ventas\\Reparaciones\\UI\\Http\\Controllers\\ReparacionesController',
-                'resources/views/reparaciones/equipos.blade.php',
-            ],
-            'ventas-nueva' => [
-                'ventas::nueva',
-                'src/Ventas/UI/Views/nueva.blade.php',
-                'ventas.nueva',
-                'Ventas\\Ventas\\UI\\Http\\Controllers\\NuevaVentaController',
-                'resources/views/ventas/nueva.blade.php',
-            ],
-            'ventas-consultar' => [
-                'ventas::consultar',
-                'src/Ventas/UI/Views/consultar.blade.php',
-                'ventas.consultar',
-                'Ventas\\Ventas\\UI\\Http\\Controllers\\NuevaVentaController',
-                'resources/views/ventas/consultar.blade.php',
-            ],
-            'ventas-show' => [
-                'ventas::show',
-                'src/Ventas/UI/Views/show.blade.php',
-                'ventas.show',
-                'Ventas\\Ventas\\UI\\Http\\Controllers\\NuevaVentaController',
-                'resources/views/ventas/show.blade.php',
             ],
         ];
 
@@ -241,25 +73,20 @@ final class UbicacionUiTest extends TestCase
 
     public function test_la_ui_compartida_vive_en_core(): void
     {
-        $componentes = [
-            'alerta-global',
-            'badge-tipo-stock',
-            'comprobante-flotante',
-            'encabezado-comercio-ventas',
-            'impresion-directa',
-            'listado-ajax',
-            'tabla-encabezado-ordenable',
-        ];
         $rutasAnonimas = array_column(Blade::getAnonymousComponentPaths(), 'path');
 
-        self::assertTrue(view()->exists('core::layouts.app'));
-        self::assertFileDoesNotExist(base_path('resources/views/layouts/app.blade.php'));
         self::assertContains(base_path('src/Core/UI/Views/components'), $rutasAnonimas);
+        // El encabezado del comercio lo siguen usando los tickets, el recibo y los reportes imprimibles.
+        self::assertTrue(view()->exists('core::components.encabezado-comercio-ventas'));
+        self::assertFileDoesNotExist(base_path('resources/views/layouts/app.blade.php'));
 
-        foreach ($componentes as $componente) {
-            self::assertTrue(view()->exists('core::components.' . $componente), "No se resuelve el componente {$componente}");
-            self::assertFileDoesNotExist(base_path('resources/views/components/' . $componente . '.blade.php'));
+        // UI-004: se retiró el layout AdminLTE y las piezas que solo usaba él.
+        self::assertFalse(view()->exists('core::layouts.app'));
+        foreach (['alerta-global', 'badge-tipo-stock', 'comprobante-flotante', 'impresion-directa', 'listado-ajax', 'tabla-encabezado-ordenable'] as $componente) {
+            self::assertFileDoesNotExist(base_path('src/Core/UI/Views/components/' . $componente . '.blade.php'), $componente);
         }
+        self::assertFileDoesNotExist(base_path('public/js/operaciones-erp.js'));
+        self::assertDirectoryDoesNotExist(base_path('public/vendor/adminlte4'));
     }
 
     public function test_middleware_y_requests_viven_en_su_contexto(): void

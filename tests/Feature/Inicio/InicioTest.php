@@ -88,11 +88,11 @@ final class InicioTest extends TestCase
         $dom = new \DOMDocument();
         @$dom->loadHTML($respuesta->getContent());
         $xpath = new \DOMXPath($dom);
-        $primero = $xpath->query('//nav[contains(@class,"tree-menu")]//a')->item(0);
+        $primero = $xpath->query('//aside[@id="menu-lateral"]//nav//a')->item(0);
         self::assertSame('Inicio', trim($primero->textContent));
         self::assertSame('page', $primero->getAttribute('aria-current'));
         self::assertStringEndsWith('/inicio', $primero->getAttribute('href'));
-        self::assertStringContainsString('data-tree-direct-url', $respuesta->getContent());
+        self::assertTrue($primero->hasAttribute('wire:navigate'));
     }
 
     public function test_anonimo_requiere_login_y_la_raiz_no_crea_un_bucle(): void
@@ -105,32 +105,32 @@ final class InicioTest extends TestCase
         $this->get('/inicio')->assertOk();
     }
 
-    public function test_adminlte_aislado_con_recursos_locales_y_una_version_bootstrap(): void
+    /** UI-026: Inicio es un componente Livewire con Tailwind; sin iframe, AdminLTE, Bootstrap, Chart.js ni JavaScript propio. */
+    public function test_inicio_en_livewire_y_tailwind_sin_adminlte(): void
     {
+        $this->permisos = ['ventas.ver', 'ventas.crear', 'estadisticas.ver', 'stock.ver'];
+        $this->resumen->method('resumen')->willReturn(['ventas' => 3, 'unidades' => '2']);
+        $this->resumen->method('stock')->willReturn(['bajo_minimo' => 2]);
+        $this->resumen->method('evolucion')->willReturn([['indice' => 6, 'ventas' => 3], ['indice' => 5, 'ventas' => 1]]);
         $respuesta = $this->withSession(['usuario_logueado' => $this->sesion])->get('/inicio');
-        $respuesta->assertOk();
-        $principal = new \DOMDocument();
-        @$principal->loadHTML($respuesta->getContent());
-        $marco = $principal->getElementById('inicio-dashboard');
-        self::assertNotNull($marco);
-        $dashboard = new \DOMDocument();
-        @$dashboard->loadHTML($marco->getAttribute('srcdoc'));
-        foreach ([$principal, $dashboard] as $documento) {
-            $xpath = new \DOMXPath($documento);
-            $bootstrap = $xpath->query('//script[contains(@src,"bootstrap.bundle")]');
-            self::assertSame(1, $bootstrap->length);
-            foreach ($xpath->query('//script[@src] | //link[@rel="stylesheet"]') as $recurso) {
-                $url = $recurso->getAttribute($recurso->nodeName === 'script' ? 'src' : 'href');
-                self::assertSame(parse_url(url('/'), PHP_URL_HOST), parse_url($url, PHP_URL_HOST));
-                self::assertFileExists(public_path(ltrim(parse_url($url, PHP_URL_PATH), '/')));
-            }
+        $html = strtolower((string) $respuesta->getContent());
+        $respuesta->assertOk()->assertSeeLivewire('inicio::inicio')->assertSee('Ventas · últimos 7 días')->assertSee('Nueva venta')->assertSee('Revisar stock');
+        // Cada cuadro lleva a su listado ya filtrado: ventas de hoy, estadísticas de hoy y alertas de stock.
+        $hoy = (new \DateTimeImmutable('now', new \DateTimeZone((string) config('app.timezone'))))->format('Y-m-d');
+        self::assertStringContainsString('/ventas?fecha_desde=' . $hoy . '&amp;fecha_hasta=' . $hoy, $html);
+        self::assertStringContainsString('/estadisticas?periodo=hoy', $html);
+        self::assertStringContainsString('/stock?tipo=alertas', $html);
+        foreach (['adminlte', 'bootstrap', '<iframe', 'chart.umd', 'inicio-dashboard.js', 'inicio-marco.js', 'inicio.css'] as $prohibido) {
+            self::assertStringNotContainsString($prohibido, $html, $prohibido);
         }
-        $xpath = new \DOMXPath($dashboard);
-        self::assertSame(1, $xpath->query('//link[contains(@href,"adminlte.css")]')->length);
-        self::assertSame(0, $xpath->query('//link[contains(@href,"bootstrap.min.css")]')->length);
-        self::assertSame(0, (new \DOMXPath($principal))->query('//script[contains(@src,"adminlte.js")]')->length);
-        self::assertStringContainsString('v4.10.0', file_get_contents(public_path('vendor/adminlte4/dist/css/adminlte.css')));
-        self::assertSame('5.3.8', json_decode(file_get_contents(public_path('vendor/adminlte4/plugins/bootstrap/package.json')), true)['version']);
+        // La barra de hoy (3 ventas) mide el alto completo y la de ayer (1 venta) un tercio: 120 px y 40 px.
+        self::assertStringContainsString('height: 120px', $html);
+        self::assertStringContainsString('height: 40px', $html);
+        foreach (['src/Inicio/UI/Http/Controllers/InicioController.php', 'src/Inicio/UI/Views/index.blade.php', 'src/Inicio/UI/Views/dashboard.blade.php',
+            'src/Inicio/UI/Views/componentes/actividad.blade.php', 'public/js/inicio-dashboard.js', 'public/js/inicio-marco.js', 'public/css/inicio.css',
+            'public/vendor/adminlte4/dist/css/adminlte.css', 'src/Core/UI/Views/layouts/app.blade.php'] as $archivo) {
+            self::assertFileDoesNotExist(base_path($archivo), $archivo);
+        }
     }
 
     public function test_login_redirige_a_inicio_y_conserva_url_intencional(): void
@@ -146,18 +146,21 @@ final class InicioTest extends TestCase
         $this->configuracion = ['auth_modo' => 'local_directo', 'acceso_local_usuario_id' => '21'];
         $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->get('/')->assertRedirect('/inicio');
         self::assertTrue($this->sesion['acceso_local']);
-        $this->withSession(['usuario_logueado' => $this->sesion])->post('/acceso-administrativo', ['usuario' => 'sistema', 'clave' => 'fixture'])->assertRedirect('/configuracion/funcionalidades');
+        $this->withSession(['usuario_logueado' => $this->sesion])->post('/acceso-administrativo', ['usuario' => 'sistema', 'clave' => 'fixture'])->assertRedirect('/inicio');
         $this->post('/logout')->assertRedirect('/');
         self::assertNull($this->sesion);
         $this->get('/')->assertRedirect('/inicio');
         self::assertTrue($this->sesion['acceso_local']);
     }
 
-    public function test_usuario_sistema_conserva_destino_especial(): void
+    public function test_usuario_sistema_entra_al_inicio(): void
     {
         $this->tecnico = true;
-        self::assertSame('/configuracion/funcionalidades', $this->app->make(ResolverRutaInicial::class)->ejecutar(['id' => 21]));
-        $this->withSession(['usuario_logueado' => ['id' => 21]])->get('/')->assertRedirect('/configuracion/funcionalidades');
+        // UI-031: Funcionalidades salió del menú; la cuenta «sistema» también entra al Inicio.
+        self::assertSame('/inicio', $this->app->make(ResolverRutaInicial::class)->ejecutar(['id' => 21]));
+        // Un programador (rol Técnico del sistema) que entra con su propio usuario va al Inicio.
+        self::assertSame('/inicio', $this->app->make(ResolverRutaInicial::class)->ejecutar(['id' => 21, 'usuario' => 'franco']));
+        $this->withSession(['usuario_logueado' => ['id' => 21]])->get('/')->assertRedirect('/inicio');
     }
 
     public function test_vendedor_solo_crea_ventas_sin_consultar_indicadores_ni_clientes(): void
@@ -216,7 +219,7 @@ final class InicioTest extends TestCase
         self::assertCount(7, $datos['grafico']['datos']['dias']);
         self::assertSame(0, $datos['grafico']['datos']['dias'][0]['ventas']);
         self::assertSame(3, $datos['grafico']['datos']['dias'][6]['ventas']);
-        self::assertStringEndsWith('/ventas/7', $datos['actividad']['datos'][0]['url']);
+        self::assertStringEndsWith('/ventas?ver=7', $datos['actividad']['datos'][0]['url']);
         self::assertSame('REGISTRADA', $datos['actividad']['datos'][0]['estado']);
         self::assertSame(4, $datos['stock']['cantidad']);
         self::assertSame('America/Asuncion', $datos['zona']);
@@ -246,7 +249,7 @@ final class InicioTest extends TestCase
         self::assertSame([], $datos['accesos']);
         self::assertSame(0, $datos['grafico']['datos']['total']);
         $this->withSession(['usuario_logueado' => $this->sesion])->get('/inicio')->assertOk()
-            ->assertSee('Sin ventas registradas hoy.')->assertSee('No hay actividad reciente.')->assertSee('No se encontraron productos con stock crítico.');
+            ->assertSee('Sin ventas registradas hoy.')->assertSee('No hay actividad reciente.')->assertSee('Sin stock crítico');
     }
 
     public function test_consultas_reales_en_sqlite_usan_historia_y_no_escriben(): void

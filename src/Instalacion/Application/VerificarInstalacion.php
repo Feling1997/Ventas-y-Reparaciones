@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\File;
 use PDO;
 use Throwable;
 
+/**
+ * Instalación guiada. ARQ-010 (DEC-2026-11-30-02): una sola base (DB_DATABASE) para los dos sistemas;
+ * se migran solo las tablas de los sistemas instalados (SISTEMAS_INSTALADOS, config/sistemas.php).
+ */
 final class VerificarInstalacion
 {
     /**
@@ -23,6 +27,7 @@ final class VerificarInstalacion
             'storage' => $this->storage(),
             'bases' => $preparar ? $this->crearBases() : $this->bases(),
             'migraciones' => $preparar ? $this->migrar() : ['estado' => 'PENDIENTE', 'mensaje' => 'No ejecutado'],
+            'sistemas' => ['estado' => 'OK', 'mensaje' => implode(' y ', (array) config('sistemas.instalados', []))],
             'modo' => config('reparaciones.modo', 'laravel'),
         ];
 
@@ -93,14 +98,17 @@ final class VerificarInstalacion
      */
     private function bases(): array
     {
-        $bases = ['sistema_core', 'sistema_ventas', 'sistema_reparaciones'];
-        $datos = [];
-
-        foreach ($bases as $base) {
-            $datos[$base] = ['estado' => $this->baseExiste($base) ? 'OK' : 'PENDIENTE'];
-        }
+        $base = $this->baseUnica();
+        $datos = [$base => ['estado' => $this->baseExiste($base) ? 'OK' : 'PENDIENTE']];
 
         return $datos;
+    }
+
+    private function baseUnica(): string
+    {
+        $base = (string) env('DB_DATABASE', 'sistema_ventas');
+
+        return $base;
     }
 
     /**
@@ -108,14 +116,10 @@ final class VerificarInstalacion
      */
     private function crearBases(): array
     {
-        $bases = ['sistema_core', 'sistema_ventas', 'sistema_reparaciones'];
-        $datos = [];
-
-        foreach ($bases as $base) {
-            $existia = $this->baseExiste($base);
-            $this->pdoServidor()->exec('CREATE DATABASE IF NOT EXISTS `' . $base . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-            $datos[$base] = ['estado' => 'OK', 'mensaje' => $existia ? 'base ya existia' : 'base creada'];
-        }
+        $base = $this->baseUnica();
+        $existia = $this->baseExiste($base);
+        $this->pdoServidor()->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '', $base) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        $datos = [$base => ['estado' => 'OK', 'mensaje' => $existia ? 'base ya existia' : 'base creada']];
 
         return $datos;
     }
@@ -147,21 +151,13 @@ final class VerificarInstalacion
      */
     private function migrar(): array
     {
-        $pathsCore = ['database/migrations/2026_06_20_000001_create_core_contactos_table.php'];
-        $pathsReparaciones = [
-            'database/migrations/2026_06_21_000001_create_reparaciones_estados_table.php',
-            'database/migrations/2026_06_21_000002_create_reparaciones_equipos_table.php',
-            'database/migrations/2026_06_21_000003_create_reparaciones_table.php',
-            'database/migrations/2026_06_21_000004_create_reparaciones_adjuntos_table.php',
-            'database/migrations/2026_06_21_000005_create_reparaciones_tickets_table.php',
-            'database/migrations/2026_06_22_000001_create_configuracion_reparaciones_table.php',
-            'database/migrations/2026_06_22_000002_create_reparaciones_auditoria_table.php',
-            'database/migrations/2026_06_22_000003_add_production_indexes_reparaciones.php',
-            'database/migrations/2026_06_22_000004_add_miniatura_to_reparaciones_adjuntos_table.php',
-        ];
-        $core = $this->migrarPaths('sistema_core', $pathsCore);
-        $reparaciones = $this->migrarPaths('sistema_reparaciones', $pathsReparaciones);
-        $datos = ['estado' => 'OK', 'core' => $core, 'reparaciones' => $reparaciones];
+        $datos = ['estado' => 'OK'];
+
+        foreach ((array) config('sistemas.migraciones', []) as $sistema => $paths) {
+            $datos[$sistema] = in_array($sistema, (array) config('sistemas.instalados', []), true)
+                ? $this->migrarPaths('mysql', (array) $paths)
+                : ['estado' => 'OK', 'mensaje' => 'no instalado'];
+        }
 
         return $datos;
     }

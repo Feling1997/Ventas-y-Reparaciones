@@ -15,9 +15,15 @@ final class PresentarDiagnosticoSistema
             'bases' => ['Bases de datos', 'Revisá la existencia y el acceso a las tres bases de esta instalación.'],
             'migraciones' => ['Migraciones comprobadas', 'Revisá las migraciones pendientes antes de aplicar cambios.'],
             'storage' => ['Almacenamiento', 'Revisá los permisos de la carpeta storage.'],
-            'backups' => ['Backups', 'Revisá el destino y la ejecución del programador desde Backups.'],
+            'backups' => ['Backups', 'Revisá la pantalla Backups.'],
             'checks_reparaciones' => ['Comprobaciones de Reparaciones', 'Revisá la conexión, caché y configuración indicadas.'],
+            'rendimiento' => ['Velocidad', 'Activá OPcache en Laragon (Menú › PHP › Extensiones › opcache) y reiniciá Apache.'],
         ];
+
+        // La velocidad solo se muestra cuando el diagnóstico la midió (sistema liviano, pedido del 2026-12-01).
+        if (! isset($datos['rendimiento'])) {
+            unset($definiciones['rendimiento']);
+        }
         $datos['checks_reparaciones'] = $datos['salud']['checks'] ?? ['estado' => 'WARNING', 'mensaje' => 'No se pudo consultar la salud actual de Reparaciones.'];
         $tarjetas = [];
         $problemas = [];

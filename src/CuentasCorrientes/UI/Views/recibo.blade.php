@@ -22,6 +22,10 @@
         .recibo-pie { border-top: 1px dashed #111; font-size: .82em; margin-top: 9px; padding-top: 7px; text-align: center; }
         @media print { body { width: {{ $medidas['body_width'] ?? 'auto' }}; } }
     </style>
+    @if (! empty($imprimir) && $existe)
+        {{-- Documento imprimible: única excepción permitida a «sin JavaScript» (DEC-2026-11-30-04). --}}
+        <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>
+    @endif
 </head>
 <body>
 @if ($existe)

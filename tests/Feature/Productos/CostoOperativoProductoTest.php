@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Productos;
 
-use Ventas\Productos\UI\Http\Controllers\ProductosController;
 use App\Models\Moneda;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Productos\UI\ProductosPantalla;
 use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Stock\Infrastructure\MySQLStockRepository;
 
@@ -93,7 +92,7 @@ final class CostoOperativoProductoTest extends TestCase
             ]
         );
 
-        self::assertSame(200, $respuesta->getStatusCode(), (string) $respuesta->getContent());
+        self::assertTrue($respuesta['ok'], $respuesta['mensaje']);
         $this->assertDecimal('500', $this->valorProducto($datos['producto'], 'precio_final'));
         $this->assertLista($datos['producto'], $datos['lista_20'], '20', '600');
         $this->assertLista($datos['producto'], $datos['lista_50'], '50', '750');
@@ -149,7 +148,7 @@ final class CostoOperativoProductoTest extends TestCase
             [PHP_INT_MAX => ['porcentaje' => '20']]
         );
 
-        self::assertSame(422, $respuesta->getStatusCode());
+        self::assertFalse($respuesta['ok']);
         self::assertSame($estadoAnterior, $this->estadoOperativo($datos));
     }
 
@@ -273,7 +272,7 @@ final class CostoOperativoProductoTest extends TestCase
         int $idStock,
         string $factor,
         array $listas
-    ): \Illuminate\Http\JsonResponse {
+    ): array {
         Moneda::query()->update(['es_base' => false]);
         Moneda::query()->where('codigo', 'ARS')->firstOrFail()->forceFill([
             'activa' => true,
@@ -282,7 +281,7 @@ final class CostoOperativoProductoTest extends TestCase
         ])->save();
         $producto = DB::table('productos')->where('id', $datos['producto'])->firstOrFail();
         $costo = (string) DB::table('stock')->where('id', $idStock)->value('costo_origen');
-        $solicitud = Request::create('/productos/'.$datos['producto'], 'PUT', [
+        $solicitud = [
             'nombre' => (string) $producto->nombre,
             'codigo_barras' => (string) $producto->cod_barras,
             'tipo_stock_producto' => 'general',
@@ -293,15 +292,11 @@ final class CostoOperativoProductoTest extends TestCase
             'moneda_costo' => 'ARS',
             'activo' => '1',
             'listas' => $listas,
-        ]);
+        ];
         /** @var Container $container */
         $container = app(Container::class);
         $container->instance(\PDO::class, DB::connection()->getPdo());
-        $respuesta = (new ProductosController)->update(
-            $datos['producto'],
-            $solicitud,
-            $container
-        );
+        $respuesta = (new ProductosPantalla($container))->guardar($datos['producto'], $solicitud);
 
         return $respuesta;
     }

@@ -37,7 +37,7 @@ final class LivewireInstaladoTest extends TestCase
 
     public function test_el_layout_carga_los_recursos_de_livewire(): void
     {
-        $layout = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/app.blade.php'));
+        $layout = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/base.blade.php'));
 
         $this->assertStringContainsString('@livewireStyles', $layout);
         $this->assertStringContainsString('@livewireScripts', $layout);

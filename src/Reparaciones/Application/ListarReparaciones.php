@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Ventas\Core\Application\OrdenamientoListado;
@@ -25,7 +26,7 @@ final class ListarReparaciones
             ->withCount('adjuntos');
         $query = $this->aplicarOrden($this->aplicarFiltros($query, $filtros), $filtros);
 
-        $paginador = $query->paginate(max(1, min(20, $limite)), ['*'], 'page', max(1, $pagina));
+        $paginador = $query->paginate(max(1, min(25, $limite)), ['*'], 'page', max(1, $pagina));
         $reparaciones = $this->serializarPaginador($paginador);
         $resultado = [
             'data' => $reparaciones,
@@ -70,9 +71,9 @@ final class ListarReparaciones
         if ($buscar !== '') {
             $contactoIds = $this->contactoIds($buscar);
             $query->where(function ($consulta) use ($buscar, $contactoIds): void {
-                $consulta->where('codigo', 'like', '%'.$buscar.'%')
-                    ->orWhere('problema', 'like', '%'.$buscar.'%')
-                    ->orWhere('diagnostico', 'like', '%'.$buscar.'%');
+                $consulta->where('codigo', 'like', trim($buscar).'%')
+                    ->orWhereRaw("CONCAT(' ', COALESCE(problema, '')) LIKE ?", [Busqueda::patronSql($buscar)])
+                    ->orWhereRaw("CONCAT(' ', COALESCE(diagnostico, '')) LIKE ?", [Busqueda::patronSql($buscar)]);
 
                 if ($contactoIds !== []) {
                     $consulta->orWhereIn('contacto_id', $contactoIds);

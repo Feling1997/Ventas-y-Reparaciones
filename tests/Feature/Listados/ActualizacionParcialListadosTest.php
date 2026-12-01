@@ -4,83 +4,45 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Listados;
 
-use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
-use Ventas\Presupuestos\UI\Http\Controllers\PresupuestosController;
-use Ventas\Productos\UI\Http\Controllers\ProductosController;
-use Ventas\Stock\UI\Http\Controllers\StockController;
-use Ventas\Ventas\UI\Http\Controllers\NuevaVentaController;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Livewire\Livewire;
 use Tests\TestCase;
 use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Productos\UI\Livewire\Productos;
+use Ventas\Stock\UI\Livewire\Stock;
+use Ventas\Ventas\UI\Livewire\ConsultarVentas;
 
 final class ActualizacionParcialListadosTest extends TestCase
 {
-    public function test_listados_comerciales_responden_fragmentos_sin_layout_para_ajax(): void
+    /** Consultar ventas pasó a Livewire (UI-024): los filtros y el orden viven en la dirección (#[Url]). */
+    public function test_ventas_conserva_filtros_y_orden_en_la_direccion(): void
     {
-        $casos = [
-            ['/productos?sort=nombre&direction=asc', ProductosController::class, 'index'],
-            ['/stock?sort=nombre&direction=asc', StockController::class, 'index'],
-            ['/ventas?sort=fecha&direction=desc', NuevaVentaController::class, 'consultar'],
-            ['/presupuestos?sort=id&direction=desc', PresupuestosController::class, 'index'],
-            ['/cuentas-corrientes?sort=vencimiento&direction=asc', CuentasCorrientesController::class, 'index'],
-        ];
-
-        foreach ($casos as [$url, $controlador, $metodo]) {
-            $respuesta = $this->ejecutarIndice($url, $controlador, $metodo, true);
-            $contenido = (string) $respuesta->getContent();
-
-            self::assertStringContainsString('<thead', $contenido, $url);
-            self::assertStringContainsString('<tbody', $contenido, $url);
-            self::assertStringNotContainsString('<html', strtolower($contenido), $url);
-            self::assertStringNotContainsString('sidebar', strtolower($contenido), $url);
-        }
+        Livewire::withQueryParams(['q' => 'Cliente', 'tipo_comprobante' => '97', 'sort' => 'total', 'direction' => 'asc'])
+            ->test(ConsultarVentas::class)
+            ->assertSet('q', 'Cliente')
+            ->assertSet('tipo', '97')
+            ->assertSet('sort', 'total')
+            ->assertSet('direction', 'asc')
+            ->call('ordenar', 'total')
+            ->assertSet('direction', 'desc');
     }
 
-    public function test_productos_conserva_filtros_orden_y_paginacion_en_fragmento(): void
+    /** Productos pasó a Livewire (UI-021): los filtros y el orden viven en la dirección (#[Url]). */
+    public function test_productos_conserva_filtros_y_orden_en_la_direccion(): void
     {
-        $respuesta = $this->ejecutarIndice(
-            '/productos?q=Azucar&codigo=4&stock=con_stock&activo=1&sort=nombre&direction=asc&page=1',
-            ProductosController::class,
-            'index',
-            true
-        );
-        $contenido = html_entity_decode((string) $respuesta->getContent());
-
-        self::assertStringContainsString('sort=nombre', $contenido);
-        self::assertStringContainsString('direction=desc', $contenido);
-        self::assertStringContainsString('q=Azucar', $contenido);
-        self::assertStringContainsString('codigo=4', $contenido);
-        self::assertStringContainsString('stock=con_stock', $contenido);
-        self::assertStringContainsString('activo=1', $contenido);
-    }
-
-    public function test_navegacion_directa_conserva_la_vista_completa(): void
-    {
-        $respuesta = $this->ejecutarIndice(
-            '/productos?sort=nombre&direction=asc',
-            ProductosController::class,
-            'index',
-            false
-        );
-
-        self::assertInstanceOf(View::class, $respuesta);
-        self::assertStringContainsString('<html', strtolower($respuesta->render()));
-    }
-
-    public function test_helper_comun_preserva_contenido_si_falla_ajax(): void
-    {
-        $contenido = (string) file_get_contents(
-            base_path('src/Core/UI/Views/components/listado-ajax.blade.php')
-        );
-
-        self::assertStringContainsString('if (!respuesta.ok)', $contenido);
-        self::assertStringContainsString('throw new Error', $contenido);
-        self::assertStringContainsString('No fue posible actualizar el listado', $contenido);
-        self::assertStringContainsString('window.history.replaceState', $contenido);
-        self::assertStringContainsString("contenedor?.setAttribute('aria-busy', 'true')", $contenido);
+        Livewire::withQueryParams(['q' => 'Azucar', 'codigo' => '4', 'stock' => 'con_stock', 'activo' => '1', 'sort' => 'nombre', 'direction' => 'desc'])
+            ->test(Productos::class)
+            ->assertSet('q', 'Azucar')
+            ->assertSet('codigo', '4')
+            ->assertSet('stock', 'con_stock')
+            ->assertSet('activo', '1')
+            ->assertSet('sort', 'nombre')
+            ->assertSet('direction', 'desc')
+            ->call('ordenar', 'nombre')
+            ->assertSet('direction', 'asc');
     }
 
     public function test_productos_y_stock_comparten_clasificacion_y_filtros_de_tipo(): void
@@ -108,32 +70,17 @@ final class ActualizacionParcialListadosTest extends TestCase
                 '1'
             );
 
-            $productoAsociado = $this->contenidoIndice(
-                '/productos?q='.urlencode('Producto asociado '.$sufijo),
-                ProductosController::class
-            );
-            $stockAsociado = $this->contenidoIndice(
-                '/stock?q='.urlencode($sufijo).'&tipo=asociado',
-                StockController::class
-            );
-            $stockUnico = $this->contenidoIndice(
-                '/stock?q='.urlencode($sufijo).'&tipo=unico',
-                StockController::class
-            );
-            $stockAlertas = $this->contenidoIndice(
-                '/stock?q='.urlencode($sufijo).'&tipo=alertas',
-                StockController::class
-            );
+            $productoAsociado = html_entity_decode(Livewire::test(Productos::class)->set('q', 'Producto asociado '.$sufijo)->html());
+            $stockAsociado = $this->contenidoStock($sufijo, 'asociado');
+            $stockUnico = $this->contenidoStock($sufijo, 'unico');
+            $stockAlertas = $this->contenidoStock($sufijo, 'alertas');
 
-            self::assertStringContainsString('>Tipo<', $stockAsociado);
-            self::assertStringContainsString('text-bg-light border', $productoAsociado);
-            self::assertStringContainsString('text-bg-light border', $stockAsociado);
-            self::assertStringContainsString('Asociado', $productoAsociado);
-            self::assertStringContainsString('Asociado', $stockAsociado);
+            self::assertStringContainsString("ordenar('tipo')", $stockAsociado);
+            self::assertStringContainsString('>Asociado</span>', $productoAsociado);
+            self::assertStringContainsString('>Asociado</span>', $stockAsociado);
             self::assertStringContainsString('Stock asociado '.$sufijo, $stockAsociado);
             self::assertStringNotContainsString('Stock único '.$sufijo, $stockAsociado);
-            self::assertStringContainsString('text-bg-primary', $stockUnico);
-            self::assertStringContainsString('Único', $stockUnico);
+            self::assertStringContainsString('>Único</span>', $stockUnico);
             self::assertStringContainsString('Stock único '.$sufijo, $stockUnico);
             self::assertStringNotContainsString('Stock asociado '.$sufijo, $stockUnico);
             self::assertStringContainsString('Stock único '.$sufijo, $stockAlertas);
@@ -168,11 +115,9 @@ final class ActualizacionParcialListadosTest extends TestCase
         return $respuesta;
     }
 
-    /** @param class-string $controlador */
-    private function contenidoIndice(string $url, string $controlador): string
+    private function contenidoStock(string $q, string $tipo): string
     {
-        $respuesta = $this->ejecutarIndice($url, $controlador, 'index', true);
-        $contenido = html_entity_decode((string) $respuesta->getContent());
+        $contenido = html_entity_decode(Livewire::test(Stock::class)->set('q', $q)->set('tipo', $tipo)->html());
 
         return $contenido;
     }

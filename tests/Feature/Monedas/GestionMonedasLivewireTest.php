@@ -177,6 +177,7 @@ final class GestionMonedasLivewireTest extends TestCase
         Livewire::test(GestionMonedas::class)
             ->call('editar', 2)
             ->assertSet('edicion.valor_conversion', '1000,5')
+            ->assertSeeHtml('data-formulario')
             ->assertSeeHtml('role="dialog"')
             ->set('edicion.simbolo', 'U$S')
             ->call('guardarEdicion')
@@ -235,7 +236,9 @@ final class GestionMonedasLivewireTest extends TestCase
         Livewire::test(GestionMonedas::class)
             ->call('editar', 2)
             ->call('guardarEdicion')
-            ->assertDispatched('aviso', tipo: 'error', mensaje: 'No se puede.')
+            ->assertHasErrors(['general'])
+            ->assertSee('No se puede.')
+            ->assertNotDispatched('aviso', tipo: 'error')
             ->assertSet('editandoId', 2);
     }
 
@@ -267,7 +270,8 @@ final class GestionMonedasLivewireTest extends TestCase
         }
 
         $this->assertTrue($acciones['Monedas']);
-        $this->assertFalse($acciones['Nueva venta']);
+        // Nueva venta también es Livewire desde UI-024.
+        $this->assertTrue($acciones['Nueva venta']);
         $this->assertStringContainsString("@if (\$accion['spa']) wire:navigate @endif", (string) file_get_contents(base_path('src/Core/UI/Views/layouts/base.blade.php')));
     }
 }

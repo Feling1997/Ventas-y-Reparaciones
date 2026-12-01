@@ -54,7 +54,7 @@ final class AccesoInstalacion extends Component
         $actorId = $this->actorId();
         $this->ejecutarConAviso(function () use ($modo, $usuarioLocalId, $actorId): void {
             app(ActualizarConfiguracionAcceso::class)->ejecutar($modo, $usuarioLocalId, $actorId);
-        }, 'Acceso de la instalación actualizado correctamente.', [RuntimeException::class]);
+        }, 'Acceso de la instalación actualizado correctamente.', [RuntimeException::class], campoError: 'general');
     }
 
     public function render(): View

@@ -22,7 +22,6 @@ final class EstadoFuncionalidades
         'importaciones' => ['etiqueta' => 'Importaciones', 'clave' => 'modulo_importaciones_habilitado', 'padre' => null],
         'exportaciones' => ['etiqueta' => 'Exportaciones', 'clave' => 'modulo_exportaciones_habilitado', 'padre' => null],
         'estadisticas' => ['etiqueta' => 'Estadísticas', 'clave' => 'modulo_estadisticas_habilitado', 'padre' => null],
-        'reparaciones' => ['etiqueta' => 'Reparaciones', 'clave' => 'modulo_reparaciones_habilitado', 'padre' => null],
         'usuarios' => ['etiqueta' => 'Usuarios', 'clave' => 'modulo_usuarios_habilitado', 'padre' => null],
         'configuracion' => ['etiqueta' => 'Configuración', 'clave' => 'modulo_configuracion_habilitado', 'padre' => null],
         'backups' => ['etiqueta' => 'Backups', 'clave' => 'modulo_backups_habilitado', 'padre' => 'configuracion'],
@@ -84,8 +83,6 @@ final class EstadoFuncionalidades
 
         if ($prefijo === 'cuentas-corrientes') {
             $modulo = str_contains($ruta, 'recibos') ? 'recibos' : 'cuentascorrientes';
-        } elseif ($prefijo === 'contactos' || $prefijo === 'equipos') {
-            $modulo = 'reparaciones';
         } elseif ($prefijo === 'configuracion') {
             $modulo = 'configuracion';
         } elseif ($prefijo === 'jobs') {

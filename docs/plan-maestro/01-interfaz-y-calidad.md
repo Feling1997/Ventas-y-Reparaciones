@@ -73,10 +73,10 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** se ejecuta por contexto en tareas propias (UI-008 Monedas primero); INI-003 consolida el resto del plan
 - **Evidencia actual:** las pantallas actuales usan AdminLTE 4.10.0; sin migrar. Referencia visual del usuario del 2026-11-27 para Nueva venta (solo visual, no funcional): [captura](informes/referencias/nueva-venta-referencia.png) de otro sistema propio; menú lateral a la izquierda, al centro cliente, código de barras, cantidad, descuento, precio, stock y botón Agregar sobre la lista de artículos, y a la derecha un panel fijo de cobro con medios de pago (Efectivo, Tarjeta de débito, Transferencia, Dividir pago), monto recibido, Requiere factura, vuelto, totales (original, descuentos, total final) y los botones Vaciar venta (F2) y Cobrar (F1); la captura usa tema oscuro con selector Tema. Rehacerla con Tailwind y los componentes x-ui, mejorada
 
-### [PENDIENTE] UI-004 — Retirar AdminLTE 4
+### [EN_CURSO] UI-004 — Retirar AdminLTE 4
 
 - **Capa:** SOLICITADO
-- **Fuente:** DEC-2026-11-26-01, mensaje del usuario del 2026-11-26
+- **Fuente:** DEC-2026-11-26-01, mensaje del usuario del 2026-11-26; pedido del 2026-11-30 («sacar el de admin lte»)
 - **Contexto propietario:** UI compartida
 - **Dependencias:** UI-003
 - **Alcance:** quitar public/vendor/adminlte4/, tools/adminlte4/ y las referencias restantes, y marcar docs/inicio-adminlte4.md como histórico
@@ -84,11 +84,11 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Invariantes:** ninguna pantalla debe depender de AdminLTE antes del borrado; borrado confirmado por el usuario
 - **Contratos y archivos previstos:** public/vendor/adminlte4/, tools/adminlte4/, docs/inicio-adminlte4.md
 - **Criterios de aceptación:** una búsqueda de adminlte en src/, app/, resources/ y public/ (excepto lo histórico) no devuelve resultados; npm run build y las pruebas en verde; recorrido visual de todas las pantallas sin estilos rotos
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** esperar el cierre de UI-003
-- **Evidencia actual:** AdminLTE 4.10.0 instalado y en uso
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** borrar tools/adminlte4/, marcar docs/inicio-adminlte4.md como histórico y cerrar UI-003
+- **Evidencia actual:** 2026-11-30: con git rm se retiraron core::layouts.app, los componentes alerta-global, badge-tipo-stock, comprobante-flotante, impresion-directa, listado-ajax y tabla-encabezado-ordenable, public/js/operaciones-erp.js, public/js/inicio-*.js, public/css/inicio.css, public/vendor/adminlte4, tests/Js, StockController (alertas) y CuentasCorrientesController::vencidas con sus rutas. Login y acceso administrativo pasaron a core::layouts.invitado (sin Bootstrap CDN). encabezado-comercio-ventas se conserva (lo usan tickets, recibo y reportes). Suite: 388 pasadas, 0 fallas (storage/logs/pruebas-ui-026b.txt)
 
 ### [HECHO] UI-005 — Instalar y configurar Livewire 4
 
@@ -259,3 +259,496 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Última actualización:** 2026-11-27
 - **Próximo paso:** ninguno en esta tarea; sigue Usuarios y Datos del negocio
 - **Evidencia actual:** creada y tomada el 2026-11-27. Componentes clientes::gestion-clientes y contactos::gestion-contactos; trait ConPermisos (mismas reglas que el middleware VerificarPermisoSistema, por acción); el menú «Nuevo cliente» abre el alta con ?nuevo=1. Mejora menor: al editar un cliente se conservan celular, observaciones, condición comercial, límite de crédito y estado, que la pantalla anterior no reenviaba. La paginación se hace en el servidor sobre ListarClientes; paginar en la base queda como mejora. Cierre del 2026-11-27: recorrido en el navegador integrado: Clientes 38 KB (antes 96 KB) con resumen 3/3/0, búsqueda, edición guardada sin cambios y estado activado y vuelto a su valor, sin recargas; Contactos 37 KB con búsqueda de 10 resultados y orden por columna. Pedidos del usuario aplicados (DEC-2026-11-27-02 puntos 7 y 8): resumen, filtros y acciones en una línea y pantallas a todo el ancho. Se ajustaron ActualizacionParcialListadosTest (sin el caso de Clientes) y PresentacionVisualGlobalTest (vista nueva con PresentacionVisual::documento). Tras git rm y composer dump-autoload: php artisan test 364 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-010b.txt); node --test 41 pasadas (storage/logs/pruebas-js-ui-010.txt)
+
+### [HECHO] UI-011 — Migrar Usuarios (con roles y permisos) a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-27 09:30
+- **Contexto propietario:** Usuarios
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /usuarios como componente Livewire con el mismo URI, nombre y permiso; listado paginado de a 25 con búsqueda, filtro por estado y orden; alta y edición con rol existente o nuevo y permisos por módulo (solo los habilitados y delegables), opción de guardar los permisos en el rol; activar o desactivar; eliminar con confirmación; cambiar la contraseña propia; cada acción con su permiso (usuarios.crear, editar, eliminar); retirar UsuariosController, su vista y las rutas JSON
+- **Fuera de alcance:** reglas de negocio de Usuarios, Roles y Permisos; pantalla propia de roles
+- **Invariantes:** el usuario sistema no se desactiva; jerarquía de roles visible según ListarPanelUsuarios; sin JavaScript propio; nunca recargar la página; pantallas livianas
+- **Contratos y archivos previstos:** src/Usuarios/UI/Livewire, su vista y rutas.php, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** UsuariosLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBwi4yrT84FEhPgKfR55
+- **Fecha de inicio:** 2026-11-27
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea; sigue la tanda Sistema, Backups, Instalación, Exportaciones, Estadísticas, Presupuestos y Cuentas corrientes
+- **Evidencia actual:** creada y tomada el 2026-11-27. 2026-11-28: componente usuarios::gestion-usuarios (listado paginado de a 25, búsqueda, filtro por estado, orden, alta y edición en modal con rol existente o nuevo y permisos por módulo, opción de guardar los permisos en el rol, estado, eliminación con confirmación y «Mi contraseña»), ruta en src/Usuarios/UI/rutas.php con el mismo URI, nombre y middleware; rutas JSON de usuarios y roles quitadas de routes/web.php; menú con spa. La pantalla anterior no ofrecía estado ni eliminación aunque existían las rutas: ahora están en la tabla. Pruebas nuevas UsuariosLivewireTest (base real en transacción, actor Sistema); UbicacionUiTest y operaciones-erp.test.mjs sin el caso de usuarios. Cierre del 2026-11-28: tras git rm y composer dump-autoload, php artisan test 373 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-011.txt); node --test 39 pasadas (se quitaron las 2 muestras de vistas viejas; storage/logs/pruebas-js-ui-011.txt). Recorrido en el navegador integrado a 1280x800: listado compacto a todo el ancho, 32 KB, edición abierta en modal con permisos por módulo y cerrada sin guardar, sin recargas; el menú lleva a Datos del negocio sin recargar
+
+### [HECHO] UI-012 — Migrar Configuración › Datos del negocio a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-27 09:30
+- **Contexto propietario:** Configuración
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /configuracion/ventas como componente Livewire con el mismo URI, nombre y permiso (configuracion.negocio): logo con subida de archivo de Livewire, vista previa, eliminación y adaptación monocromática; formato de impresión; país con moneda sugerida; datos del negocio con su interruptor de impresión; horarios (agregar, editar y quitar); pie del ticket; quitar ConfiguracionController::ventas y guardarVentas y su vista
+- **Fuera de alcance:** la ruta de la imagen (configuracion.ventas.imagen) sigue en ConfiguracionController porque la usan los comprobantes; datos del negocio de Reparaciones
+- **Invariantes:** mismas validaciones (formato, país, horarios, imagen JPG/PNG/WEBP hasta 5 MB); mismas claves guardadas; sin JavaScript propio; nunca recargar la página
+- **Contratos y archivos previstos:** src/Configuracion/UI/Livewire/DatosNegocio.php, su vista, src/Configuracion/UI/rutas.php, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** DatosNegocioLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBwi4yrT84FEhPgKfR55
+- **Fecha de inicio:** 2026-11-27
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea; subir un logo nuevo se probó solo en DatosNegocioLivewireTest (validación) y queda para cuando el usuario cambie su logo
+- **Evidencia actual:** creada y tomada el 2026-11-27. 2026-11-28: componente configuracion::datos-negocio con WithFileUploads (vista previa con temporaryUrl, sin JavaScript propio), mismas validaciones y mismas claves ventas_comprobante_*; la imagen se copia a publico/assets/img/ventas_encabezado.<ext> como antes (el repositorio de archivos usa $_FILES y no sirve para subidas de Livewire). ConfiguracionController queda solo con imagenVentas. Mejora menor: un dato con «imprimir» apagado conserva su valor (antes se guardaba vacío porque el campo deshabilitado no se enviaba). Pruebas nuevas DatosNegocioLivewireTest con repositorio falso (no toca datos ni logo reales). Cierre del 2026-11-28: misma suite en verde. Recorrido: carga los datos reales con el logo, moneda sugerida, horarios en una línea (se corrigió el ancho tras la suite, solo clases), guardado sin cambios con aviso de éxito y sin recarga; página de 76 KB por la lista de países del catálogo
+
+### [HECHO] UI-013 — Migrar Administrador › Diagnóstico del sistema a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Sistema
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /sistema/diagnostico como componente Livewire con el mismo URI, nombre y middleware (autenticación y backups.ver): estado general, comprobaciones en una línea, problemas actuales, incidentes históricos y detalle técnico plegado; «Actualizar» vuelve a dibujar sin recargar; retirar SistemaController y su vista
+- **Fuera de alcance:** GenerarDiagnosticoSistema y PresentarDiagnosticoSistema sin cambios; prueba Livewire /sistema/livewire
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Sistema/UI/Livewire/Diagnostico.php, su vista, src/Sistema/UI/rutas.php, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componente sistema::diagnostico con la vista compacta (comprobaciones como etiquetas en una línea, sin tarjetas apiladas), ruta en src/Sistema/UI/rutas.php y menú con spa. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-014 — Migrar Instalación guiada a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Instalación
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /instalacion como componente Livewire con el mismo URI y nombre, sin sesión como antes, con layout de invitado: verificar, crear bases y migrar; guardar el modo de Reparaciones; resultado en filas nombre/estado/mensaje con los textos técnicos ocultos; retirar InstalacionController, su vista, su JavaScript y las rutas POST instalacion.preparar e instalacion.modo
+- **Fuera de alcance:** VerificarInstalacion y GuardarModoReparaciones sin cambios
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Instalacion/UI/Livewire/Instalacion.php, su vista, src/Instalacion/UI/rutas.php, routes/web.php
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componente instalacion::instalacion; avisa error o advertencia si la verificación los encuentra, como la evaluación anterior de estados anidados. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-015 — Migrar Administrador › Backups a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Backups
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /backups como componente Livewire con el mismo URI, nombre y middleware: resumen en una línea, problemas, configuración (carpeta, automático, hora, zona, retención) con las mismas validaciones, crear backup, subir a Backblaze, listado con descarga y eliminación con confirmación en modal; cada mutación exige backups.crear como antes; retirar la vista, el JavaScript y las rutas JSON (configuración, listar, crear, backblaze, eliminar)
+- **Fuera de alcance:** reglas de GestionarBackups y ConfiguracionBackups; la descarga sigue en BackupsController::descargar (un archivo grande no conviene por Livewire) y jobs.estado se conserva para las tareas en cola de Exportaciones
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Backups/UI/Livewire/Backups.php, su vista, src/Backups/UI/rutas.php, BackupsController, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componente backups::backups; la zona horaria pasó de una lista de unas 400 opciones a un campo de texto validado (pantalla liviana). Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-016 — Migrar Estadísticas › Análisis comercial a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Estadísticas
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /estadisticas como componente Livewire con el mismo URI, nombre y middleware: filtros (período, fechas personalizadas, ranking) en la dirección con #[Url], panel con resumen, evolución, formas de pago, comparación, día y horario, rankings, clientes, stock y cuentas corrientes; retirar EstadisticasController, sus vistas, su CSS y su JavaScript
+- **Fuera de alcance:** ConsultarEstadisticas y sus consultas sin cambios
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Estadisticas/UI/Livewire/Estadisticas.php, su vista, src/Estadisticas/UI/rutas.php, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea; UI-020 rediseña Estadísticas con gráficos
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componente estadisticas::estadisticas; las alturas de las barras van en style porque dependen de los datos; resúmenes de stock y cuentas corrientes en una línea. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-017 — Migrar Exportaciones › Centro de reportes a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Exportaciones
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /exportaciones como componente Livewire con el mismo URI, nombre y middleware: filtros (fechas, cliente, producto, lista de precios), catálogo de reportes con Imprimir (abre el reporte en otra pestaña), Excel (descarga) y la balanza Systel descargada desde una acción con el aviso de exportados y excluidos; retirar ExportacionesController::index, su vista, su CSS y su JavaScript
+- **Fuera de alcance:** el reporte imprimible, el Excel, la balanza Systel y las tareas de exportación e importación siguen en ExportacionesController
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Exportaciones/UI/Livewire/CentroReportes.php, su vista, src/Exportaciones/UI/rutas.php, ExportacionesController, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componente exportaciones::centro-reportes; Imprimir ya no imprime directo con JavaScript: abre el reporte, que trae su botón Imprimir. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-018 — Migrar Presupuestos a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Presupuestos
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /presupuestos (listado paginado de a 25 con búsqueda y orden, «Ver detalle» en modal, «Imprimir» abre el ticket) y /presupuestos/{id} como componentes Livewire con los mismos URI, nombres y middleware; retirar sus vistas, su JavaScript y las rutas JSON sin uso (buscar, clientes, productos) y las de alta, edición y baja que solo respondían «requiere caso de uso»
+- **Fuera de alcance:** el ticket y el PDF siguen en PresupuestosController; crear presupuestos desde Nueva venta
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/Presupuestos/UI/Livewire (GestionPresupuestos, DetallePresupuesto, ConDetallePresupuesto), sus vistas, src/Presupuestos/UI/rutas.php, PresupuestosController, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componentes presupuestos::gestion-presupuestos y presupuestos::detalle-presupuesto; el armado del detalle se trasladó sin cambios al trait ConDetallePresupuesto. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-019 — Migrar Cuentas corrientes y Recibos a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-003, DEC-2026-11-27-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:02
+- **Contexto propietario:** Cuentas corrientes
+- **Dependencias:** UI-001, UI-002
+- **Alcance:** reescribir /cuentas-corrientes (cuotas pendientes paginadas de a 25 con búsqueda y orden, resumen en una línea, cobro en modal con forma de pago y tarjeta, enlace al recibo, cuentas vencidas en modal con marcar como leída y marcar todas) y /cuentas-corrientes/recibos (filtros, orden, paginado de a 25, Ver recibo y anulación con motivo) como componentes Livewire con los mismos URI, nombres y middleware; cobro y anulación exigen cuentascorrientes.pagos como antes; retirar sus vistas, su JavaScript y las rutas JSON (cliente, cuenta, saldo, cuotas, resumen, pago, anular, marcas de leída)
+- **Fuera de alcance:** el recibo imprimible y la consulta de vencidas (la usa el aviso del menú del layout anterior) siguen en CuentasCorrientesController; reglas de pago y anulación
+- **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; nunca recargar la página; pantallas livianas y compactas a todo el ancho; un solo inicio y un solo final
+- **Contratos y archivos previstos:** src/CuentasCorrientes/UI/Livewire (CuentasCorrientes, Recibos), src/CuentasCorrientes/UI/ConFormatoMonetario.php, sus vistas, src/CuentasCorrientes/UI/rutas.php, CuentasCorrientesController, routes/web.php, MenuNavegacion
+- **Criterios de aceptación:** TandaHerramientasComercialLivewireTest y suite completa en verde; recorrido en el navegador sin recargas
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** Creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). 2026-11-28: componentes cuentas-corrientes::cuentas-corrientes y cuentas-corrientes::recibos; el listado anterior mostraba como máximo 20 cuotas (10 por página): ahora pagina todas de a 25. Tras cobrar, el recibo se abre con «Imprimir recibo» en otra pestaña en lugar de la impresión directa con JavaScript. Pruebas ajustadas: UbicacionUiTest, HerramientasSistemaTest, EstadisticasTest, ActualizacionParcialListadosTest, PresentacionVisualGlobalTest, ContextoMonetarioPresupuestoTest, AnulacionRecibosCuentaCorrienteTest y operaciones-erp.test.mjs (muestras de vistas viejas); prueba nueva tests/Feature/UI/TandaHerramientasComercialLivewireTest.php. php -l sin errores en el contenedor; cierre del 2026-11-28: tras git rm, composer dump-autoload y npm run build, php artisan test 377 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-019.txt; en la primera corrida fallaron 2 casos de StockGeneralGlobalTest que todavía usaban EstadisticasController y se pasaron a Livewire); node --test 35 pasadas (storage/logs/pruebas-js-ui-019.txt). Recorrido en el navegador integrado: las 7 pantallas cargan (30–65 KB) y sus acciones no recargan la página
+
+### [HECHO] UI-020 — Rediseñar Estadísticas como tablero con gráficos Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-016, DEC-2026-11-26-01, DEC-2026-11-27-02, mensaje del usuario del 2026-11-28 19:36 («en estadísticas necesito diagramas, gráficos todos sacados de Tailwind… rediseñar toda la parte de estadísticas, completo y ordenado»)
+- **Contexto propietario:** Estadísticas
+- **Dependencias:** UI-016
+- **Alcance:** rehacer la vista de /estadisticas como tablero ordenado: indicadores con tendencia y variación, evolución (línea y área de ventas con barras de facturación por moneda), dona de formas de pago, actual contra anterior, ventas por día de la semana y por hora, rankings con barras (productos, clientes), menor movimiento, stock con niveles y cuentas corrientes con barra de vencidas y próximas; geometría en src/Estadisticas/UI/GraficosEstadisticas.php
+- **Fuera de alcance:** consultas y cálculos de ConsultarEstadisticas; librerías de gráficos
+- **Invariantes:** gráficos con SVG y clases de Tailwind, sin JavaScript ni CSS propios (solo style para posiciones y alturas calculadas); mismos filtros en la dirección; pantalla liviana a todo el ancho
+- **Contratos y archivos previstos:** src/Estadisticas/UI/GraficosEstadisticas.php, src/Estadisticas/UI/Livewire/Estadisticas.php, su vista, tests/Unit/Estadisticas/GraficosEstadisticasTest.php
+- **Criterios de aceptación:** GraficosEstadisticasTest, EstadisticasTest y suite completa en verde; revisión visual tras npm run build
+- **Responsable:** Claude — chat session_01P8yBweyPB444FZ77jUWfXz
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-28
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** creada y tomada el 2026-11-28 a pedido del usuario (reserva a mano en el plan). Tablero subido; GraficosEstadisticas probado en el contenedor (ejes redondeados 1/2/5/10, dona, semana y horas completas). Revisión visual en el navegador integrado a 1920 px sin textos fuera de su recuadro. Cierre del 2026-11-28: php artisan test 382 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-020.txt)
+
+### [HECHO] UI-021 — Migrar Productos a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-004, DEC-2026-11-26-01, DEC-2026-11-27-01, DEC-2026-11-27-02, siguiente tanda acordada en el traspaso del 2026-11-28
+- **Contexto propietario:** Productos
+- **Dependencias:** UI-019
+- **Alcance:** /productos como componente Livewire: listado paginado de a 25 con búsqueda, código, stock, estado, orden y precio de la lista elegida; alta y edición en modal con stock general o único, búsqueda de stock general (hasta 30), factor y precios por lista calculados en el servidor; estado y eliminación con confirmación. La lógica de ProductosController pasa sin cambios de reglas a src/Productos/UI/ProductosPantalla.php
+- **Fuera de alcance:** casos de uso y repositorios de Productos, ListasPrecios y Stock
+- **Invariantes:** mismo URI, nombre y middleware; permisos productos.ver, crear, editar y eliminar por acción; sin JavaScript propio; nunca recarga (spa en MenuNavegacion); todo el ancho, diseño compacto
+- **Contratos y archivos previstos:** src/Productos/UI/ProductosPantalla.php, src/Productos/UI/Livewire/Productos.php, src/Productos/UI/Views/livewire/productos.blade.php, src/Productos/UI/rutas.php; se retiran ProductosController, su vista y sus rutas JSON
+- **Criterios de aceptación:** ProductosStockLivewireTest, StockGeneralGlobalTest, CostoOperativoProductoTest, FormatoPorcentajeYBusquedaCodigoTest, ActualizacionParcialListadosTest y suite completa en verde; revisión visual tras npm run build
+- **Responsable:** Claude — chat session_01P8yBwiU1SfjohZUPBDHjce
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** código subido el 2026-11-30; corrida del usuario (pruebas-ui-021.txt): 380 pasadas y 6 fallas por la función inexistente registrar_log y por transacciones anidadas en MySQLProductoRepository y MySQLStockRepository; corregido el 2026-11-30 con el trait Core\Infrastructure\Persistence\Mysql\ConTransaccionesPropias (respeta la transacción abierta por quien llama) y sin CREATE TABLE si la tabla de alertas ya existe. JS: 33 pasadas, 0 fallas Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt).
+
+### [HECHO] UI-022 — Migrar Stock a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-004, DEC-2026-11-26-01, DEC-2026-11-27-01, DEC-2026-11-27-02, siguiente tanda acordada en el traspaso del 2026-11-28
+- **Contexto propietario:** Stock
+- **Dependencias:** UI-021
+- **Alcance:** /stock como componente Livewire: listado paginado de a 25 con búsqueda, tipo o alertas, estado y orden; alta y edición en modal (confirma el cambio de nombre de un stock general con productos), ajuste de cantidad con observación, estado (pregunta por los productos asociados de un stock general), eliminación y modal de alertas de stock bajo con marcar leída y marcar todas. La lógica de StockController pasa a src/Stock/UI/StockPantalla.php
+- **Fuera de alcance:** casos de uso de Stock; el aviso de alertas del menú del diseño anterior (sigue con GET /stock/alertas hasta UI-004)
+- **Invariantes:** mismo URI, nombre y middleware; permisos stock.ver, crear, editar, eliminar y stock.movimientos por acción; sin JavaScript propio; nunca recarga
+- **Contratos y archivos previstos:** src/Stock/UI/StockPantalla.php, src/Stock/UI/Livewire/Stock.php, src/Stock/UI/Views/livewire/stock.blade.php, src/Stock/UI/rutas.php; StockController queda solo con alertas
+- **Criterios de aceptación:** ProductosStockLivewireTest, PresentacionVisualGlobalTest y suite completa en verde; revisión visual tras npm run build
+- **Responsable:** Claude — chat session_01P8yBwiU1SfjohZUPBDHjce
+- **Fecha de inicio:** 2026-11-28
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** código subido el 2026-11-30; misma corrección de las 6 fallas que UI-021 (ver allí) Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt).
+
+### [HECHO] UI-023 — Migrar Reparaciones, sus Datos del negocio y Equipos a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-004, DEC-2026-11-26-01, DEC-2026-11-27-01, DEC-2026-11-27-02, siguiente tanda acordada en el traspaso del 2026-11-28
+- **Contexto propietario:** Reparaciones
+- **Dependencias:** UI-022
+- **Alcance:** /reparaciones, /reparaciones/configuracion y /reparaciones/equipos como componentes Livewire con la receta de UI-008 a UI-022; impresión de ticket en otra pestaña
+- **Fuera de alcance:** casos de uso de Reparaciones
+- **Invariantes:** mismos URI, nombres y middleware; permisos por acción; sin JavaScript propio; nunca recarga; al costado antes que abajo
+- **Contratos y archivos previstos:** src/Reparaciones/UI/Livewire/*, sus vistas y rutas.php; se retiran ReparacionesController (salvo impresión), sus vistas y tests/Js/reparaciones-interfaz.test.mjs
+- **Criterios de aceptación:** pruebas Livewire nuevas y suite completa en verde; revisión visual a 1920 y 1280 px
+- **Responsable:** Claude — chat session_01P8yBwfSNsfvh4XDedHUyoH
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno en esta tarea
+- **Evidencia actual:** código subido el 2026-11-30 (php -l sin errores, clases comparadas con el CSS compilado). Lógica del controlador en src/Reparaciones/UI/ReparacionesPantalla.php, con la misma auditoría; componentes Reparaciones (20 por página, el máximo de ListarReparaciones; alta y edición con autocompletado de cliente y equipo, historial, detalle, entrega, eliminación y ticket en otra pestaña), Configuracion y Equipos. ReparacionesController queda con ticket, imagen, métricas y salud; se retiraron las rutas JSON, incluidas las de adjuntos (la pantalla vieja no tenía acceso a ellas). Prueba nueva tests/Feature/UI/ReparacionesLivewireTest.php; adaptadas UbicacionUiTest y operaciones-erp.test.mjs Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt).
+
+### [EN_CURSO] UI-024 — Migrar Nueva venta y Consultar ventas a Livewire y Tailwind
+
+- **Capa:** SOLICITADO
+- **Fuente:** UI-004, DEC-2026-11-26-01, DEC-2026-11-27-01, DEC-2026-11-27-02, referencia visual docs/plan-maestro/informes/referencias/nueva-venta-referencia.png
+- **Contexto propietario:** Ventas
+- **Dependencias:** UI-022
+- **Alcance:** /ventas/nueva con panel de cobro a la derecha, /ventas y el detalle de venta como componentes Livewire
+- **Fuera de alcance:** casos de uso de Ventas y comprobantes
+- **Invariantes:** mismos URI, nombres y middleware; permisos por acción; sin JavaScript propio; nunca recarga; autocompletados de hasta 30
+- **Contratos y archivos previstos:** src/Ventas/UI/Livewire/*, sus vistas y rutas.php; se retiran las vistas viejas y tests/Js/nueva-venta-pos.test.mjs
+- **Criterios de aceptación:** pruebas Livewire nuevas y suite completa en verde; revisión visual a 1920 y 1280 px
+- **Responsable:** Claude — chat session_01P8yBwfSNsfvh4XDedHUyoH
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** el usuario corre php artisan test > storage/logs/pruebas-ui-024b.txt y prueba una venta real con teclado (F1, monto, Enter); con la suite en verde se pasa a HECHO
+- **Evidencia actual:** código subido el 2026-11-30 (php -l sin errores, clases comparadas con el CSS compilado). Lógica en src/Ventas/UI/NuevaVentaPantalla.php; NuevaVenta con carga por código (cantidad*código y Enter), búsqueda de hasta 20 productos, carrito editable y panel de cobro a la derecha con vista previa de cuotas calculada con CalculadoraFinanciacionVenta; ConsultarVentas (10 por página del caso de uso) y DetalleVenta; Imprimir abre ventas.imprimir?auto_print=1 en otra pestaña. NuevaVentaController queda solo con imprimir. Sin ventanas flotantes ni atajos de teclado F1/F2 (no hay JavaScript propio). Prueba nueva tests/Feature/UI/VentasLivewireTest.php; adaptadas UbicacionUiTest, ActualizacionParcialListadosTest y operaciones-erp.test.mjs Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt). Rediseño del 2026-11-30 con la referencia de Vero Mercería y DEC-2026-11-30-01: cliente y código arriba, panel de cobro a la derecha a todo el alto, Tab con el código vacío abre el listado (pestañas Por nombre/código/código de barras según los datos que hay; no existen proveedor ni marca), flechas, letra que ubica, Enter elige; F1 abre la confirmación con monto recibido (vacío = justo) y vuelto; F2 vacía; Esc cierra; el foco vuelve al código. Probado en el navegador solo con teclado (sin confirmar ventas).
+
+### [EN_CURSO] UI-025 — Manejo con teclado y foco en todas las pantallas
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 («lo mismo en todas las pestañas del sistema»; 16:46: «el sistema debería poder usarse en todos lados sin el mouse»), DEC-2026-11-30-01, DEC-2026-11-30-04
+- **Contexto propietario:** Core
+- **Dependencias:** UI-024
+- **Alcance:** foco al abrir cada pantalla en el campo con autofocus o el primero (buscador en listados), al aparecer un formulario o ventana, al cerrarla y en el primer campo con error; Esc cierra ventanas; resuelto en el layout base, x-ui.modal y el evento enfocar
+- **Fuera de alcance:** casos de uso y reglas de negocio
+- **Invariantes:** solo atributos de Alpine para teclado y foco; sin archivos .js ni <script> en las vistas; nunca recarga
+- **Contratos y archivos previstos:** src/Core/UI/Views/layouts/base.blade.php, src/Core/UI/Views/components/ui/{modal,campo}.blade.php y vistas con autofocus
+- **Criterios de aceptación:** recorrido de cada pantalla sin mouse en el navegador; BaseVisualTailwindTest::test_foco_e_impresion_directa; suite completa en verde
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** suite del usuario y recorrido sin mouse en el navegador
+- **Evidencia actual:** layout base con foco automático (morph.added/removed de Livewire), Esc en x-ui.modal (wire:keydown.escape), autofocus en el primer campo de los formularios principales
+
+### [HECHO] UI-026 — Inicio en Livewire y Tailwind, sin AdminLTE
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 («solo falta visualmente el inicio … buscar un inicio moderno, sacar el de admin lte, siempre proporcionar los tamaños con los datos»)
+- **Contexto propietario:** Inicio
+- **Dependencias:** UI-001, UI-005
+- **Alcance:** reemplazar InicioController, el iframe con AdminLTE 4 y Chart.js por el componente Livewire inicio::inicio con el mismo caso de uso ConsultarInicio: saludo y accesos en una línea, indicadores, barras de 7 días con alto proporcional y actividad reciente al costado
+- **Fuera de alcance:** cambiar los indicadores o sus consultas
+- **Invariantes:** mismos permisos y mismos datos; mismo URI y nombre de ruta (/inicio, inicio.index)
+- **Contratos y archivos previstos:** src/Inicio/UI/Livewire/Inicio.php, src/Inicio/UI/Views/livewire/inicio.blade.php, src/Inicio/UI/rutas.php, tests/Feature/Inicio/InicioTest.php
+- **Criterios de aceptación:** sin adminlte, bootstrap, iframe ni Chart.js en /inicio; barras proporcionales; ningún texto fuera de su recuadro a 1920 y 1280; suite en verde
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno
+- **Evidencia actual:** 2026-11-30: suite 388 pasadas, 0 fallas (storage/logs/pruebas-ui-026b.txt), incluida InicioTest::test_inicio_en_livewire_y_tailwind_sin_adminlte (barra de 3 ventas = 120 px, de 1 venta = 40 px). Revisado en el navegador a 1920x950 y 1280x800: ningún texto fuera de su recuadro y foco inicial en «Nueva venta»
+
+### [EN_CURSO] UI-027 — Cuadros del Inicio que abren su listado ya filtrado
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 09:26 («apreto arriba del rectángulo de activos, se me va al listado de activos … siempre respetando los permisos»)
+- **Contexto propietario:** Inicio y Reparaciones
+- **Dependencias:** UI-026, ARQ-010
+- **Alcance:** en el Inicio de Ventas, Ventas del día y Unidades abren Consultar ventas con la fecha de hoy, Importe y Ganancia abren Estadísticas de hoy y Stock crítico abre Stock con Alertas; en el Inicio de Reparaciones, cada cuadro y cada barra abre el listado con ese estado; se quita el acceso «Pendientes» (el estado no existe)
+- **Fuera de alcance:** cambiar los listados o sus filtros
+- **Invariantes:** el cuadro solo es enlace si el usuario tiene el permiso del listado; sin JavaScript propio; nunca recarga (wire:navigate)
+- **Contratos y archivos previstos:** src/Inicio/Application/ConsultarInicio.php, src/Inicio/Infrastructure/RutasInicio.php, src/Inicio/UI/Views/livewire/inicio.blade.php, src/Reparaciones/UI/Livewire/Inicio.php, src/Reparaciones/UI/Views/livewire/inicio.blade.php, tests/Feature/Inicio/InicioTest.php
+- **Criterios de aceptación:** InicioTest verifica los tres enlaces; prueba en el navegador de cada cuadro; suite en verde
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** suite del usuario (pruebas-ui-027.txt); pasa a HECHO cuando cierre ARQ-010 (dependencia)
+- **Evidencia actual:** 2026-12-01: probado en el navegador integrado cada cuadro de los dos Inicio. Ventas: «Ventas del día» y «Unidades vendidas» → /ventas con la fecha de hoy; importe y ganancia → /estadisticas?periodo=hoy; «Stock crítico» decía 13 (contaba productos, también de stock asociado) y el listado filtrado mostraba 7: ahora cuenta los stocks con alerta (situacionStock.bajo_minimo) y muestra 7 = 7; la última venta abría una página aparte y ahora abre /ventas?ver=ID con el detalle en ventana sobre el listado (foco en Imprimir, Escape cierra). Reparaciones: Activas 9 → 9 filas, En reparación 4 → 4, Entregadas 4 → ?estado=ENTREGADO (ya no se convierte en TERMINADAS) → 4, Sin solución 0 → vacío. Pruebas nuevas o ajustadas: VentasLivewireTest::test_ver_en_la_direccion_abre_el_detalle_flotante, InicioTest (url ?ver=7), ReparacionesLivewireTest::test_el_menu_pendientes_y_terminadas_filtra_por_estado
+
+### [HECHO] UI-028 — Nueva reparación en la misma página y compacta
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 16:06 («que deje de ser flotante, se abra normalmente … lo que entra en una línea va todo ahí»)
+- **Contexto propietario:** Reparaciones
+- **Dependencias:** UI-023
+- **Alcance:** el alta y la edición de reparaciones dejan de ser un modal: se muestran en lugar del listado, con cliente y equipo en una línea, estado e importes en otra y los textos lado a lado; el aviso de guardado pasa a un renglón
+- **Fuera de alcance:** historial, entrega y eliminación (siguen en ventanas chicas)
+- **Invariantes:** mismos casos de uso y permisos; sin JavaScript propio
+- **Contratos y archivos previstos:** src/Reparaciones/UI/Views/livewire/reparaciones.blade.php, tests/Feature/UI/ReparacionesLivewireTest.php
+- **Criterios de aceptación:** ReparacionesLivewireTest::test_nueva_reparacion_no_es_flotante; suite en verde; revisión en el navegador
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno
+- **Evidencia actual:** suite 404 pasadas, 0 fallas (storage/logs/pruebas-ui-028.txt). 2026-11-30: probado en el navegador integrado: Nueva reparación se abre en la página, en lugar del listado, sin ventana; a 1920x950 y 1280x800 mide lo mismo que la pantalla
+
+### [EN_CURSO] UI-029 — Impresión directa, obligatorios en rojo y vuelta a nueva venta o reparación
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-30-04 (pedido del usuario del 2026-11-30 16:46)
+- **Contexto propietario:** Core, Ventas, Reparaciones, Productos, Stock
+- **Dependencias:** UI-024, UI-028
+- **Alcance:** marco invisible x-ui.imprimir que abre el diálogo de impresión al terminar una venta o una reparación nueva; volver a una venta o reparación nueva con foco; obligatorios con asterisco y error en rojo sin aviso flotante (ConObligatorios, lang/es/validation.php, x-ui.campo obligatorio, sin required del navegador); selector de sistema al Inicio
+- **Fuera de alcance:** impresión automática de presupuestos y de ediciones
+- **Invariantes:** mismos casos de uso; los avisos de éxito y de reglas de negocio siguen como aviso global
+- **Contratos y archivos previstos:** src/Core/UI/Livewire/ConObligatorios.php, src/Core/UI/Views/components/ui/imprimir.blade.php, lang/es/validation.php, app/Providers/AppServiceProvider.php, src/Reparaciones/UI/*, src/Ventas/UI/Livewire/NuevaVenta.php y su vista, src/Productos/UI/Livewire/Productos.php, src/Stock/UI/Livewire/Stock.php
+- **Criterios de aceptación:** ReparacionesLivewireTest (sin aviso con obligatorios vacíos, imprimirUrl y nueva reparación con foco), BaseVisualTailwindTest; prueba real de una venta y una reparación con el diálogo de impresión
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** prueba real de venta y reparación con el diálogo de impresión
+- **Evidencia actual:** storage/logs/pruebas-ui-029.txt — 405 pasadas, 0 fallas
+
+### [EN_CURSO] UI-030 — Nueva reparación con la disposición de Nueva venta
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 17:03
+- **Contexto propietario:** Reparaciones
+- **Dependencias:** UI-028, UI-029
+- **Alcance:** alta y edición de reparación con datos a la izquierda y panel de confirmación a la derecha (estado, ingreso, precio, seña, saldo); Confirmar con F1 y Cancelar con F2, cada uno con su modal de confirmación (F1/F2 de nuevo o Enter confirman, Esc vuelve); Esc cierra sugerencias o pide cancelar; todo usable sin mouse
+- **Fuera de alcance:** cambios en los casos de uso de Reparaciones
+- **Invariantes:** mismos permisos; obligatorios en rojo sin aviso flotante; al confirmar una nueva se imprime y queda otra vacía con foco en Cliente
+- **Contratos y archivos previstos:** src/Reparaciones/UI/Livewire/Reparaciones.php, src/Reparaciones/UI/Views/livewire/reparaciones.blade.php, tests/Feature/UI/ReparacionesLivewireTest.php
+- **Criterios de aceptación:** ReparacionesLivewireTest (test_f1_pide_confirmar_y_f2_pide_cancelar y alta por pedirConfirmar); prueba en el navegador a 1920 y 1280
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** cerrar cuando se cierre UI-029 (prueba real de venta y reparación con el diálogo de impresión); lo propio de UI-030 ya está probado
+- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — pruebas de UI-030 pasadas. 2026-11-30: probado en el navegador integrado: a 1920x950 y 1280x800 mide lo mismo que la pantalla y el foco queda en Cliente; F1 vacío marca en rojo Cliente, Teléfono, Marca y Modelo sin modal; F1 completo abre «Confirmar reparación» con foco en Confirmar y Esc vuelve con los datos; F2 pide descartar y F2 otra vez deja la reparación vacía con foco en Cliente. No se guardó una reparación real (cubierto por ReparacionesLivewireTest)
+
+### [EN_CURSO] UI-031 — Pantallas comunes en cada sistema, configuración de Reparaciones, Diagnóstico y Backups claros
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-11-30-05 (pedido del usuario del 2026-11-30 17:12)
+- **Contexto propietario:** Core, Reparaciones, Sistema, Backups, Auth
+- **Dependencias:** ARQ-010, UI-030
+- **Alcance:** menú del sistema activo en pantallas comunes (sesión sistema_activo); configuración de Reparaciones con Usuarios, Acceso y Datos del negocio; «Usar datos de Ventas»; sin Monedas en Reparaciones; Funcionalidades fuera del menú y la cuenta sistema al Inicio; Diagnóstico y Backups en cuadros sin detalle técnico; diagnóstico sin fallar con solo Ventas
+- **Fuera de alcance:** borrar la pantalla Funcionalidades; copiar la imagen del encabezado
+- **Invariantes:** mismos permisos y rutas; ningún sistema importa código del otro
+- **Contratos y archivos previstos:** src/Core/UI/Navegacion/*, src/Auth/Application/ResolverRutaInicial.php, src/Auth/UI/Http/Controllers/AccesoAdministrativoController.php, src/Reparaciones/UI/Livewire/Configuracion.php y vista, src/Sistema/UI/Livewire/Diagnostico.php y vista, src/Sistema/Application/GenerarDiagnosticoSistema.php, src/Backups/UI/Views/livewire/backups.blade.php
+- **Criterios de aceptación:** SistemasSeparadosTest (comunes quedan en el sistema, solo Reparaciones, menú de configuración), InicioTest, AccesoAdministrativoTest, ConfiguracionLivewireTest; revisión en el navegador
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** pasa a HECHO cuando cierren ARQ-010 y UI-030 (dependencias); lo propio ya está probado
+- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — 408 pasadas, 1 falla (HerramientasSistemaTest esperaba los textos viejos de Diagnóstico; corregida). 2026-12-01: suite 416 pasadas (pruebas-ui-038.txt). Probado en el navegador integrado a 1920x950: desde Reparaciones, Diagnóstico y Backups muestran el menú de Reparaciones; Diagnóstico «7 de 8 áreas correctas» en cuadros y qué hacer solo en Backups; Backups en cuadros con avisos cortos (se simplificaron: «No hay backups en la carpeta…», «El backup automático no está funcionando…», sin el aviso repetido); Reparaciones › Datos del negocio con «Usar datos de Ventas» copia CUIT, dirección y demás de Ventas sin guardar; Monedas solo en el menú de Ventas; «Terminadas» del menú de Reparaciones usa ?estado=TERMINADAS (entregadas y sin solución)
+
+### [HECHO] UI-032 — Imprimir y ver detalles en la misma ventana
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 17:32 («cuando se apreta ticket no abrir otra ventana, abrir el centro de impresiones de Chrome sobre la misma … en ventas ver detalles en la misma ventana flotante»)
+- **Contexto propietario:** Core, Reparaciones, Ventas, Presupuestos, CuentasCorrientes
+- **Dependencias:** UI-028
+- **Alcance:** trait ConImpresion + x-ui.imprimir con vez; Ticket, Reimprimir, Imprimir y Recibo abren el diálogo de impresión en la misma ventana (marco invisible); Consultar ventas muestra el detalle en una ventana flotante (parcial ventas::livewire.partes.detalle-venta); recibo con ?imprimir=1
+- **Fuera de alcance:** reportes del Centro de reportes (siguen en otra pestaña)
+- **Invariantes:** las direcciones las arma el servidor; mismos permisos de las rutas de documentos
+- **Contratos y archivos previstos:** src/Core/UI/Livewire/ConImpresion.php, src/Core/UI/Views/components/ui/imprimir.blade.php, componentes y vistas de Reparaciones, Ventas, Presupuestos y CuentasCorrientes, CuentasCorrientesController::recibo
+- **Criterios de aceptación:** VentasLivewireTest (sin _blank, detalle flotante, imprimirUrl/imprimirVez), ReparacionesLivewireTest (imprimirTicket); prueba real en Chrome
+- **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno
+- **Evidencia actual:** 2026-11-30: suite 410 pasadas y 1 falla (storage/logs/pruebas-ui-032.txt); la falla era AnulacionRecibosCuentaCorrienteTest, que buscaba el enlace viejo al recibo: ahora afirma el botón imprimirRecibo. Probado en el navegador integrado: Consultar ventas abre el detalle en ventana flotante, Escape la cierra, Imprimir carga ventas/1659/imprimir?auto_print=1 en la misma pestaña; Ticket de Reparaciones carga reparaciones/34/ticket?imprimir=1 en la misma pestaña; Usuarios entrando desde Reparaciones muestra el menú de Reparaciones. 2026-12-01: dependencia cambiada de UI-029 a UI-028: el marco x-ui.imprimir que usa ya está hecho y probado; lo que falta de UI-029 (una venta y una reparación reales) no afecta a esta tarea
+
+### [HECHO] UI-033 — Elegir cuántas filas ver al pie de cada tabla
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 17:57 («poner al pie de la tabla cuantos datos quiero ver, en todas las tablas, predeterminado siempre 10, poner que se pueda ver 5, 15, 20, 25»)
+- **Contexto propietario:** Core, Ventas, Reparaciones, Stock, Productos, Clientes, Usuarios, CuentasCorrientes, Presupuestos, Backups, Monedas
+- **Dependencias:** UI-032
+- **Alcance:** trait ConPorPagina (propiedad porPagina en la dirección, 10 de entrada, cualquier otro valor vuelve a 10) y componente x-ui.paginacion («Ver 5/10/15/20/25» y Anterior/Página/Siguiente) en todos los listados; Backups y Monedas pasan a tener páginas; ConsultarVentas y ListarReparaciones reciben por_pagina (tope 25)
+- **Fuera de alcance:** tableros (Inicio, Estadísticas, Inicio de Reparaciones), Diagnóstico, renglones de Nueva venta y detalles, búsqueda de Contactos (hasta 10 resultados)
+- **Invariantes:** mismos filtros y orden; cambiar la cantidad vuelve a la página 1
+- **Contratos y archivos previstos:** src/Core/UI/Livewire/ConPorPagina.php, src/Core/UI/Livewire/PorPagina.php, src/Core/UI/Views/components/ui/paginacion.blade.php, componentes y vistas de los listados
+- **Criterios de aceptación:** ClientesContactosLivewireTest (arranca en 10, 5, 15, 99 vuelve a 10; todos los listados con x-ui.paginacion); suite en verde; prueba en el navegador
+- **Responsable:** Claude — chat session_01P8yBwipnMregFCPoghAFXT
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno
+- **Evidencia actual:** 2026-11-30: probado en el navegador integrado: Consultar ventas arranca en 10 y con 5 muestra 5 filas y «Página 1 de 5» sin recargar (?porPagina=5); Reparaciones con 25; Backups y Monedas muestran el pie con 10; suite 413 pasadas, 0 fallas (storage/logs/pruebas-ui-033.txt)
+
+### [HECHO] UI-034 — Altas y ediciones en la página, sin ventanas flotantes
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-11-30 18:08 («sacar todas las ventanas flotantes para cargar productos y demás … hacerlo normal en una pestaña … los flotantes dejar para confirmaciones e impresiones … conservar siempre el foco en la primera caja … ordenar todo lo máximo en forma horizontal que no tenga que desplazarme hacia abajo … Chrome al 100»)
+- **Contexto propietario:** Core, Clientes, Contactos, Productos, Stock, Reparaciones, Usuarios, Monedas, CuentasCorrientes, Ventas
+- **Dependencias:** UI-033
+- **Alcance:** componente x-ui.formulario (en la página, a todo el ancho, Esc cierra, foco en el primer campo y al cerrar en el buscador); reemplaza las ventanas de Nuevo/Editar cliente, contacto, producto, stock, equipo, usuario y moneda, Ajustar stock, Cobrar cuota, Entregar reparación y Cambiar mi contraseña; mientras está abierto ocupa el lugar del listado. El buscador de artículos de Nueva venta ocupa el lugar de los renglones. Campos en grillas de 3 a 8 columnas; panel de Nueva venta y Nueva reparación ajustado para no pasar de la pantalla (100dvh − 6,5rem)
+- **Fuera de alcance:** confirmaciones, detalles (venta, presupuesto, reparación, historial), Alertas de stock y Cuentas vencidas (consultas), Anular recibo (confirmación con motivo)
+- **Invariantes:** mismos métodos Livewire, permisos y validaciones; nada de JavaScript propio
+- **Contratos y archivos previstos:** src/Core/UI/Views/components/ui/formulario.blade.php, src/Core/UI/Views/layouts/base.blade.php, vistas de los listados
+- **Criterios de aceptación:** BaseVisualTailwindTest::test_formularios_en_la_pagina_y_no_en_ventanas, GestionMonedasLivewireTest (edición con data-formulario); suite en verde; a 1920x950 sin desplazamiento vertical
+- **Responsable:** Claude — chat session_01P8yBwipnMregFCPoghAFXT
+- **Fecha de inicio:** 2026-11-30
+- **Última actualización:** 2026-11-30
+- **Próximo paso:** ninguno
+- **Evidencia actual:** 2026-11-30: probado en el navegador integrado a 1920x950: Nuevo cliente se abre en la página sin ventana, foco en «Nombre completo», sin desplazamiento; Esc vuelve al listado con el foco en el buscador; Nueva venta con el buscador abierto mide 950 px de 950 y el foco queda en la lista de artículos. Con las grillas compiladas (1920x950, 950 px de 950 y foco en el primer campo): Nuevo cliente, producto, stock, contacto, equipo, moneda y usuario; Ajustar stock, Cobrar cuota y Entregar reparación. Usuario medía 1016 px: permisos pasan a 8 columnas (queda en 950). Suite 415 pasadas, 0 fallas (storage/logs/pruebas-ui-034.txt)
+
+### [HECHO] UI-036 — Ventanas flotantes para todo lo que no está en el menú lateral, y alertas sin leer con su número
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-01; pedido del usuario del 2026-12-01 07:51 («las alertas desaparecieron, no se muestran como no leídas y con el número en donde corresponde … lo que no tiene que ir en ventanas flotantes son los que aparecen en el panel lateral, el resto sí, las listas para seleccionar y demás sí … aplicar a todo el sistema»)
+- **Contexto propietario:** Core, Clientes, Contactos, Productos, Stock, Reparaciones, Usuarios, Monedas, CuentasCorrientes, Ventas
+- **Dependencias:** UI-034
+- **Alcance:** corrige UI-034: x-ui.formulario es ventana flotante por defecto (prop ancho) y va en la página solo con en-pagina, que usan las altas del menú lateral (Nuevo cliente, Nuevo producto, Nuevo stock; Nueva venta y Nueva reparación ya son pantallas). Editar, Ajustar stock, Cobrar cuota, Entregar reparación, Nuevo/Editar contacto, equipo, usuario y moneda, y Cambiar mi contraseña vuelven a ventana sobre el listado. El buscador de artículos de Nueva venta (Tab) vuelve a ventana flotante. Campana en el encabezado con el total de alertas sin leer (stock bajo pendiente y cuotas vencidas no leídas, según permisos) que abre la lista; número también en «Ver stock» y «Ver cuentas» del menú y en su sección cerrada; ?alertas=1 abre las alertas de Stock y ?vencidas=1 las cuentas vencidas
+- **Fuera de alcance:** casos de uso de alertas; actualización del número sin cambiar de pantalla
+- **Invariantes:** mismos métodos Livewire, permisos y validaciones; sin JavaScript propio (la lista de la campana usa el atributo popover)
+- **Contratos y archivos previstos:** src/Core/UI/Views/components/ui/formulario.blade.php, src/Core/UI/Views/layouts/base.blade.php, src/Core/UI/Navegacion/ComposicionLayout.php, src/Core/UI/Views/components/ui/icono.blade.php, Stock.php, CuentasCorrientes.php y vistas de los listados
+- **Criterios de aceptación:** BaseVisualTailwindTest::test_formularios_flotantes_salvo_los_del_menu_lateral, ProductosStockLivewireTest::test_la_campana_abre_las_alertas_de_stock, GestionMonedasLivewireTest (edición en ventana); suite en verde; prueba en el navegador
+- **Responsable:** Claude — chat session_01P8yBwgWSyukWdq9gpXw5a4
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: suite 416 pasadas, 0 fallas (storage/logs/pruebas-ui-038.txt, incluye las pruebas de UI-036). Probado en el navegador integrado a 1920x950: Editar cliente, Editar stock, Ajustar stock, Editar producto y Cobrar cuota abren en ventana con el listado detrás, foco en el primer campo y 950 px de 950; Nuevo cliente, Nuevo producto y Nuevo stock van en la página; Tab en Nueva venta abre la ventana «Buscar artículo» con el foco en el filtro. Campana con 13 (4 de stock + 9 cuotas), lista arriba a la derecha; «Stock bajo» lleva a /stock?alertas=1 y abre Alertas de stock; /cuentas-corrientes?vencidas=1 abre Cuentas vencidas; números 4 y 9 en el menú. Corregido en la prueba: al entrar con ?alertas=1 o ?vencidas=1 el foco quedaba en el buscador de atrás y Escape no cerraba; el layout ahora enfoca dentro de la ventana abierta al cargar
+
+### [HECHO] UI-035 — Los buscadores no muestran nada hasta la primera letra
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01 (registrado en LEEME-PRIMERO como UI-035; se agrega al plan ya hecha)
+- **Contexto propietario:** Core, Stock, Clientes, Reparaciones, Monedas, Ventas
+- **Dependencias:** UI-034
+- **Alcance:** las listas de sugerencias (stock asociado, cliente, marca, modelo, catálogo de monedas, clientes de Nueva venta) solo consultan y se dibujan con texto no vacío, desde 1 letra
+- **Fuera de alcance:** el listado de artículos de Nueva venta que se abre a propósito con Tab
+- **Invariantes:** mismos casos de uso y permisos; tope de 30 sugerencias
+- **Contratos y archivos previstos:** componentes Livewire con sugerencias y sus vistas
+- **Criterios de aceptación:** suite en verde; prueba en el navegador
+- **Responsable:** Claude — chat session_01P8yBwg5M7XQ3oMze7LgeEQ
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-11-30: suite 415 pasadas, 0 fallas (storage/logs/pruebas-ui-034.txt, incluye UI-035); 2026-12-01: suite 416 pasadas (pruebas-ui-038.txt)
+
+### [HECHO] UI-037 — Un solo título arriba, nada solo en una línea y ventanas de edición más angostas
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-01; pedidos del usuario del 2026-12-01 08:06 a 08:16
+- **Contexto propietario:** Core, Clientes, Productos, Stock, Usuarios, Monedas, Reparaciones, Ventas
+- **Dependencias:** UI-036
+- **Alcance:** en la página van las altas del menú lateral más Nuevo usuario y Nueva moneda; un solo título arriba (tituloPropio + x-ui.titulo-pantalla con teleport) que cambia según el estado; sin títulos repetidos dentro de las tarjetas; botones de acciones al final de la fila del buscador o de filtros en todas las pantallas; anchos de ventana: stock 3xl, producto, cliente, contacto, equipo y moneda 4xl, cobrar y entregar 3xl, usuario 7xl; buscador de Nueva venta con el cursor en el filtro y marca movida con flechas, RePág y AvPág, Enter carga la marcada
+- **Fuera de alcance:** textos de ayuda de Nueva moneda (pregunta abierta)
+- **Invariantes:** mismos métodos Livewire, permisos y validaciones; sin clases peer-* nuevas; solo atributos de Alpine para teclado
+- **Contratos y archivos previstos:** src/Core/UI/Views/components/ui/titulo-pantalla.blade.php, src/Core/UI/Views/layouts/base.blade.php, vistas de los listados, NuevaVenta.php
+- **Criterios de aceptación:** suite en verde; prueba en el navegador a 1920x950
+- **Responsable:** Claude — chat session_01P8yBwg5M7XQ3oMze7LgeEQ
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: suite 416 pasadas, 0 fallas (storage/logs/pruebas-ui-038.txt). Probado en el navegador integrado: Clientes muestra «Clientes comerciales» y al abrir Nuevo cliente un solo título «Nuevo cliente», al cerrar vuelve; lo mismo en Productos y Stock; «Nueva reparación» sola; Editar stock mide 768 px de ancho y Ajustar 672; en Nueva venta el foco queda en #campo-filtro dentro de «Buscar artículo» y las flechas mueven la marca
+
+### [HECHO] UI-038 — Todos los buscadores por comienzo de palabra
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-01; pedido del usuario del 2026-12-01 08:22
+- **Contexto propietario:** Ventas, Clientes, Presupuestos, CuentasCorrientes, Productos, Contactos, Reparaciones, Stock, Usuarios, Monedas
+- **Dependencias:** UI-035
+- **Alcance:** Busqueda::coincide en PHP y Busqueda::patronSql con CONCAT(espacio, columna) LIKE en SQL; IDs, códigos, documentos y teléfonos por comienzo del valor; aplicado en clientes, presupuestos, cuentas corrientes, recibos, ventas, productos (listado y Nueva venta), contactos, equipos, reparaciones, stock y stock asociado, clientes de Nueva venta, usuarios y catálogo de monedas
+- **Fuera de alcance:** búsquedas internas de reportes y estadísticas
+- **Invariantes:** mismos resultados para texto que empieza una palabra; mismos permisos y paginación
+- **Contratos y archivos previstos:** src/Ventas/Core/Domain/Servicios/Busqueda.php y repositorios o componentes de cada buscador
+- **Criterios de aceptación:** suite en verde; prueba en el navegador
+- **Responsable:** Claude — chat session_01P8yBwg5M7XQ3oMze7LgeEQ
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: suite 416 pasadas, 0 fallas (storage/logs/pruebas-ui-038.txt). Probado en el navegador integrado: «co» en Nueva venta y en Productos muestra solo COCA COLA; «la» en Productos no encuentra nada (COLA no empieza con «la»)
+
+### [HECHO] UI-039 — Sistema lo más liviano posible
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-02; pedido del usuario del 2026-12-01 09:49
+- **Contexto propietario:** Core, Sistema, todos los contextos con pantallas
+- **Dependencias:** UI-033
+- **Alcance:** respuestas comprimidas con gzip (middleware ComprimirRespuesta en el grupo web); caché de un año para public/build; cuadro «Velocidad» en Diagnóstico que avisa si OPcache está apagado; regla de peso por pantalla en AGENTS.md; tarea aparte para retirar las consultas de estructura en cada carga
+- **Fuera de alcance:** cambiar php.ini de Laragon (lo hace el usuario); php artisan optimize en desarrollo
+- **Invariantes:** mismas pantallas y acciones; descargas y archivos sin comprimir; las pruebas no envían Accept-Encoding y no cambian
+- **Contratos y archivos previstos:** src/Core/UI/Http/Middleware/ComprimirRespuesta.php, bootstrap/app.php, public/.htaccess, src/Sistema/Application/GenerarDiagnosticoSistema.php, src/Sistema/Application/PresentarDiagnosticoSistema.php, AGENTS.md
+- **Criterios de aceptación:** páginas con Content-Encoding gzip; Stock ≤ 15 KB transferidos; suite en verde; Diagnóstico › Velocidad correcto con OPcache activo
+- **Responsable:** Claude — chat session_01P8yBwg5M7XQ3oMze7LgeEQ
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada (las consultas de estructura en cada carga quedan para una tarea aparte)
+- **Evidencia actual:** 2026-12-01: medido en el navegador integrado. Antes: 25 a 84 KB por página sin comprimir, 0,56 a 1,07 s por pedido, 0,44 s una página inexistente (arranque sin OPcache). Después: Inicio 60 KB → 8,1 KB transferidos; Stock 84 KB → 8,3 KB; búsqueda en Productos (Livewire) 15 KB → 3 KB; app.css con Cache-Control de un año. Diagnóstico muestra «Velocidad: Revisar» (OPcache apagado). Con OPcache activado por el usuario (10:05): página inexistente 440 ms → 40 ms; Inicio 150–180 ms; Nueva venta 145–155 ms; Stock 195–250 ms; Reparaciones 170–210 ms; Productos 235–370 ms (antes 560–1075 ms). Diagnóstico › Velocidad: Correcto. Suite 418 pasadas, 0 fallas (storage/logs/pruebas-liviano.txt). Además, hora de Argentina en config/app.php (APP_TIMEZONE, predeterminado America/Argentina/Buenos_Aires): Nueva reparación propone 10:07 con la PC en 10:07

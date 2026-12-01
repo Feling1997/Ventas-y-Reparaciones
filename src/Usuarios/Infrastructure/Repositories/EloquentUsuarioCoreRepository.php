@@ -239,6 +239,7 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
             && $actor instanceof UsuarioCoreModel
             && $this->actorPuedeGestionar($actor, $modelo)
             && (string) $modelo->usuario !== 'sistema'
+            && !$this->esTecnico($modelo)
         ) {
             $critico = $modelo->roles()->whereIn('nombre', ['Dueno', 'Administrador'])->exists();
             $otrosActivos = $critico && !$this->esTecnico($actor)
@@ -266,6 +267,7 @@ final class EloquentUsuarioCoreRepository implements UsuarioRepository
             && $id !== $actorId
             && $this->actorPuedeGestionar($actor, $modelo)
             && (string) $modelo->usuario !== 'sistema'
+            && !$this->esTecnico($modelo)
         ) {
             $critico = $modelo->roles()->whereIn('nombre', ['Dueno', 'Administrador'])->exists();
             $otrosActivos = $critico && !$this->esTecnico($actor)

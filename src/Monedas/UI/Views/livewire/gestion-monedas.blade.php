@@ -1,12 +1,8 @@
 {{-- Configuración › Monedas (UI-008). Sin JavaScript propio: todo con acciones Livewire. --}}
 <div class="space-y-6">
-    <x-ui.tarjeta titulo="Monedas">
-        <x-slot:acciones>
-            <x-ui.boton wire:click="abrirNueva" accion="abrirNueva">
-                <span aria-hidden="true">+</span> Nueva moneda
-            </x-ui.boton>
-        </x-slot:acciones>
-
+    <x-ui.titulo-pantalla>{{ $creando ? 'Nueva moneda' : 'Monedas' }}</x-ui.titulo-pantalla>
+    @unless ($creando)
+    <x-ui.tarjeta>
         <x-ui.tabla titulo="Monedas registradas">
             <x-slot:encabezado>
                 <th scope="col">Nombre</th>
@@ -57,15 +53,19 @@
                 <tr><td colspan="8" class="text-center text-slate-500">No hay monedas registradas.</td></tr>
             @endforelse
         </x-ui.tabla>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="min-w-0 flex-1"><x-ui.paginacion :pagina="$pagina" :paginas="$paginas" /></div>
+            <x-ui.boton wire:click="abrirNueva" accion="abrirNueva"><span aria-hidden="true">+</span> Nueva moneda</x-ui.boton>
+        </div>
     </x-ui.tarjeta>
+    @endunless
 
     {{-- Alta --}}
-    <x-ui.modal :abierto="$creando" titulo="Nueva moneda" cerrar="cerrarNueva" ancho="max-w-2xl">
-        <form wire:submit="crear" id="form-nueva-moneda" class="space-y-4">
+    <x-ui.formulario :abierto="$creando" :en-pagina="true" titulo="Nueva moneda" cerrar="cerrarNueva">
+        <form wire:submit="crear" id="form-nueva-moneda" class="space-y-3">
             <div class="relative">
                 <x-ui.campo etiqueta="Buscar en el catálogo internacional" nombre="busquedaCatalogo" tipo="search"
-                    wire:model.live.debounce.250ms="busquedaCatalogo" autocomplete="off" placeholder="Nombre, código o símbolo"
-                    ayuda="Elegí una moneda para completar sus datos; después indicá el valor de conversión." />
+                    wire:model.live.debounce.250ms="busquedaCatalogo" autocomplete="off" placeholder="Nombre, código o símbolo" autofocus />
                 @if ($sugerencias !== [])
                     <ul class="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-lg bg-white py-1 text-sm shadow-lg ring-1 ring-slate-200" role="listbox" aria-label="Monedas del catálogo">
                         @foreach ($sugerencias as $sugerida)
@@ -85,18 +85,18 @@
             <x-ui.boton variante="secundario" wire:click="cerrarNueva">Cancelar</x-ui.boton>
             <x-ui.boton tipo="submit" form="form-nueva-moneda" accion="crear">Guardar nueva moneda</x-ui.boton>
         </x-slot:pie>
-    </x-ui.modal>
+    </x-ui.formulario>
 
     {{-- Edición --}}
-    <x-ui.modal :abierto="$editandoId !== null && ! $confirmandoPrincipal" titulo="Editar moneda" cerrar="cerrarEdicion" ancho="max-w-2xl">
-        <form wire:submit="guardarEdicion" id="form-editar-moneda" class="space-y-4">
+    <x-ui.formulario :abierto="$editandoId !== null && ! $confirmandoPrincipal" titulo="Editar moneda" cerrar="cerrarEdicion" ancho="max-w-4xl">
+        <form wire:submit="guardarEdicion" id="form-editar-moneda" class="space-y-3">
             @include('monedas::livewire.partes.campos-moneda', ['prefijo' => 'edicion', 'esBase' => $editandoEsBase, 'mostrarPrincipal' => true])
         </form>
         <x-slot:pie>
             <x-ui.boton variante="secundario" wire:click="cerrarEdicion">Cancelar</x-ui.boton>
             <x-ui.boton tipo="submit" form="form-editar-moneda" accion="guardarEdicion">Guardar</x-ui.boton>
         </x-slot:pie>
-    </x-ui.modal>
+    </x-ui.formulario>
 
     {{-- Confirmación de cambio de moneda principal --}}
     <x-ui.modal :abierto="$confirmandoPrincipal" titulo="Cambiar moneda principal" cerrar="cancelarPrincipal">

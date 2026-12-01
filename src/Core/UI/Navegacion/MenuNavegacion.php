@@ -7,6 +7,8 @@ namespace Ventas\Core\UI\Navegacion;
 /**
  * Menú lateral del layout Tailwind (UI-001). Conserva las mismas secciones, enlaces y permisos
  * que el layout AdminLTE actual; solo cambia la presentación.
+ * ARQ-010: cada sistema tiene su menú. Comunes en los dos: acceso, usuarios, datos del negocio, Administrador.
+ * Monedas solo en Ventas. Funcionalidades ya no está en el menú (UI-031).
  * 'spa' => true marca las pantallas ya migradas a Livewire: sus enlaces navegan sin recargar (DEC-2026-11-27-01).
  */
 final class MenuNavegacion
@@ -103,8 +105,8 @@ final class MenuNavegacion
                 'id' => 'ventas',
                 'label' => 'Ventas',
                 'actions' => [
-                    ['label' => 'Nueva venta', 'url' => url('/ventas/nueva'), 'match' => 'ventas/nueva*', 'permiso' => 'ventas.crear'],
-                    ['label' => 'Consultar ventas', 'url' => route('ventas.consultar'), 'match' => 'ventas', 'permiso' => 'ventas.ver'],
+                    ['label' => 'Nueva venta', 'url' => url('/ventas/nueva'), 'match' => 'ventas/nueva*', 'permiso' => 'ventas.crear', 'spa' => true],
+                    ['label' => 'Consultar ventas', 'url' => route('ventas.consultar'), 'match' => 'ventas', 'permiso' => 'ventas.ver', 'spa' => true],
                 ],
             ],
             [
@@ -119,46 +121,46 @@ final class MenuNavegacion
                 'id' => 'productos',
                 'label' => 'Productos',
                 'actions' => [
-                    ['label' => 'Ver productos', 'url' => url('/productos'), 'match' => 'productos*', 'permiso' => 'productos.ver'],
-                    ['label' => 'Nuevo producto', 'url' => url('/productos') . '#nuevo', 'match' => 'productos/nuevo*', 'permiso' => 'productos.crear'],
+                    ['label' => 'Ver productos', 'url' => url('/productos'), 'match' => 'productos*', 'permiso' => 'productos.ver', 'spa' => true],
+                    ['label' => 'Nuevo producto', 'url' => url('/productos') . '?nuevo=1', 'match' => 'productos/nuevo*', 'permiso' => 'productos.crear', 'spa' => true],
                 ],
             ],
             [
                 'id' => 'stock',
                 'label' => 'Stock',
                 'actions' => [
-                    ['label' => 'Ver stock', 'url' => url('/stock'), 'match' => 'stock*', 'permiso' => 'stock.ver'],
-                    ['label' => 'Nuevo stock', 'url' => url('/stock') . '#nuevo', 'match' => 'stock/nuevo*', 'permiso' => 'stock.crear'],
+                    ['label' => 'Ver stock', 'url' => url('/stock'), 'match' => 'stock*', 'permiso' => 'stock.ver', 'spa' => true],
+                    ['label' => 'Nuevo stock', 'url' => url('/stock') . '?nuevo=1', 'match' => 'stock/nuevo*', 'permiso' => 'stock.crear', 'spa' => true],
                 ],
             ],
             [
                 'id' => 'cuentas-corrientes',
                 'label' => 'Cuentas Corrientes',
                 'actions' => [
-                    ['label' => 'Ver cuentas', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes', 'permiso' => 'cuentascorrientes.ver'],
-                    ['label' => 'Recibos', 'url' => route('cuentas-corrientes.recibos'), 'match' => 'cuentas-corrientes/recibos*', 'permiso' => 'cuentascorrientes.ver', 'funcionalidad' => 'recibos'],
+                    ['label' => 'Ver cuentas', 'url' => url('/cuentas-corrientes'), 'match' => 'cuentas-corrientes', 'permiso' => 'cuentascorrientes.ver', 'spa' => true],
+                    ['label' => 'Recibos', 'url' => route('cuentas-corrientes.recibos'), 'match' => 'cuentas-corrientes/recibos*', 'permiso' => 'cuentascorrientes.ver', 'funcionalidad' => 'recibos', 'spa' => true],
                 ],
             ],
             [
                 'id' => 'presupuestos',
                 'label' => 'Presupuestos',
                 'actions' => [
-                    ['label' => 'Consultar presupuestos', 'url' => url('/presupuestos'), 'match' => 'presupuestos*', 'permiso' => 'presupuestos.ver'],
+                    ['label' => 'Consultar presupuestos', 'url' => url('/presupuestos'), 'match' => 'presupuestos*', 'permiso' => 'presupuestos.ver', 'spa' => true],
                 ],
             ],
             [
                 'id' => 'importar-exportar',
                 'label' => 'Exportaciones',
                 'actions' => [
-                    ['label' => 'Centro de reportes', 'url' => url('/exportaciones'), 'match' => 'exportaciones*', 'permiso' => 'exportaciones.ver'],
-                    ['label' => 'Importaciones', 'url' => url('/exportaciones'), 'match' => 'importaciones*', 'permiso' => 'importaciones.ver', 'funcionalidad' => ['importaciones', 'exportaciones']],
+                    ['label' => 'Centro de reportes', 'url' => url('/exportaciones'), 'match' => 'exportaciones*', 'permiso' => 'exportaciones.ver', 'spa' => true],
+                    ['label' => 'Importaciones', 'url' => url('/exportaciones'), 'match' => 'importaciones*', 'permiso' => 'importaciones.ver', 'funcionalidad' => ['importaciones', 'exportaciones'], 'spa' => true],
                 ],
             ],
             [
                 'id' => 'estadisticas',
                 'label' => 'Estadísticas',
                 'actions' => [
-                    ['label' => 'Análisis comercial', 'url' => route('estadisticas.index'), 'match' => 'estadisticas*', 'permiso' => 'estadisticas.ver'],
+                    ['label' => 'Análisis comercial', 'url' => route('estadisticas.index'), 'match' => 'estadisticas*', 'permiso' => 'estadisticas.ver', 'spa' => true],
                 ],
             ],
             [
@@ -168,10 +170,9 @@ final class MenuNavegacion
                     [
                         'label' => 'Negocio',
                         'actions' => [
-                            ['label' => 'Funcionalidades', 'url' => route('configuracion.funcionalidades.index'), 'match' => 'configuracion/funcionalidades*', 'permiso' => null, 'solo_sistema' => true, 'spa' => true],
                             ['label' => 'Acceso', 'url' => route('configuracion.acceso.index'), 'match' => 'configuracion/acceso*', 'permiso' => null, 'solo_sistema' => true, 'acceso_local' => true, 'spa' => true],
-                            ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'permiso' => 'usuarios.ver'],
-                            ['label' => 'Datos del negocio', 'url' => url('/configuracion/ventas'), 'match' => 'configuracion/ventas*', 'permiso' => 'configuracion.negocio'],
+                            ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'permiso' => 'usuarios.ver', 'spa' => true],
+                            ['label' => 'Datos del negocio', 'url' => url('/configuracion/ventas'), 'match' => 'configuracion/ventas*', 'permiso' => 'configuracion.negocio', 'spa' => true],
                             ['label' => 'Monedas', 'url' => url('/configuracion/monedas'), 'match' => 'configuracion/monedas*', 'permiso' => 'configuracion.monedas', 'spa' => true],
                         ],
                     ],
@@ -190,20 +191,23 @@ final class MenuNavegacion
                 'id' => 'reparaciones',
                 'label' => 'Reparaciones',
                 'actions' => [
-                    ['label' => 'Nueva reparacion', 'url' => url('/reparaciones') . '#nuevo', 'match' => 'reparaciones/nueva*', 'permiso' => 'reparaciones.crear'],
-                    ['label' => 'Ver reparaciones', 'url' => url('/reparaciones'), 'match' => 'reparaciones*', 'permiso' => 'reparaciones.ver'],
-                    ['label' => 'Pendientes', 'url' => url('/reparaciones?estado=PENDIENTE'), 'match' => 'reparaciones/pendientes*', 'permiso' => 'reparaciones.ver'],
-                    ['label' => 'Terminadas', 'url' => url('/reparaciones?estado=ENTREGADO'), 'match' => 'reparaciones/terminadas*', 'permiso' => 'reparaciones.ver'],
+                    ['label' => 'Nueva reparacion', 'url' => url('/reparaciones') . '?nuevo=1', 'match' => 'reparaciones/nueva*', 'permiso' => 'reparaciones.crear', 'spa' => true],
+                    ['label' => 'Ver reparaciones', 'url' => url('/reparaciones'), 'match' => 'reparaciones', 'permiso' => 'reparaciones.ver', 'spa' => true],
+                    ['label' => 'Pendientes', 'url' => url('/reparaciones?estado=PENDIENTE'), 'match' => 'reparaciones/pendientes*', 'permiso' => 'reparaciones.ver', 'spa' => true],
+                    ['label' => 'Terminadas', 'url' => url('/reparaciones?estado=TERMINADAS'), 'match' => 'reparaciones/terminadas*', 'permiso' => 'reparaciones.ver', 'spa' => true],
                 ],
             ],
             [
                 'id' => 'configuracion-reparaciones',
-                'label' => 'Configuracion',
+                'label' => 'Configuración',
                 'groups' => [
                     [
                         'label' => 'Negocio',
                         'actions' => [
-                            ['label' => 'Datos del negocio', 'url' => url('/reparaciones/configuracion'), 'match' => 'reparaciones/configuracion*', 'permiso' => 'reparaciones.configuracion'],
+                            // Comunes (ARQ-010): Reparaciones instalado solo también administra usuarios y acceso.
+                            ['label' => 'Usuarios', 'url' => url('/usuarios'), 'match' => 'usuarios*', 'permiso' => 'usuarios.ver', 'spa' => true],
+                            ['label' => 'Acceso', 'url' => route('configuracion.acceso.index'), 'match' => 'configuracion/acceso*', 'permiso' => null, 'solo_sistema' => true, 'acceso_local' => true, 'spa' => true],
+                            ['label' => 'Datos del negocio', 'url' => url('/reparaciones/configuracion'), 'match' => 'reparaciones/configuracion*', 'permiso' => 'reparaciones.configuracion', 'spa' => true],
                         ],
                     ],
                 ],
@@ -223,8 +227,8 @@ final class MenuNavegacion
                 [
                     'label' => 'Herramientas del sistema',
                     'actions' => [
-                        ['label' => 'Diagnostico', 'url' => url('/sistema/diagnostico'), 'match' => 'sistema/diagnostico*', 'permiso' => 'configuracion.ver'],
-                        ['label' => 'Backups', 'url' => url('/backups'), 'match' => 'backups*', 'permiso' => 'backups.ver'],
+                        ['label' => 'Diagnostico', 'url' => url('/sistema/diagnostico'), 'match' => 'sistema/diagnostico*', 'permiso' => 'configuracion.ver', 'spa' => true],
+                        ['label' => 'Backups', 'url' => url('/backups'), 'match' => 'backups*', 'permiso' => 'backups.ver', 'spa' => true],
                     ],
                 ],
             ],

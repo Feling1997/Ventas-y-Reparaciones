@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Presupuestos\Infrastructure;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -149,13 +150,13 @@ final class MySQLPresupuestoRepository implements PresupuestoRepository
 
         if ($buscarLimpio !== '') {
             $where = 'WHERE (
-                CAST(p.id AS CHAR) LIKE ? OR c.nombre LIKE ? OR EXISTS (
+                CAST(p.id AS CHAR) LIKE ? OR CONCAT(\' \', c.nombre) LIKE ? OR EXISTS (
                     SELECT 1 FROM detalle_presupuesto dp_busqueda
-                    WHERE dp_busqueda.id_presupuesto = p.id AND dp_busqueda.producto_nombre LIKE ?
+                    WHERE dp_busqueda.id_presupuesto = p.id AND CONCAT(\' \', dp_busqueda.producto_nombre) LIKE ?
                 )
             )';
-            $coincidencia = '%'.$buscarLimpio.'%';
-            $parametros = [$coincidencia, $coincidencia, $coincidencia];
+            $coincidencia = Busqueda::patronSql($buscarLimpio);
+            $parametros = [$buscarLimpio.'%', $coincidencia, $coincidencia];
         }
 
         $statement = $this->pdo->prepare(

@@ -47,7 +47,10 @@ final class BaseVisualTailwindTest extends TestCase
             $this->assertStringNotContainsString('adminlte', $contenido, $archivo);
             $this->assertStringNotContainsString('bootstrap', $contenido, $archivo);
             $this->assertStringNotContainsString('<script', $contenido, $archivo);
-            $this->assertStringNotContainsString('x-data', $contenido, $archivo);
+            if ($archivo !== 'src/Core/UI/Views/layouts/base.blade.php') {
+                // El layout base usa atributos de Alpine solo para el foco (UI-025, DEC-2026-11-30-01).
+                $this->assertStringNotContainsString('x-data', $contenido, $archivo);
+            }
         }
 
         foreach (['base', 'invitado'] as $layout) {
@@ -88,6 +91,76 @@ final class BaseVisualTailwindTest extends TestCase
         $this->assertStringContainsString('aria-invalid="true"', $html);
         $this->assertStringContainsString('aria-describedby="campo-correo-error"', $html);
         $this->assertStringContainsString('No es válido.', $html);
+    }
+
+    /** Pedido del 2026-11-30: obligatorio en rojo debajo del campo, sin globos del navegador ni avisos flotantes. */
+    public function test_el_campo_obligatorio_se_marca_sin_globo_del_navegador(): void
+    {
+        $html = Blade::render('<x-ui.campo etiqueta="Nombre" nombre="nombre" obligatorio error="Completá este campo." />');
+
+        $this->assertStringContainsString('aria-required="true"', $html);
+        $this->assertStringContainsString('text-peligro-600', $html);
+        $this->assertStringContainsString('Completá este campo.', $html);
+        $this->assertStringContainsString('ring-peligro-600', $html);
+        $this->assertDoesNotMatchRegularExpression('/\srequired[\s>=]/', $html);
+        $this->assertSame('Completá este campo.', __('validation.required', ['attribute' => 'nombre']));
+    }
+
+    /** UI-025: el layout base pone el foco y la impresión directa usa un marco invisible. */
+    public function test_foco_e_impresion_directa(): void
+    {
+        $base = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/base.blade.php'));
+        $this->assertStringContainsString('x-on:enfocar.window', $base);
+        $this->assertStringContainsString("Livewire.hook('morph.added'", $base);
+        $this->assertStringContainsString('noValidate = true', $base);
+
+        $marco = Blade::render('<x-ui.imprimir url="/ventas/1/imprimir?auto_print=1" />');
+        $this->assertStringContainsString('<iframe', $marco);
+        $this->assertStringContainsString('src="/ventas/1/imprimir?auto_print=1"', $marco);
+        $this->assertSame('', trim(Blade::render('<x-ui.imprimir />')));
+
+        $modal = Blade::render('<x-ui.modal :abierto="true" titulo="Confirmar" cerrar="cerrar">Texto</x-ui.modal>');
+        $this->assertStringContainsString('wire:keydown.escape="cerrar"', $modal);
+    }
+
+    /** UI-036: solo lo que se abre desde el menú lateral va en la página; el resto de las cargas va en ventana flotante. */
+    public function test_formularios_flotantes_salvo_los_del_menu_lateral(): void
+    {
+        $flotante = Blade::render('<x-ui.formulario :abierto="true" titulo="Editar cliente" cerrar="cerrar">Campos</x-ui.formulario>');
+        $enPagina = Blade::render('<x-ui.formulario :abierto="true" :en-pagina="true" titulo="Nuevo cliente" cerrar="cerrar">Campos</x-ui.formulario>');
+        $cerrado = Blade::render('<x-ui.formulario :abierto="false" titulo="Nuevo cliente" cerrar="cerrar">Campos</x-ui.formulario>');
+
+        $this->assertStringContainsString('role="dialog"', $flotante);
+        $this->assertStringContainsString('data-formulario', $flotante);
+        $this->assertStringContainsString('wire:keydown.escape="cerrar"', $flotante);
+        $this->assertStringContainsString('data-formulario', $enPagina);
+        $this->assertStringContainsString('wire:keydown.escape="cerrar"', $enPagina);
+        $this->assertStringNotContainsString('role="dialog"', $enPagina);
+        $this->assertStringNotContainsString('fixed', $enPagina);
+        $this->assertStringNotContainsString('data-formulario', $cerrado);
+
+        // UI-037: en la página el título va a la barra de arriba y no se repite adentro.
+        // Un solo título: las pantallas con tituloPropio no muestran el general (nada de «Nueva reparaciónReparaciones»).
+        $this->assertStringNotContainsString('<h2', $enPagina);
+        $base = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/base.blade.php'));
+        $this->assertStringContainsString('id="titulo-pantalla"', $base);
+        $this->assertStringContainsString("@unless (\$tituloPropio ?? false)", $base);
+        $reparaciones = (string) file_get_contents(base_path('src/Reparaciones/UI/Views/livewire/reparaciones.blade.php'));
+        $this->assertStringNotContainsString('← Reparaciones', $reparaciones);
+        foreach (['Clientes/UI/Livewire/GestionClientes', 'Monedas/UI/Livewire/GestionMonedas', 'Reparaciones/UI/Livewire/Reparaciones', 'Usuarios/UI/Livewire/GestionUsuarios', 'Productos/UI/Livewire/Productos', 'Stock/UI/Livewire/Stock'] as $componente) {
+            $this->assertStringContainsString("'tituloPropio' => true", (string) file_get_contents(base_path('src/' . $componente . '.php')), $componente);
+        }
+        foreach (['Clientes/UI/Views/livewire/gestion-clientes', 'Monedas/UI/Views/livewire/gestion-monedas', 'Reparaciones/UI/Views/livewire/reparaciones', 'Usuarios/UI/Views/livewire/gestion-usuarios', 'Productos/UI/Views/livewire/productos', 'Stock/UI/Views/livewire/stock'] as $vista) {
+            $this->assertSame(1, substr_count((string) file_get_contents(base_path('src/' . $vista . '.blade.php')), '<x-ui.titulo-pantalla>'), $vista);
+        }
+
+        foreach (['Clientes/UI/Views/livewire/gestion-clientes', 'Productos/UI/Views/livewire/productos', 'Stock/UI/Views/livewire/stock', 'Usuarios/UI/Views/livewire/gestion-usuarios'] as $vista) {
+            $contenido = (string) file_get_contents(base_path('src/' . $vista . '.blade.php'));
+            $this->assertStringContainsString(':en-pagina="$editandoId === null"', $contenido, $vista);
+        }
+
+        $nuevaVenta = (string) file_get_contents(base_path('src/Ventas/UI/Views/livewire/nueva-venta.blade.php'));
+        $this->assertMatchesRegularExpression('/role="dialog"[^>]*aria-labelledby="titulo-buscador"/', $nuevaVenta);
     }
 
     public function test_tarjeta_tabla_modal_y_aviso_renderizan(): void

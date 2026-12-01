@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /*
  * Rutas de la UI de Configuración (UI-009), con los mismos URI, nombres y middleware que las pantallas anteriores.
- * Configuración › Datos del negocio (/configuracion/ventas) sigue en routes/web.php hasta su migración.
+ * Configuración › Datos del negocio (UI-012) también aquí; la imagen (configuracion.ventas.imagen) sigue en routes/web.php
+ * con ConfiguracionController porque la usan los comprobantes.
  */
 
 use Illuminate\Support\Facades\Route;
@@ -22,4 +23,7 @@ Route::middleware([VerificarAutenticacionSistema::class, VerificarPermisoRutaSis
     Route::livewire('/configuracion', 'configuracion::financiacion')
         ->middleware(VerificarPermisoSistema::class . ':configuracion.monedas')
         ->name('configuracion.index');
+    Route::livewire('/configuracion/ventas', 'configuracion::datos-negocio')
+        ->middleware(VerificarPermisoSistema::class . ':configuracion.negocio')
+        ->name('configuracion.ventas');
 });

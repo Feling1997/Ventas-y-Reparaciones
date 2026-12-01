@@ -23,6 +23,13 @@ Pregunta abierta: agrupar Productos, Stock, ListasPrecios y UnidadesMedida como 
 | [DEC-2026-11-26-04](DEC-2026-11-26-04.md) | Livewire 4 en todo el sistema y sin JavaScript propio | confirmada |
 | [DEC-2026-11-27-01](DEC-2026-11-27-01.md) | Navegación sin recarga: todo el sistema como aplicación Livewire de una sola página (`wire:navigate`) | confirmada |
 | [DEC-2026-11-27-02](DEC-2026-11-27-02.md) | Pantallas livianas: estado mínimo, listados paginados en el servidor, componentes chicos y carga diferida | confirmada |
+| [DEC-2026-11-30-01](DEC-2026-11-30-01.md) | Excepción chica a «sin JavaScript propio»: atributos de Alpine solo para teclado y foco | confirmada |
+| [DEC-2026-11-30-02](DEC-2026-11-30-02.md) | Ventas y Reparaciones: dos sistemas enlazados en una sola base, instalables por separado | confirmada |
+| [DEC-2026-11-30-03](DEC-2026-11-30-03.md) | El programador (rol Técnico del sistema) tiene todos los permisos y nadie se los puede quitar | confirmada |
+| [DEC-2026-11-30-04](DEC-2026-11-30-04.md) | Impresión directa al terminar, obligatorios en rojo sin avisos flotantes y foco en todo el sistema | confirmada |
+| [DEC-2026-11-30-05](DEC-2026-11-30-05.md) | Pantallas comunes dentro de cada sistema, configuración de Reparaciones sin monedas y Diagnóstico/Backups sin detalle técnico | confirmada |
+| [DEC-2026-12-01-01](DEC-2026-12-01-01.md) | Ventanas flotantes salvo lo del menú lateral, alertas con número, un solo título y buscadores por comienzo de palabra | confirmada |
+| [DEC-2026-12-01-02](DEC-2026-12-01-02.md) | Sistema lo más liviano posible: respuestas comprimidas, tope de peso por pantalla, sin consultas de estructura en cada carga y OPcache | confirmada |
 
 ## Historial del kit
 

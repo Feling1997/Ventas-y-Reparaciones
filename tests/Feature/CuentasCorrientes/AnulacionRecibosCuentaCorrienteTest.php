@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\CuentasCorrientes;
 
-use Ventas\CuentasCorrientes\UI\Http\Controllers\CuentasCorrientesController;
-use Illuminate\Http\Request;
+use Livewire\Livewire;
+use Ventas\CuentasCorrientes\UI\Livewire\Recibos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -197,6 +197,7 @@ final class AnulacionRecibosCuentaCorrienteTest extends TestCase
 
     public function test_listado_ajax_usa_snapshot_y_formato_venta_numero(): void
     {
+        // UI-019: el listado de recibos es Livewire; se comprueba lo que dibuja con la sesión de Sistema.
         [$idCuenta, $idCuota, $idVenta] = $this->crearCuentaConCuota('USD', '100');
         $pago = $this->repository()->registrarPago(
             $idCuenta,
@@ -205,42 +206,36 @@ final class AnulacionRecibosCuentaCorrienteTest extends TestCase
             'Recibo listado USD',
             $this->idUsuario()
         );
-        $request = Request::create(
-            '/cuentas-corrientes/recibos?q='.(int) $pago['id_recibo'].'&sort=numero&direction=asc',
-            'GET'
-        );
-        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
-        $request->setLaravelSession(app('session')->driver());
-        app()->instance('request', $request);
-        /** @var Container $container */
-        $container = app(Container::class);
-        $response = (new CuentasCorrientesController)->recibos($request, $container);
-        $contenido = html_entity_decode((string) $response->getContent());
+        app(\Ventas\Usuarios\Application\InicializarRbacSistema::class)->ejecutar();
+        $sistema = (int) DB::connection('sistema_core')->table('usuarios')->where('usuario', 'sistema')->value('id');
+        session(['usuario_logueado' => ['id' => $sistema, 'usuario' => 'sistema']]);
 
-        self::assertStringContainsString('Nº '.$idVenta, $contenido);
-        self::assertStringNotContainsString('Venta Nº '.$idVenta, $contenido);
-        self::assertStringContainsString('USD', $contenido);
-        self::assertStringContainsString('Vigente', $contenido);
-        self::assertStringContainsString('data-comprobante-url', $contenido);
-        self::assertStringContainsString('data-imprimir-recibo', $contenido);
-        self::assertStringContainsString('data-anular-recibo', $contenido);
-        self::assertStringNotContainsString('<html', strtolower($contenido));
+        Livewire::test(Recibos::class)
+            ->set('q', (string) (int) $pago['id_recibo'])
+            ->set('sort', 'numero')
+            ->assertSee('Nº '.$idVenta)
+            ->assertDontSee('Venta Nº '.$idVenta)
+            ->assertSee('USD')
+            ->assertSee('Vigente')
+            ->assertSeeHtml('imprimirRecibo('.(int) $pago['id_recibo'].')')
+            ->assertSee('Anular')
+            ->call('pedirAnular', (int) $pago['id_recibo'], $idVenta)
+            ->assertSet('anulandoId', (int) $pago['id_recibo']);
     }
 
     public function test_menu_y_operacion_no_utilizan_eliminacion_fisica(): void
     {
-        $layout = (string) file_get_contents(base_path('src/Core/UI/Views/layouts/app.blade.php'));
+        $layout = (string) file_get_contents(base_path('src/Core/UI/Navegacion/MenuNavegacion.php'));
         $repository = (string) file_get_contents(
             base_path('src/CuentasCorrientes/Infrastructure/MySQLCuentaCorrienteRepository.php')
         );
         $rutaListado = Route::getRoutes()->getByName('cuentas-corrientes.recibos');
-        $rutaAnulacion = Route::getRoutes()->getByName('cuentas-corrientes.recibos.anular');
 
         self::assertStringNotContainsString("['label' => 'Alertas', 'url' => url('/stock')", $layout);
         self::assertStringContainsString("['label' => 'Recibos'", $layout);
         self::assertStringNotContainsString('DELETE FROM cuentas_corrientes_recibos', strtoupper($repository));
         self::assertSame(['GET', 'HEAD'], $rutaListado?->methods());
-        self::assertSame(['PATCH'], $rutaAnulacion?->methods());
+        self::assertNull(Route::getRoutes()->getByName('cuentas-corrientes.recibos.anular'));
     }
 
     private function repository(): MySQLCuentaCorrienteRepository

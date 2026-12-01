@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Ventas\Productos\Infrastructure;
 
+use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
+use Ventas\Core\Infrastructure\Persistence\Mysql\ConTransaccionesPropias;
 use Ventas\Productos\Domain\Servicios\NombreBaseProductoStock;
 use Ventas\Productos\Domain\Entidades\Producto;
 use Ventas\Productos\Domain\Repositorios\ProductoRepository;
 
 final class MySQLProductoRepository implements ProductoRepository
 {
+    use ConTransaccionesPropias;
+
     public function __construct(private readonly PDO $pdo) {}
 
     public function listar(): array
@@ -414,7 +418,7 @@ final class MySQLProductoRepository implements ProductoRepository
             $transaccionPropia = ! $this->pdo->inTransaction();
 
             if ($transaccionPropia) {
-                $this->pdo->beginTransaction();
+                $this->iniciarTransaccion();
             } else {
                 $this->pdo->exec('SAVEPOINT actualizar_producto');
                 $savepoint = true;
@@ -470,13 +474,13 @@ final class MySQLProductoRepository implements ProductoRepository
 
             if ($ok) {
                 if ($transaccionPropia) {
-                    $this->pdo->commit();
+                    $this->confirmarTransaccion();
                 } elseif ($savepoint) {
                     $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
                 }
             } else {
                 if ($transaccionPropia) {
-                    $this->pdo->rollBack();
+                    $this->revertirTransaccion();
                 } elseif ($savepoint) {
                     $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_producto');
                     $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
@@ -484,15 +488,13 @@ final class MySQLProductoRepository implements ProductoRepository
             }
         } catch (\Throwable $e) {
             if ($transaccionPropia && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                $this->revertirTransaccion();
             } elseif ($savepoint && $this->pdo->inTransaction()) {
                 $this->pdo->exec('ROLLBACK TO SAVEPOINT actualizar_producto');
                 $this->pdo->exec('RELEASE SAVEPOINT actualizar_producto');
             }
 
-            if (function_exists('registrar_log')) {
-                \registrar_log('Producto::actualizar', $e->getMessage());
-            }
+            $this->registrarError('Producto::actualizar', $e->getMessage());
             $ok = false;
         }
 
@@ -556,7 +558,7 @@ final class MySQLProductoRepository implements ProductoRepository
 
         if (! $this->tieneHistorialAsociado($id)) {
             try {
-                $this->pdo->beginTransaction();
+                $this->iniciarTransaccion();
                 $statementProducto = $this->pdo->prepare(
                     'SELECT p.id_stock, s.tipo_stock
                      FROM productos p
@@ -588,13 +590,13 @@ final class MySQLProductoRepository implements ProductoRepository
                     }
                 }
 
-                $this->pdo->commit();
+                $this->confirmarTransaccion();
             } catch (\Throwable $e) {
                 if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
+                    $this->revertirTransaccion();
                 }
 
-                registrar_log('Producto::eliminar', $e->getMessage());
+                $this->registrarError('Producto::eliminar', $e->getMessage());
                 $eliminado = false;
             }
         }
@@ -612,7 +614,7 @@ final class MySQLProductoRepository implements ProductoRepository
         $eliminados = 0;
 
         try {
-            $this->pdo->beginTransaction();
+            $this->iniciarTransaccion();
             $statement = $this->pdo->prepare(
                 'SELECT p.id, p.id_stock
                  FROM productos p
@@ -654,10 +656,10 @@ final class MySQLProductoRepository implements ProductoRepository
                 }
             }
 
-            $this->pdo->commit();
+            $this->confirmarTransaccion();
         } catch (\Throwable) {
             if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                $this->revertirTransaccion();
             }
 
             $eliminados = 0;
@@ -711,7 +713,7 @@ final class MySQLProductoRepository implements ProductoRepository
                  LEFT JOIN stock s ON s.id = p.id_stock
                  LEFT JOIN unidades_medida um ON um.abreviatura COLLATE utf8mb4_unicode_ci = s.unidad COLLATE utf8mb4_unicode_ci
                  LEFT JOIN producto_precios pp ON pp.id_producto = p.id
-                 WHERE p.activo = 1 AND (p.nombre LIKE ? OR p.cod_barras LIKE ?)
+                 WHERE p.activo = 1 AND (CONCAT(\' \', p.nombre) LIKE ? OR p.cod_barras LIKE ?)
                  GROUP BY p.id, p.nombre, p.cod_barras, p.precio_final, p.factor_conversion, p.id_stock, p.id_asociado, s.unidad, s.tipo_stock, s.cantidad, um.decimales
                  ORDER BY p.nombre ASC
                  LIMIT '.$limite
@@ -731,9 +733,8 @@ final class MySQLProductoRepository implements ProductoRepository
         }
 
         if ($texto !== '' && ! $soloCodigo) {
-            $like = '%'.$texto.'%';
-            $parametros[] = $like;
-            $parametros[] = $like;
+            $parametros[] = Busqueda::patronSql($texto);
+            $parametros[] = $texto.'%';
         }
 
         return $parametros;

@@ -227,7 +227,7 @@ final class HerramientasSistemaTest extends TestCase
     public function test_rutas_protegidas_y_mutaciones_exigen_permiso_existente(): void
     {
         $rutas = app('router')->getRoutes();
-        foreach (['backups.index', 'backups.crear', 'backups.descargar', 'backups.eliminar', 'backups.configuracion.guardar', 'sistema.diagnostico'] as $nombre) {
+        foreach (['backups.index', 'backups.descargar', 'sistema.diagnostico'] as $nombre) {
             self::assertContains(\Ventas\Auth\UI\Http\Middleware\VerificarAutenticacionSistema::class, $rutas->getByName($nombre)->gatherMiddleware());
         }
         $ref = new ReflectionClass(\Ventas\Permisos\UI\Http\Middleware\VerificarPermisoRutaSistema::class);
@@ -238,15 +238,18 @@ final class HerramientasSistemaTest extends TestCase
 
     public function test_vistas_utf8_sin_json_principal_y_feedback_unico(): void
     {
-        $diagnostico = file_get_contents(base_path('src/Sistema/UI/Views/diagnostico.blade.php'));
-        $backups = file_get_contents(base_path('src/Backups/UI/Views/index.blade.php'));
+        // UI-013 y UI-015: Diagnóstico y Backups en Livewire, sin JavaScript propio; eliminar pide confirmación en un modal.
+        // UI-031: sin detalle técnico ni textos largos (sin <details>, <pre> ni manifiestos).
+        $diagnostico = file_get_contents(base_path('src/Sistema/UI/Views/livewire/diagnostico.blade.php'));
+        $backups = file_get_contents(base_path('src/Backups/UI/Views/livewire/backups.blade.php'));
         self::assertStringContainsString('Diagnóstico del sistema', $diagnostico);
-        self::assertStringContainsString('Incidentes históricos', $diagnostico);
-        self::assertLessThan(strpos($diagnostico, '<pre'), strpos($diagnostico, '<details'));
+        self::assertStringContainsString('Últimos incidentes', $diagnostico);
+        self::assertStringNotContainsString('<details', $diagnostico . $backups);
+        self::assertStringNotContainsString('<pre', $diagnostico . $backups);
+        self::assertStringNotContainsString('manifiesto', $backups);
         self::assertDoesNotMatchRegularExpression('/Ã|Â|SQLite de Reparaciones/', $diagnostico . $backups);
-        self::assertStringContainsString('window.operacionesERP.solicitar', $backups);
-        self::assertStringNotContainsString('setInterval', $backups);
-        self::assertStringContainsString('window.confirm', $backups);
+        self::assertStringNotContainsString('<script', $diagnostico . $backups);
+        self::assertStringContainsString('¿Eliminar este backup? No se puede deshacer.', $backups);
     }
 
     public function test_backup_real_controlado_solo_lectura(): void

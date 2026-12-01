@@ -110,7 +110,7 @@ final class GestionContactos extends Component
             } elseif (app(ActualizarContacto::class)->ejecutar($id, $datos) === null) {
                 throw new DomainException('El contacto ya no existe.');
             }
-        }, $id === null ? 'Contacto creado.' : 'Contacto actualizado.');
+        }, $id === null ? 'Contacto creado.' : 'Contacto actualizado.', campoError: 'general');
 
         if ($guardado) {
             $this->panelAbierto = false;
