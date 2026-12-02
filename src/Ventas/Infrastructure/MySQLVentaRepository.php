@@ -20,6 +20,9 @@ use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
 final class MySQLVentaRepository implements VentaRepository
 {
+    /** Límite que usa ConsultarVentas para pedir todas las filas (su SIN_LIMITE). */
+    private const TODAS = 1000000;
+
     public function __construct(
         private readonly PDO $pdo,
         private ?CuentaCorrienteSaldoFavorClienteRepository $saldoFavorClienteRepository = null,
@@ -321,7 +324,8 @@ final class MySQLVentaRepository implements VentaRepository
         $statementTotal->execute($parametros);
         $filaTotal = $statementTotal->fetch();
         $total = is_array($filaTotal) ? (int) ($filaTotal['total'] ?? 0) : 0;
-        $limite = max(1, min(100, $limite));
+        // Sin tope solo para la lista completa que pide la búsqueda por letra (UI-041); el resto, hasta 100 filas.
+        $limite = $limite >= self::TODAS ? $limite : max(1, min(100, $limite));
         $offset = max(0, $offset);
         $orden = $this->ordenVentasSql(
             (string) ($filtros['sort'] ?? 'fecha'),
@@ -767,27 +771,6 @@ final class MySQLVentaRepository implements VentaRepository
             } catch (\Throwable) {
                 $ok = false;
             }
-        }
-
-        return $ok;
-    }
-
-    public function inicializarEsquema(): bool
-    {
-        $ok = false;
-
-        try {
-            $statement = $this->pdo->prepare('SHOW COLUMNS FROM detalle_venta LIKE ?');
-            $statement->execute(['costo_unit']);
-            $existe = (bool) $statement->fetch();
-
-            if (! $existe) {
-                $this->pdo->exec('ALTER TABLE detalle_venta ADD COLUMN costo_unit DECIMAL(14,2) NOT NULL DEFAULT 0 AFTER precio_unit');
-            }
-
-            $ok = true;
-        } catch (\Throwable) {
-            $ok = false;
         }
 
         return $ok;

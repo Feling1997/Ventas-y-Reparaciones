@@ -56,7 +56,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno en esta tarea; UI-003 migra cada pantalla siguiendo la convención de docs/arquitectura/README.md
 - **Evidencia actual:** tomada el 2026-11-27 a pedido del usuario (reserva y liberación a mano en el plan); piloto Monedas según INI-002 sección 8. UiServiceProvider (app/Providers, ya en bootstrap/providers.php) registra por cada contexto de su lista pública CONTEXTOS las vistas (loadViewsFrom), el namespace Livewire (Livewire::addNamespace con classNamespace Ventas\<Contexto>\UI\Livewire) y, si existe, src/<Contexto>/UI/rutas.php dentro del grupo web (salvo rutas en caché). Se quitaron los registros sueltos con Livewire::component: core::aviso-global, monedas::editar-nombre-moneda y sistema::prueba-livewire se resuelven por namespace, y los layouts, la muestra, la prueba de Livewire y sus pruebas usan esa sintaxis. Piloto: página Livewire Ventas\Monedas\UI\Livewire\Nombres (monedas::nombres, extiende core::layouts.base con title) en src/Monedas/UI/rutas.php con Route::livewire('/configuracion/monedas/nombres') nombre monedas.nombres y middleware de autenticación y permiso configuracion.monedas; compone <livewire:monedas::editar-nombre-moneda />. core::layouts.base acepta $title de las páginas Livewire. Convención documentada en docs/arquitectura/README.md (sección Convención de UI por contexto). Pruebas: tests/Feature/UI/RegistroUiPorContextoTest.php (namespaces de los 19 contextos, resolución por prefijo, página piloto con Livewire::test y assertSeeLivewire, ruta cargada desde el contexto, sin rutas duplicadas por método y URI, Domain/Application sin Livewire). php artisan test: 352 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-002.txt). php artisan route:list: 161 rutas, sin duplicados, GET|HEAD configuracion/monedas/nombres monedas.nombres con LivewirePageController (storage/logs/rutas-ui-002.txt). Recorrido en el navegador integrado el 2026-11-27: /configuracion/monedas/nombres carga con el layout Tailwind, título Nombres de monedas y Monedas marcado en el menú; al elegir Dólar se carga su nombre, la confirmación abre y Cancelar la cierra sin guardar; /interfaz/muestra, /sistema/livewire (contador 0 a 1) y /configuracion/monedas siguen funcionando. Las rutas y nombres existentes no cambiaron
 
-### [PENDIENTE] UI-003 — Migrar las pantallas de cada contexto a src/<Contexto>/UI con Tailwind
+### [HECHO] UI-003 — Migrar las pantallas de cada contexto a src/<Contexto>/UI con Tailwind
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-01, DEC-2026-11-26-03 y DEC-2026-11-26-04, mensajes del usuario del 2026-11-26
@@ -67,13 +67,12 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Invariantes:** mismo comportamiento funcional y mismos permisos; escrituras por casos de uso; sin JavaScript propio; un solo inicio y un solo final en el código tocado
 - **Contratos y archivos previstos:** src/<Contexto>/UI/**, eliminación de las vistas y controladores trasladados en resources/views/ y app/
 - **Criterios de aceptación:** por contexto, pantallas Livewire sin referencias a AdminLTE ni <script> propio, pruebas Livewire::test y del contexto en verde, revisión visual registrada con capturas y sin pérdida de acciones respecto del inventario de docs/feedback-operaciones.md
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** se ejecuta por contexto en tareas propias (UI-008 Monedas primero); INI-003 consolida el resto del plan
-- **Evidencia actual:** las pantallas actuales usan AdminLTE 4.10.0; sin migrar. Referencia visual del usuario del 2026-11-27 para Nueva venta (solo visual, no funcional): [captura](informes/referencias/nueva-venta-referencia.png) de otro sistema propio; menú lateral a la izquierda, al centro cliente, código de barras, cantidad, descuento, precio, stock y botón Agregar sobre la lista de artículos, y a la derecha un panel fijo de cobro con medios de pago (Efectivo, Tarjeta de débito, Transferencia, Dividir pago), monto recibido, Requiere factura, vuelto, totales (original, descuentos, total final) y los botones Vaciar venta (F2) y Cobrar (F1); la captura usa tema oscuro con selector Tema. Rehacerla con Tailwind y los componentes x-ui, mejorada
-
-### [EN_CURSO] UI-004 — Retirar AdminLTE 4
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-11-26
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** las pantallas actuales usan AdminLTE 4.10.0; sin migrar. Referencia visual del usuario del 2026-11-27 para Nueva venta (solo visual, no funcional): [captura](informes/referencias/nueva-venta-referencia.png) de otro sistema propio; menú lateral a la izquierda, al centro cliente, código de barras, cantidad, descuento, precio, stock y botón Agregar sobre la lista de artículos, y a la derecha un panel fijo de cobro con medios de pago (Efectivo, Tarjeta de débito, Transferencia, Dividir pago), monto recibido, Requiere factura, vuelto, totales (original, descuentos, total final) y los botones Vaciar venta (F2) y Cobrar (F1); la captura usa tema oscuro con selector Tema. Rehacerla con Tailwind y los componentes x-ui, mejorada 2026-12-01: hecha por contexto en UI-008 a UI-024 y UI-026 (todas HECHO). En app/ solo quedan Jobs, Models, Providers y Support; en resources/views solo welcome.blade.php (de Laravel) y vendor/pagination; las pantallas viven en src/<Contexto>/UI. Recorridas a 1920x950 las 27 pantallas de los dos sistemas sin estilos rotos (UI-042). Suite 431 pasadas, 0 fallas (storage/logs/pruebas-ui004.txt).
+### [HECHO] UI-004 — Retirar AdminLTE 4
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-01, mensaje del usuario del 2026-11-26; pedido del 2026-11-30 («sacar el de admin lte»)
@@ -86,10 +85,9 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** una búsqueda de adminlte en src/, app/, resources/ y public/ (excepto lo histórico) no devuelve resultados; npm run build y las pruebas en verde; recorrido visual de todas las pantallas sin estilos rotos
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-11-30
-- **Próximo paso:** borrar tools/adminlte4/, marcar docs/inicio-adminlte4.md como histórico y cerrar UI-003
-- **Evidencia actual:** 2026-11-30: con git rm se retiraron core::layouts.app, los componentes alerta-global, badge-tipo-stock, comprobante-flotante, impresion-directa, listado-ajax y tabla-encabezado-ordenable, public/js/operaciones-erp.js, public/js/inicio-*.js, public/css/inicio.css, public/vendor/adminlte4, tests/Js, StockController (alertas) y CuentasCorrientesController::vencidas con sus rutas. Login y acceso administrativo pasaron a core::layouts.invitado (sin Bootstrap CDN). encabezado-comercio-ventas se conserva (lo usan tickets, recibo y reportes). Suite: 388 pasadas, 0 fallas (storage/logs/pruebas-ui-026b.txt)
-
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-11-30: con git rm se retiraron core::layouts.app, los componentes alerta-global, badge-tipo-stock, comprobante-flotante, impresion-directa, listado-ajax y tabla-encabezado-ordenable, public/js/operaciones-erp.js, public/js/inicio-*.js, public/css/inicio.css, public/vendor/adminlte4, tests/Js, StockController (alertas) y CuentasCorrientesController::vencidas con sus rutas. Login y acceso administrativo pasaron a core::layouts.invitado (sin Bootstrap CDN). encabezado-comercio-ventas se conserva (lo usan tickets, recibo y reportes). Suite: 388 pasadas, 0 fallas (storage/logs/pruebas-ui-026b.txt) 2026-12-01: `git rm -r -f tools/adminlte4` (el usuario); docs/inicio-adminlte4.md marcado como histórico; `git grep -il adminlte -- src app resources public routes tests` solo devuelve comentarios que dicen «sin AdminLTE» y pruebas que verifican que no esté; UbicacionUiTest comprueba que no existen public/vendor/adminlte4 ni tools/adminlte4. Suite 431 pasadas, 0 fallas (storage/logs/pruebas-ui004.txt).
 ### [HECHO] UI-005 — Instalar y configurar Livewire 4
 
 - **Capa:** SOLICITADO
@@ -107,22 +105,22 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno en esta tarea; Livewire queda disponible para UI-002 (registro por contexto con Livewire::addNamespace) y UI-003
 - **Evidencia actual:** tomada el 2026-11-27 a pedido del usuario (reserva y liberación a mano en el plan: el agente no puede ejecutar roadmap.py ni comandos en la PC; el usuario ejecutó los comandos). composer require livewire/livewire instaló v4.4.10 (constraint ^4.4; la 4.2.0 quedó bloqueada por el aviso de seguridad PKSA-bgw4-5zmg-2njg) y composer show livewire/livewire informa * v4.4.10; composer.lock cambió solo con livewire/livewire. php artisan livewire:publish --config creó config/livewire.php (valores por defecto, sin ajustes). Componente de prueba Ventas\Sistema\UI\Livewire\PruebaLivewire con la vista sistema::livewire.prueba-livewire, registrado en UiServiceProvider con el alias sistema.prueba-livewire; pantalla /sistema/livewire (sistema.livewire, mismos middleware que el diagnóstico); @livewireStyles y @livewireScripts en core::layouts.app. Para cumplir InicioTest (todo script es un archivo local en public/) se publicó el JS de Livewire con php artisan livewire:publish --assets en public/vendor/livewire y se agregó vendor:publish --tag=livewire:assets a post-update-cmd de composer.json; es JavaScript de Livewire, no propio. Primera corrida: 331 pasadas y 1 falla (InicioTest, livewire.js no existía en public/); después de publicar los assets, php artisan test dio 332 pasadas, 1 omitida y 1 deprecación ya existentes, ninguna falla (storage/logs/pruebas-ui-005b.txt), incluida LivewireInstaladoTest (versión 4.x, render y acción, alias y recursos del layout). El usuario confirmó en el navegador que en /sistema/livewire el botón Sumar uno incrementa el contador sin recargar. Ningún .js propio agregado. Nota aparte: composer informó 39 avisos de seguridad en 10 paquetes ya instalados, fuera del alcance
 
-### [PENDIENTE] UI-006 — Eliminar el JavaScript propio
+### [HECHO] UI-006 — Eliminar el JavaScript propio
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-26-04, mensaje del usuario del 2026-11-26 17:49
 - **Contexto propietario:** UI compartida
 - **Dependencias:** UI-003
 - **Alcance:** retirar public/js/operaciones-erp.js, el contenido propio de resources/js/app.js y los bloques <script> de las vistas, ya reemplazados por Livewire
-- **Fuera de alcance:** el JavaScript que incluye Livewire; borrar documentación histórica
+- **Fuera de alcance:** el JavaScript que incluye Livewire; los atributos de Alpine para teclado y foco (DEC-2026-11-30-01); en los documentos imprimibles (ticket de venta, presupuesto, recibo, ticket de reparación y reporte) el window.print()/window.close() que abre el diálogo de impresión (DEC-2026-11-30-04, UI-032); borrar documentación histórica
 - **Invariantes:** ninguna pantalla depende del JavaScript eliminado; borrado confirmado por el usuario
-- **Contratos y archivos previstos:** public/js/, resources/js/app.js, vite.config.js (entrada JS), vistas
-- **Criterios de aceptación:** una búsqueda de <script y de archivos .js propios en src/, resources/ y public/ (excepto vendor/livewire y lo histórico) no devuelve resultados; npm run build y las pruebas en verde; recorrido de todas las pantallas sin errores en la consola
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** esperar el cierre de UI-003
-- **Evidencia actual:** existe JavaScript propio en public/js/operaciones-erp.js, resources/js/app.js y en vistas
+- **Contratos y archivos previstos:** resources/js/app.js y resources/views/welcome.blade.php (borrados), vite.config.js (sin entrada JS), src/Ventas/Application/NuevaVenta/RenderizarCarritoVenta.php (borrado, código viejo sin uso) y su registro en src/Ventas/Infrastructure/RegistroVentas.php, tests/Feature/UI/SinJavascriptPropioTest.php
+- **Criterios de aceptación:** SinJavascriptPropioTest (sin archivos .js propios ni entrada JS en Vite; ningún <script ni evento en línea fuera de los documentos imprimibles, y en ellos solo imprimir o cerrar); npm run build y las pruebas en verde; recorrido de todas las pantallas sin errores en la consola
+- **Responsable:** Claude — chat session_01P8yBwgW8stZ8NBLx5ar6JD
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-02: public/js/operaciones-erp.js ya no existía (UI-004). Búsqueda en todo el código (git grep, storage/logs/js-propio.txt): quedaban resources/js/app.js (vacío) y su entrada en Vite, welcome.blade.php (página de ejemplo de Laravel sin uso), RenderizarCarritoVenta (carrito viejo con onclick, sin uso) y los documentos imprimibles (excepción). Borrados con git rm; npm run build deja solo el CSS (79,8 KB → 62,4 KB: se fueron las clases que solo usaba welcome). Suite 434 pasadas, 0 fallas (pruebas-ui006.txt), incluida SinJavascriptPropioTest. Recorridas 25 pantallas de los dos sistemas en el navegador: cada una carga solo livewire.js y no hay errores en la consola.
 
 ### [HECHO] CAL-001 — Auditar un solo inicio y un solo final, y el JavaScript propio, en el código existente
 
@@ -141,22 +139,22 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno; seguir con CAL-003 y CAL-004 cuando el usuario las autorice
 - **Evidencia actual:** [informe CAL-001](informes/CAL-001.md): 495 archivos de src/, app/ y routes/ (todos pasan php -l). Primera pasada: 195 hallazgos, de los cuales 186 eran throw. Por DEC-2026-11-26-05 (throw y catch permitidos) quedan 9 incumplimientos en 4 archivos: 1 función con dos return, 4 continue, 2 abort_unless y 2 exit. Comando reproducible: php docs/plan-maestro/informes/CAL-001-verificador.php src app routes, validado con casos positivos y negativos. El JavaScript propio está inventariado en UI-006. No se modificó código. El agente no pudo ejecutar roadmap.py claim porque no tiene terminal en la computadora del usuario
 
-### [PENDIENTE] CAL-002 — Verificador automático de las reglas en composer test
+### [HECHO] CAL-002 — Verificador automático de las reglas en composer test
 
-- **Capa:** PROPUESTO
-- **Fuente:** propuesta del agente del 2026-11-26 derivada de DEC-2026-11-26-02; requiere autorización del usuario
+- **Capa:** SOLICITADO
+- **Fuente:** propuesta del agente del 2026-11-26 derivada de DEC-2026-11-26-02; autorizada por el usuario el 2026-12-02 10:50 («continuar con leeme primero», que proponía CAL-002 como siguiente tarea)
 - **Contexto propietario:** calidad transversal
 - **Dependencias:** ninguna
-- **Alcance:** script o regla de análisis estático (por ejemplo, prueba PHPUnit que recorra los tokens de src/ y app/) que falle ante más de un return por función, un return que no sea la última instrucción, exit, die, dd(), abort*(), goto o JavaScript propio
-- **Fuera de alcance:** dependencias nuevas sin aprobación; corregir el código existente
+- **Alcance:** prueba PHPUnit que recorre los tokens de src/ y app/ y falla ante más de un return por función, un return que no sea la última instrucción, exit, die, dd(), dump(), abort*() o goto (el JavaScript propio lo controla SinJavascriptPropioTest, UI-006)
+- **Fuera de alcance:** dependencias nuevas; corregir el código existente
 - **Invariantes:** el verificador cumple él mismo las reglas; no produce falsos verdes con archivos ilegibles
-- **Contratos y archivos previstos:** tests/ o tools/, composer.json (script) solo si se aprueba
+- **Contratos y archivos previstos:** tests/Feature/Calidad/UnSoloFinalTest.php; AGENTS.md
 - **Criterios de aceptación:** detecta los casos de prueba positivos y negativos; integrado a composer test; documentado en AGENTS.md
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** pedir autorización al usuario
-- **Evidencia actual:** propuesta sin autorizar
+- **Responsable:** Claude — chat session_01P8yBwh7FVQQYaVbfBs6RRi
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno
+- **Evidencia actual:** tests/Feature/Calidad/UnSoloFinalTest.php usa PhpToken::tokenize con TOKEN_PARSE; asigna cada return a su función (closures, también las pasadas como argumento, y clases anónimas cuentan aparte); un archivo con error de sintaxis o ilegible es un hallazgo. composer test ya corre php artisan test, así que no hizo falta tocar composer.json. Regla documentada en AGENTS.md. Resultado del usuario del 2026-12-02 10:56 (storage/logs/pruebas-cal002.txt): 4 pasadas (5 aserciones), sin hallazgos en src/ ni app/
 
 ### [HECHO] CAL-003 — Corregir los 9 casos puntuales de un solo inicio y un solo final
 
@@ -481,7 +479,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno en esta tarea
 - **Evidencia actual:** código subido el 2026-11-30 (php -l sin errores, clases comparadas con el CSS compilado). Lógica del controlador en src/Reparaciones/UI/ReparacionesPantalla.php, con la misma auditoría; componentes Reparaciones (20 por página, el máximo de ListarReparaciones; alta y edición con autocompletado de cliente y equipo, historial, detalle, entrega, eliminación y ticket en otra pestaña), Configuracion y Equipos. ReparacionesController queda con ticket, imagen, métricas y salud; se retiraron las rutas JSON, incluidas las de adjuntos (la pantalla vieja no tenía acceso a ellas). Prueba nueva tests/Feature/UI/ReparacionesLivewireTest.php; adaptadas UbicacionUiTest y operaciones-erp.test.mjs Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt).
 
-### [EN_CURSO] UI-024 — Migrar Nueva venta y Consultar ventas a Livewire y Tailwind
+### [HECHO] UI-024 — Migrar Nueva venta y Consultar ventas a Livewire y Tailwind
 
 - **Capa:** SOLICITADO
 - **Fuente:** UI-004, DEC-2026-11-26-01, DEC-2026-11-27-01, DEC-2026-11-27-02, referencia visual docs/plan-maestro/informes/referencias/nueva-venta-referencia.png
@@ -494,11 +492,10 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** pruebas Livewire nuevas y suite completa en verde; revisión visual a 1920 y 1280 px
 - **Responsable:** Claude — chat session_01P8yBwfSNsfvh4XDedHUyoH
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-11-30
-- **Próximo paso:** el usuario corre php artisan test > storage/logs/pruebas-ui-024b.txt y prueba una venta real con teclado (F1, monto, Enter); con la suite en verde se pasa a HECHO
-- **Evidencia actual:** código subido el 2026-11-30 (php -l sin errores, clases comparadas con el CSS compilado). Lógica en src/Ventas/UI/NuevaVentaPantalla.php; NuevaVenta con carga por código (cantidad*código y Enter), búsqueda de hasta 20 productos, carrito editable y panel de cobro a la derecha con vista previa de cuotas calculada con CalculadoraFinanciacionVenta; ConsultarVentas (10 por página del caso de uso) y DetalleVenta; Imprimir abre ventas.imprimir?auto_print=1 en otra pestaña. NuevaVentaController queda solo con imprimir. Sin ventanas flotantes ni atajos de teclado F1/F2 (no hay JavaScript propio). Prueba nueva tests/Feature/UI/VentasLivewireTest.php; adaptadas UbicacionUiTest, ActualizacionParcialListadosTest y operaciones-erp.test.mjs Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt). Rediseño del 2026-11-30 con la referencia de Vero Mercería y DEC-2026-11-30-01: cliente y código arriba, panel de cobro a la derecha a todo el alto, Tab con el código vacío abre el listado (pestañas Por nombre/código/código de barras según los datos que hay; no existen proveedor ni marca), flechas, letra que ubica, Enter elige; F1 abre la confirmación con monto recibido (vacío = justo) y vuelto; F2 vacía; Esc cierra; el foco vuelve al código. Probado en el navegador solo con teclado (sin confirmar ventas).
-
-### [EN_CURSO] UI-025 — Manejo con teclado y foco en todas las pantallas
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** código subido el 2026-11-30 (php -l sin errores, clases comparadas con el CSS compilado). Lógica en src/Ventas/UI/NuevaVentaPantalla.php; NuevaVenta con carga por código (cantidad*código y Enter), búsqueda de hasta 20 productos, carrito editable y panel de cobro a la derecha con vista previa de cuotas calculada con CalculadoraFinanciacionVenta; ConsultarVentas (10 por página del caso de uso) y DetalleVenta; Imprimir abre ventas.imprimir?auto_print=1 en otra pestaña. NuevaVentaController queda solo con imprimir. Sin ventanas flotantes ni atajos de teclado F1/F2 (no hay JavaScript propio). Prueba nueva tests/Feature/UI/VentasLivewireTest.php; adaptadas UbicacionUiTest, ActualizacionParcialListadosTest y operaciones-erp.test.mjs Revisión en el navegador del 2026-11-30 a 1920 y 1280 px: sin textos fuera de su recuadro ni desplazamiento horizontal, navegación sin recargar; en Nueva venta se probó búsqueda, carrito y vista previa de cuotas (se ajustó el ancho del panel de cobro y del carrito para 1280). Segunda corrida (pruebas-ui-023.txt): 392 pasadas, 2 fallas en pruebas que aún esperaban las vistas viejas (GestionMonedasLivewireTest, PresentacionVisualGlobalTest), ya adaptadas; JS 9/9. Cierre del 2026-11-30: php artisan test 394 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes (storage/logs/pruebas-ui-024.txt). Rediseño del 2026-11-30 con la referencia de Vero Mercería y DEC-2026-11-30-01: cliente y código arriba, panel de cobro a la derecha a todo el alto, Tab con el código vacío abre el listado (pestañas Por nombre/código/código de barras según los datos que hay; no existen proveedor ni marca), flechas, letra que ubica, Enter elige; F1 abre la confirmación con monto recibido (vacío = justo) y vuelto; F2 vacía; Esc cierra; el foco vuelve al código. Probado en el navegador solo con teclado (sin confirmar ventas). 2026-12-01 18:21: el usuario confirmó una venta y una reparación reales con el diálogo de impresión. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+### [HECHO] UI-025 — Manejo con teclado y foco en todas las pantallas
 
 - **Capa:** SOLICITADO
 - **Fuente:** pedido del usuario del 2026-11-30 («lo mismo en todas las pestañas del sistema»; 16:46: «el sistema debería poder usarse en todos lados sin el mouse»), DEC-2026-11-30-01, DEC-2026-11-30-04
@@ -511,9 +508,9 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** recorrido de cada pantalla sin mouse en el navegador; BaseVisualTailwindTest::test_foco_e_impresion_directa; suite completa en verde
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-11-30
-- **Próximo paso:** suite del usuario y recorrido sin mouse en el navegador
-- **Evidencia actual:** layout base con foco automático (morph.added/removed de Livewire), Esc en x-ui.modal (wire:keydown.escape), autofocus en el primer campo de los formularios principales
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** layout base con foco automático (morph.added/removed de Livewire), Esc en x-ui.modal (wire:keydown.escape), autofocus en el primer campo de los formularios principales. 2026-12-01/02 (12.º chat): foco inicial auditado en las 23 pantallas de los dos sistemas (listados → fila marcada; altas → primer campo; Datos del negocio ya no cae en el input oculto del logo); Enter en una fila aprieta su botón [data-abrir]; el foco pedido por el servidor (enfocar) ya no lo pisa la ventana que se cierra; Nueva venta probada entera con teclado (Tab, ↑↓, Enter, F4, Escape, F12). Suite 431 pasadas, 0 fallas (pruebas-ui025.txt). 2026-12-02: Nueva reparación con teclado (F4 vacío marca en rojo y enfoca el primero; F4 abre la confirmación con foco adentro; Escape vuelve; F12 pregunta y Enter vacía con foco en Cliente). Arreglado en base.blade.php: después de una acción (Guardar, F4…) el cursor va al primer campo en rojo aunque esos errores ya estuvieran (antes, si el error ya estaba, el foco quedaba donde estaba). Probados con teclado y error: Editar cliente, Ajustar stock, Cobrar cuota y Entregar reparación (el foco va al campo en rojo; Escape cierra y vuelve a la fila). Menú lateral (Enter abre la sección, Tab al enlace, Enter navega) y selector de sistema (Enter lleva al Inicio de Reparaciones). Auditoría de Tab en todas las pantallas: sin tabindex positivos ni controles ocultos que se lleven el foco. Suite con el último cambio: 431 pasadas, 0 fallas (pruebas-ui025b.txt). «Pendientes» del menú de Reparaciones = En reparación (confirmado por el usuario el 2026-12-02; ?estado=PENDIENTE ya redirige a EN_REPARACION)
 
 ### [HECHO] UI-026 — Inicio en Livewire y Tailwind, sin AdminLTE
 
@@ -532,7 +529,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno
 - **Evidencia actual:** 2026-11-30: suite 388 pasadas, 0 fallas (storage/logs/pruebas-ui-026b.txt), incluida InicioTest::test_inicio_en_livewire_y_tailwind_sin_adminlte (barra de 3 ventas = 120 px, de 1 venta = 40 px). Revisado en el navegador a 1920x950 y 1280x800: ningún texto fuera de su recuadro y foco inicial en «Nueva venta»
 
-### [EN_CURSO] UI-027 — Cuadros del Inicio que abren su listado ya filtrado
+### [HECHO] UI-027 — Cuadros del Inicio que abren su listado ya filtrado
 
 - **Capa:** SOLICITADO
 - **Fuente:** pedido del usuario del 2026-11-30 09:26 («apreto arriba del rectángulo de activos, se me va al listado de activos … siempre respetando los permisos»)
@@ -545,9 +542,9 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** InicioTest verifica los tres enlaces; prueba en el navegador de cada cuadro; suite en verde
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-12-01
-- **Próximo paso:** suite del usuario (pruebas-ui-027.txt); pasa a HECHO cuando cierre ARQ-010 (dependencia)
-- **Evidencia actual:** 2026-12-01: probado en el navegador integrado cada cuadro de los dos Inicio. Ventas: «Ventas del día» y «Unidades vendidas» → /ventas con la fecha de hoy; importe y ganancia → /estadisticas?periodo=hoy; «Stock crítico» decía 13 (contaba productos, también de stock asociado) y el listado filtrado mostraba 7: ahora cuenta los stocks con alerta (situacionStock.bajo_minimo) y muestra 7 = 7; la última venta abría una página aparte y ahora abre /ventas?ver=ID con el detalle en ventana sobre el listado (foco en Imprimir, Escape cierra). Reparaciones: Activas 9 → 9 filas, En reparación 4 → 4, Entregadas 4 → ?estado=ENTREGADO (ya no se convierte en TERMINADAS) → 4, Sin solución 0 → vacío. Pruebas nuevas o ajustadas: VentasLivewireTest::test_ver_en_la_direccion_abre_el_detalle_flotante, InicioTest (url ?ver=7), ReparacionesLivewireTest::test_el_menu_pendientes_y_terminadas_filtra_por_estado
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: probado en el navegador integrado cada cuadro de los dos Inicio. Ventas: «Ventas del día» y «Unidades vendidas» → /ventas con la fecha de hoy; importe y ganancia → /estadisticas?periodo=hoy; «Stock crítico» decía 13 (contaba productos, también de stock asociado) y el listado filtrado mostraba 7: ahora cuenta los stocks con alerta (situacionStock.bajo_minimo) y muestra 7 = 7; la última venta abría una página aparte y ahora abre /ventas?ver=ID con el detalle en ventana sobre el listado (foco en Imprimir, Escape cierra). Reparaciones: Activas 9 → 9 filas, En reparación 4 → 4, Entregadas 4 → ?estado=ENTREGADO (ya no se convierte en TERMINADAS) → 4, Sin solución 0 → vacío. Pruebas nuevas o ajustadas: VentasLivewireTest::test_ver_en_la_direccion_abre_el_detalle_flotante, InicioTest (url ?ver=7), ReparacionesLivewireTest::test_el_menu_pendientes_y_terminadas_filtra_por_estado 2026-12-02: cerró ARQ-010 (dependencia); suite 431 pasadas, 0 fallas (pruebas-arq010.txt).
 
 ### [HECHO] UI-028 — Nueva reparación en la misma página y compacta
 
@@ -566,7 +563,7 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Próximo paso:** ninguno
 - **Evidencia actual:** suite 404 pasadas, 0 fallas (storage/logs/pruebas-ui-028.txt). 2026-11-30: probado en el navegador integrado: Nueva reparación se abre en la página, en lugar del listado, sin ventana; a 1920x950 y 1280x800 mide lo mismo que la pantalla
 
-### [EN_CURSO] UI-029 — Impresión directa, obligatorios en rojo y vuelta a nueva venta o reparación
+### [HECHO] UI-029 — Impresión directa, obligatorios en rojo y vuelta a nueva venta o reparación
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-30-04 (pedido del usuario del 2026-11-30 16:46)
@@ -579,11 +576,10 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** ReparacionesLivewireTest (sin aviso con obligatorios vacíos, imprimirUrl y nueva reparación con foco), BaseVisualTailwindTest; prueba real de una venta y una reparación con el diálogo de impresión
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-11-30
-- **Próximo paso:** prueba real de venta y reparación con el diálogo de impresión
-- **Evidencia actual:** storage/logs/pruebas-ui-029.txt — 405 pasadas, 0 fallas
-
-### [EN_CURSO] UI-030 — Nueva reparación con la disposición de Nueva venta
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** storage/logs/pruebas-ui-029.txt — 405 pasadas, 0 fallas 2026-12-01 18:21: el usuario confirmó una venta y una reparación reales con el diálogo de impresión. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+### [HECHO] UI-030 — Nueva reparación con la disposición de Nueva venta
 
 - **Capa:** SOLICITADO
 - **Fuente:** pedido del usuario del 2026-11-30 17:03
@@ -597,10 +593,9 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
 - **Última actualización:** 2026-12-01
-- **Próximo paso:** cerrar cuando se cierre UI-029 (prueba real de venta y reparación con el diálogo de impresión); lo propio de UI-030 ya está probado
-- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — pruebas de UI-030 pasadas. 2026-11-30: probado en el navegador integrado: a 1920x950 y 1280x800 mide lo mismo que la pantalla y el foco queda en Cliente; F1 vacío marca en rojo Cliente, Teléfono, Marca y Modelo sin modal; F1 completo abre «Confirmar reparación» con foco en Confirmar y Esc vuelve con los datos; F2 pide descartar y F2 otra vez deja la reparación vacía con foco en Cliente. No se guardó una reparación real (cubierto por ReparacionesLivewireTest)
-
-### [EN_CURSO] UI-031 — Pantallas comunes en cada sistema, configuración de Reparaciones, Diagnóstico y Backups claros
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — pruebas de UI-030 pasadas. 2026-11-30: probado en el navegador integrado: a 1920x950 y 1280x800 mide lo mismo que la pantalla y el foco queda en Cliente; F1 vacío marca en rojo Cliente, Teléfono, Marca y Modelo sin modal; F1 completo abre «Confirmar reparación» con foco en Confirmar y Esc vuelve con los datos; F2 pide descartar y F2 otra vez deja la reparación vacía con foco en Cliente. No se guardó una reparación real (cubierto por ReparacionesLivewireTest) 2026-12-01 18:21: el usuario confirmó una venta y una reparación reales con el diálogo de impresión. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+### [HECHO] UI-031 — Pantallas comunes en cada sistema, configuración de Reparaciones, Diagnóstico y Backups claros
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-30-05 (pedido del usuario del 2026-11-30 17:12)
@@ -613,9 +608,9 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Criterios de aceptación:** SistemasSeparadosTest (comunes quedan en el sistema, solo Reparaciones, menú de configuración), InicioTest, AccesoAdministrativoTest, ConfiguracionLivewireTest; revisión en el navegador
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-12-01
-- **Próximo paso:** pasa a HECHO cuando cierren ARQ-010 y UI-030 (dependencias); lo propio ya está probado
-- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — 408 pasadas, 1 falla (HerramientasSistemaTest esperaba los textos viejos de Diagnóstico; corregida). 2026-12-01: suite 416 pasadas (pruebas-ui-038.txt). Probado en el navegador integrado a 1920x950: desde Reparaciones, Diagnóstico y Backups muestran el menú de Reparaciones; Diagnóstico «7 de 8 áreas correctas» en cuadros y qué hacer solo en Backups; Backups en cuadros con avisos cortos (se simplificaron: «No hay backups en la carpeta…», «El backup automático no está funcionando…», sin el aviso repetido); Reparaciones › Datos del negocio con «Usar datos de Ventas» copia CUIT, dirección y demás de Ventas sin guardar; Monedas solo en el menú de Ventas; «Terminadas» del menú de Reparaciones usa ?estado=TERMINADAS (entregadas y sin solución)
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** storage/logs/pruebas-ui-031.txt — 408 pasadas, 1 falla (HerramientasSistemaTest esperaba los textos viejos de Diagnóstico; corregida). 2026-12-01: suite 416 pasadas (pruebas-ui-038.txt). Probado en el navegador integrado a 1920x950: desde Reparaciones, Diagnóstico y Backups muestran el menú de Reparaciones; Diagnóstico «7 de 8 áreas correctas» en cuadros y qué hacer solo en Backups; Backups en cuadros con avisos cortos (se simplificaron: «No hay backups en la carpeta…», «El backup automático no está funcionando…», sin el aviso repetido); Reparaciones › Datos del negocio con «Usar datos de Ventas» copia CUIT, dirección y demás de Ventas sin guardar; Monedas solo en el menú de Ventas; «Terminadas» del menú de Reparaciones usa ?estado=TERMINADAS (entregadas y sin solución) 2026-12-02: cerraron ARQ-010 y UI-030 (dependencias); con solo Reparaciones, Configuración = Usuarios, Acceso y Datos del negocio sin «Usar datos de Ventas». Suite 431 pasadas, 0 fallas (pruebas-arq010.txt).
 
 ### [HECHO] UI-032 — Imprimir y ver detalles en la misma ventana
 
@@ -752,3 +747,105 @@ Observado el 2026-11-26: `package.json` ya declara `tailwindcss` `^4.0.0` y `@ta
 - **Última actualización:** 2026-12-01
 - **Próximo paso:** ninguno; tarea cerrada (las consultas de estructura en cada carga quedan para una tarea aparte)
 - **Evidencia actual:** 2026-12-01: medido en el navegador integrado. Antes: 25 a 84 KB por página sin comprimir, 0,56 a 1,07 s por pedido, 0,44 s una página inexistente (arranque sin OPcache). Después: Inicio 60 KB → 8,1 KB transferidos; Stock 84 KB → 8,3 KB; búsqueda en Productos (Livewire) 15 KB → 3 KB; app.css con Cache-Control de un año. Diagnóstico muestra «Velocidad: Revisar» (OPcache apagado). Con OPcache activado por el usuario (10:05): página inexistente 440 ms → 40 ms; Inicio 150–180 ms; Nueva venta 145–155 ms; Stock 195–250 ms; Reparaciones 170–210 ms; Productos 235–370 ms (antes 560–1075 ms). Diagnóstico › Velocidad: Correcto. Suite 418 pasadas, 0 fallas (storage/logs/pruebas-liviano.txt). Además, hora de Argentina en config/app.php (APP_TIMEZONE, predeterminado America/Argentina/Buenos_Aires): Nueva reparación propone 10:07 con la PC en 10:07
+
+### [HECHO] UI-040 — Modo oscuro con botón luna/sol, guardado por usuario
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-03; pedido del usuario del 2026-12-01
+- **Contexto propietario:** Usuarios, Core
+- **Dependencias:** UI-026
+- **Alcance:** botón luna/sol en el encabezado que cambia entre claro y oscuro al instante, sin recargar; clase «dark» en <html> según el usuario; el tema se guarda por usuario
+- **Fuera de alcance:** temas de colores a elección; cambiar el menú lateral (queda fijo, .tema-fijo)
+- **Invariantes:** mismas pantallas y acciones en los dos modos; sin JavaScript propio
+- **Contratos y archivos previstos:** src/Usuarios/UI/Livewire/Tema.php, src/Usuarios/UI/Views/livewire/tema.blade.php, src/Usuarios/Application/{CambiarTemaUsuario,ObtenerTemaUsuario}.php, src/Usuarios/Domain/Repositorios/TemaUsuarioRepository.php, src/Usuarios/Infrastructure/Repositories/EloquentTemaUsuarioRepository.php, src/Core/UI/Views/layouts/base.blade.php
+- **Criterios de aceptación:** ModoOscuroTest en verde; el tema elegido se conserva al volver a entrar
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: ModoOscuroTest en la suite (431 pasadas, 0 fallas, storage/logs/pruebas-ui042.txt). Recorridas en modo oscuro todas las pantallas de Ventas y Reparaciones a 1920x950 en el navegador integrado sin problemas de lectura.
+
+### [HECHO] UI-041 — Listas como el explorador de Windows, con búsqueda por letra en todas las páginas
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01 16:52; DEC-2026-11-30-01 (Alpine para teclado y foco)
+- **Contexto propietario:** Core y todos los contextos con listados
+- **Dependencias:** UI-033
+- **Alcance:** clic marca la fila; flechas, RePág/AvPág, Inicio/Fin la mueven; letras sobre una fila van a la primera que empieza así (la misma letra repetida pasa a la siguiente, letras seguidas forman el comienzo); en listas paginadas busca en la lista completa con el mismo orden y filtros, va a la página y marca la fila (trait ConBusquedaPorLetra + <x-ui.tabla por-letra>)
+- **Fuera de alcance:** Contactos, Backups y Diagnóstico (no paginan: búsqueda local de la tabla)
+- **Invariantes:** sin JavaScript propio fuera de los métodos del x-data del layout; sin acentos ni mayúsculas en la comparación; no cambia el orden ni los filtros
+- **Contratos y archivos previstos:** src/Core/UI/Livewire/ConBusquedaPorLetra.php, src/Core/UI/Views/components/ui/tabla.blade.php, src/Core/UI/Views/layouts/base.blade.php, componentes de Stock, Productos, Clientes, Usuarios, Cuentas corrientes, Recibos, Presupuestos, Monedas, Consultar ventas, Reparaciones y Equipos; ListarReparaciones::clientesEnOrden; MySQLVentaRepository::consultar (sin tope para la lista completa)
+- **Criterios de aceptación:** ListasComoExploradorTest y BusquedaPorLetraTest en verde; probado en pantalla con los datos de ejemplo
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: probado en el navegador integrado: Productos pág. 3 «m» → pág. 102 primer «Maní»; «ye» → primera Yerba (se corrigió que la 2.ª letra saliera antes de la respuesta de la 1.ª: se busca desde la fila encontrada); Clientes «ro» → pág. 28 «Rocío Herrera»; Consultar ventas por cliente «ma» → pág. 328 «Marcelo» en 150–195 ms (se corrigió el tope de 100 filas en MySQLVentaRepository::consultar); Reparaciones pág. 2 «c» → pág. 1 «Cliente Prueba Claude»; Equipos «s», «s» → Samsung A52, Samsung A32 (pág. 3). Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+
+### [HECHO] UI-042 — Misma altura en una línea y nada obliga a desplazarse a 1920x950
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01; reglas de UI-037 (nada solo en una línea)
+- **Contexto propietario:** Core, Exportaciones, Reparaciones
+- **Dependencias:** UI-037
+- **Alcance:** campos, listas y botones de una misma fila con la misma altura; revisar todas las pantallas de los dos sistemas a 1920x950; Exportaciones en tres columnas parejas (cada grupo a la columna más corta); en Reparaciones el resumen pasa al pie de la tabla (slot opcional de x-ui.paginacion) y los botones al final de la fila de filtros
+- **Fuera de alcance:** con «Top 10» o «Top 20» Estadísticas puede pasarse (muchos datos: pedido del usuario del 2026-12-01 18:27, «si son muchos datos y no se puede, no»); relleno interno de Chrome en campos de hora (0,7 px)
+- **Invariantes:** mismos textos y acciones; sin clases de Tailwind nuevas (no requiere npm run build)
+- **Contratos y archivos previstos:** src/Core/UI/Views/components/ui/paginacion.blade.php, src/Exportaciones/UI/Views/livewire/centro-reportes.blade.php, src/Reparaciones/UI/Views/livewire/reparaciones.blade.php, src/Estadisticas/UI/Views/livewire/estadisticas.blade.php
+- **Criterios de aceptación:** medición automática de todas las pantallas sin filas con alturas distintas y sin desplazamiento (salvo Estadísticas); PaginacionNumeradaTest en verde
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: medidas 27 pantallas (Ventas y Reparaciones) con un iframe de 1920x950: antes Exportaciones +41 px, Reparaciones +6 px con los botones solos en otra línea; después 0 px en todas menos Estadísticas (+661 px, pendiente de decisión del usuario). Filas de filtros de 60 px y pies de 36 px en todas las listas. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt). 18:35: Estadísticas en una pantalla (pedido 18:27, «todo en una pantalla ante lo posible»): debajo de los indicadores, dos filas de cuatro columnas (Actividad · Facturación · Formas de pago · Más vendidos; Ventas recientes 8 + Stock 6 · Cuentas corrientes + Clientes · Días y horarios + Menor movimiento), gráficos de 110 px, más vendidos y clientes en una línea por fila: de +661 px a 0 px con Top 5.
+
+### [HECHO] UI-043 — Números de página al pie de cada lista
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01 17:08
+- **Contexto propietario:** Core
+- **Dependencias:** UI-033
+- **Alcance:** «Página X de Y · Anterior 1 … X-2 X-1 [X] X+1 X+2 … Y Siguiente» en x-ui.paginacion (todas las listas); la actual es botón primario con aria-current
+- **Fuera de alcance:** saltar a una página escribiendo el número
+- **Invariantes:** mismas filas por página; los números se corren con la página
+- **Contratos y archivos previstos:** src/Core/UI/Views/components/ui/paginacion.blade.php, tests/Feature/UI/PaginacionNumeradaTest.php
+- **Criterios de aceptación:** PaginacionNumeradaTest en verde; visto en Productos (152 páginas) y Consultar ventas (390)
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: probado en pantalla en Productos, Clientes, Stock y Consultar ventas con los datos de ejemplo. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+
+### [HECHO] UI-044 — Productos más vendidos en Estadísticas
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01 17:17
+- **Contexto propietario:** Estadisticas
+- **Dependencias:** UI-020
+- **Alcance:** en Estadísticas, fila de tres: Actividad del período · Formas de pago · Productos más vendidos (puesto, nombre, facturación, barra y unidades; respeta «Top»)
+- **Fuera de alcance:** enlace a Productos (habría que chequear permiso)
+- **Invariantes:** mismo período y filtros que el resto del tablero
+- **Contratos y archivos previstos:** src/Estadisticas/UI/Views/livewire/estadisticas.blade.php, src/Estadisticas/Application/ConsultarEstadisticas.php
+- **Criterios de aceptación:** EstadisticasTest en verde; visto en pantalla
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: visto en el navegador integrado (Top 5: Coca Cola, Yogur Yogurísimo, Funda Xiaomi, Turrón Beldent, Azúcar). EstadisticasTest usa enero de 2001 para no chocar con los datos de ejemplo. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).
+
+### [HECHO] CAL-005 — Comando de datos de ejemplo para probar con volumen real
+
+- **Capa:** SOLICITADO
+- **Fuente:** pedido del usuario del 2026-12-01
+- **Contexto propietario:** Sistema
+- **Dependencias:** ninguna
+- **Alcance:** php artisan datos:ejemplo {--productos=1500} {--clientes=350} {--ventas=4000} {--meses=12} con semilla fija (20261201)
+- **Fuera de alcance:** borrar los datos de ejemplo
+- **Invariantes:** no toca datos existentes; las pruebas usan fechas lejanas (2001) o sus propios ids para no depender de estos datos
+- **Contratos y archivos previstos:** src/Sistema/UI/Consola/CargarDatosEjemplo.php
+- **Criterios de aceptación:** el comando carga los datos y las pantallas los muestran paginados
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: cargados 1520 productos (152 páginas), 350 clientes (36), 3871 ventas en el año (390 páginas en Consultar ventas). Con ellos se probaron UI-041, UI-043 y la velocidad de Productos (página 165–216 ms). Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).

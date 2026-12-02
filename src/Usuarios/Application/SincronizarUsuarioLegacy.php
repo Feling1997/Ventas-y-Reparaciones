@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ventas\Usuarios\Application;
 
-use Ventas\Roles\Infrastructure\Models\RolModel;
+use Ventas\Roles\Domain\Repositorios\RolRepository;
 use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 
 final class SincronizarUsuarioLegacy
 {
-    public function __construct(private readonly UsuarioRepository $usuarioRepository)
+    public function __construct(private readonly UsuarioRepository $usuarioRepository, private readonly RolRepository $roles)
     {
     }
 
@@ -20,10 +20,10 @@ final class SincronizarUsuarioLegacy
     {
         $rolLegacy = strtoupper((string) ($usuarioSesion['rol'] ?? ''));
         $nombreRol = $rolLegacy === 'ADMIN' ? 'Administrador' : 'Vendedor';
-        $rol = RolModel::query()->where('nombre', $nombreRol)->first();
+        $idRol = $this->roles->buscarIdPorNombre($nombreRol);
 
-        if ($rol instanceof RolModel) {
-            $this->usuarioRepository->sincronizarLegacy($usuarioSesion, (int) $rol->id);
+        if ($idRol !== null) {
+            $this->usuarioRepository->sincronizarLegacy($usuarioSesion, $idRol);
         }
     }
 }

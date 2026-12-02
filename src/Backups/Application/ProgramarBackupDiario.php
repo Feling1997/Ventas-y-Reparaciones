@@ -6,11 +6,11 @@ namespace Ventas\Backups\Application;
 
 use Carbon\CarbonImmutable;
 use Throwable;
-use Ventas\Backups\Infrastructure\EstadoBackups;
+use Ventas\Backups\Domain\Repositorios\EstadoBackupsRepository;
 
 final class ProgramarBackupDiario
 {
-    public function __construct(private readonly ConfiguracionBackups $configuracion, private readonly GestionarBackups $backups, private readonly EstadoBackups $estado)
+    public function __construct(private readonly ConfiguracionBackups $configuracion, private readonly GestionarBackups $backups, private readonly EstadoBackupsRepository $estado)
     {
     }
 

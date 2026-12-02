@@ -11,6 +11,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Monedas\Application\ActualizarMoneda;
 use Ventas\Monedas\Application\CambiarMonedaPrincipal;
@@ -29,6 +30,7 @@ final class GestionMonedas extends Component
 {
     use ConAvisos;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
     use WithPagination;
 
     private const NUEVA = [
@@ -195,6 +197,7 @@ final class GestionMonedas extends Component
             ];
         }
 
+        $this->aplicarLetra($monedas, static fn (array $moneda): string => (string) ($moneda['nombre'] ?? ''));
         $paginas = max(1, (int) ceil(count($monedas) / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);
         $vista = view('monedas::livewire.gestion-monedas', [

@@ -18,7 +18,6 @@ use Ventas\Stock\Application\BuscarStockPorId;
 use Ventas\Stock\Application\ContarProductosAsociadosStock;
 use Ventas\Stock\Application\CrearStock;
 use Ventas\Stock\Application\EliminarStock;
-use Ventas\Stock\Application\InicializarAlertasStock;
 use Ventas\Stock\Application\ListarStock;
 use Ventas\Stock\Application\MarcarAlertaLeida;
 use Ventas\Stock\Application\ObtenerStockActivo;
@@ -43,7 +42,6 @@ final class StockPantalla
     public function listar(string $q, string $activo, string $tipo, string $sort, string $direction, int $idUsuario): array
     {
         $container = $this->container;
-        $this->inicializarAlertas($container);
         $stocks = $q !== ''
             ? $this->buscarStock($container, $q, self::BUSQUEDA_SIN_LIMITE, $sort, $direction)
             : $this->listarStock($container, $sort, $direction);
@@ -289,7 +287,6 @@ final class StockPantalla
     /** @return array<string, int> */
     public function resumen(int $idUsuario): array
     {
-        $this->inicializarAlertas($this->container);
         $resumen = $this->resumenAlertas($this->container, $idUsuario);
 
         return $resumen;
@@ -298,7 +295,6 @@ final class StockPantalla
     /** @return array<int, array<string, mixed>> */
     public function alertas(int $idUsuario): array
     {
-        $this->inicializarAlertas($this->container);
         /** @var AlertasStockBajo $alertasStockBajo */
         $alertasStockBajo = $this->container->get(AlertasStockBajo::class);
         $alertas = array_slice($this->filasAlertaJson($alertasStockBajo->ejecutar($idUsuario, true, 'bajo')), 0, self::LIMITE_ALERTAS);
@@ -308,7 +304,6 @@ final class StockPantalla
 
     public function marcarAlertaLeida(int $idProducto, int $idUsuario): bool
     {
-        $this->inicializarAlertas($this->container);
         /** @var MarcarAlertaLeida $marcarAlertaLeida */
         $marcarAlertaLeida = $this->container->get(MarcarAlertaLeida::class);
         $ok = $marcarAlertaLeida->ejecutar($idProducto, $idUsuario);
@@ -318,7 +313,6 @@ final class StockPantalla
 
     public function marcarTodasLeidas(int $idUsuario): int
     {
-        $this->inicializarAlertas($this->container);
         /** @var AlertasStockBajo $alertasStockBajo */
         $alertasStockBajo = $this->container->get(AlertasStockBajo::class);
         /** @var MarcarAlertaLeida $marcarAlertaLeida */
@@ -567,13 +561,6 @@ final class StockPantalla
             'leidas' => (int) ($resumen['leidas'] ?? 0),
             'activos' => count($obtenerStockActivo->ejecutar()),
         ];
-    }
-
-    private function inicializarAlertas(Container $container): void
-    {
-        /** @var InicializarAlertasStock $inicializarAlertasStock */
-        $inicializarAlertasStock = $container->get(InicializarAlertasStock::class);
-        $inicializarAlertasStock->ejecutar();
     }
 
     /** @return array<int, array<string, bool|int|string|null>> */

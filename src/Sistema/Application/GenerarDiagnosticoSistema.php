@@ -6,9 +6,8 @@ namespace Ventas\Sistema\Application;
 
 use Ventas\Instalacion\Application\VerificarInstalacion;
 use Ventas\Reparaciones\Application\ObtenerSaludReparaciones;
-use Illuminate\Support\Facades\DB;
 use Ventas\Backups\Application\ConsultarEstadoBackups;
-use Ventas\Reparaciones\Infrastructure\Models\AuditoriaReparacionModel;
+use Ventas\Sistema\Domain\Repositorios\EntornoSistema;
 use Throwable;
 
 final class GenerarDiagnosticoSistema
@@ -18,6 +17,7 @@ final class GenerarDiagnosticoSistema
         private readonly ObtenerSaludReparaciones $saludReparaciones,
         private readonly ConsultarEstadoBackups $estadoBackups,
         private readonly PresentarDiagnosticoSistema $presentador,
+        private readonly EntornoSistema $entorno,
     ) {
     }
 
@@ -31,11 +31,12 @@ final class GenerarDiagnosticoSistema
         $instalacion['migraciones'] = $migraciones;
         $backups = $this->backups();
         $salud = $this->salud();
+        $sistema = $this->entorno->datosSistema();
         $resultado = [
-            'nombre' => (string) config('sistema.nombre'),
-            'version' => (string) config('sistema.version'),
+            'nombre' => $sistema['nombre'],
+            'version' => $sistema['version'],
             'estado_general' => 'PENDIENTE',
-            'modo' => (string) config('reparaciones.modo', config('sistema.modo', 'laravel')),
+            'modo' => $sistema['modo'],
             'php' => $instalacion['php'],
             'extensiones' => $instalacion['extensiones'],
             'mariadb' => $instalacion['mariadb'],
@@ -49,9 +50,7 @@ final class GenerarDiagnosticoSistema
 
         // UI-031: con solo Ventas instalado la tabla de auditoría de Reparaciones no existe; el diagnóstico sigue igual.
         try {
-            $resultado['incidentes_criticos'] = AuditoriaReparacionModel::query()->where('severidad', 'critico')->latest()->limit(50)->get(['created_at', 'accion', 'mensaje', 'severidad'])->map(static fn ($evento): array => [
-                'fecha' => (string) $evento->created_at, 'accion' => $evento->accion, 'mensaje' => $evento->mensaje, 'severidad' => $evento->severidad,
-            ])->all();
+            $resultado['incidentes_criticos'] = $this->entorno->incidentesCriticos();
         } catch (Throwable) {
             $resultado['incidentes_criticos'] = [];
         }
@@ -103,8 +102,8 @@ final class GenerarDiagnosticoSistema
         $pendientes = 0;
 
         try {
-            $ejecutadas = DB::connection($conexion)->table('migrations')->pluck('migration')->all();
-            $faltantes = array_values(array_diff($esperadas, array_map('strval', $ejecutadas)));
+            $ejecutadas = $this->entorno->migracionesEjecutadas($conexion);
+            $faltantes = array_values(array_diff($esperadas, $ejecutadas));
             $pendientes = count($faltantes);
             $estado = $pendientes === 0 ? 'OK' : 'WARNING';
             $mensaje = $pendientes === 0 ? 'sin migraciones pendientes' : 'migraciones pendientes: ' . $pendientes;

@@ -49,3 +49,128 @@
         outline-offset: 2px;
     }
 }
+
+/*
+ * Modo oscuro (UI-040): se activa con la clase "dark" en <html>, que pone el layout según la elección del usuario
+ * (botón luna/sol del encabezado). Se invierte la escala slate y se oscurecen los fondos claros de marca y de estados,
+ * así las pantallas no necesitan clases propias. El menú lateral (.tema-fijo) conserva sus colores originales.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+    color-scheme: dark;
+    --color-slate-50: oklch(12.9% .042 264.695);
+    --color-slate-100: oklch(20.8% .042 265.755);
+    --color-slate-200: oklch(27.9% .041 260.031);
+    --color-slate-300: oklch(37.2% .044 257.287);
+    --color-slate-400: oklch(55.4% .046 257.417);
+    --color-slate-500: oklch(63% .04 257);
+    --color-slate-600: oklch(70.4% .04 256.788);
+    --color-slate-700: oklch(86.9% .022 252.894);
+    --color-slate-800: oklch(92.9% .013 255.508);
+    --color-slate-900: oklch(96.8% .007 247.896);
+    --color-slate-950: oklch(98.4% .003 247.858);
+
+    --color-marca-50: var(--color-blue-950);
+    --color-marca-200: var(--color-blue-800);
+    --color-exito-50: var(--color-emerald-950);
+    --color-exito-200: var(--color-emerald-800);
+    --color-exito-800: var(--color-emerald-300);
+    --color-peligro-50: var(--color-red-950);
+    --color-peligro-200: var(--color-red-800);
+    --color-peligro-700: var(--color-red-400);
+    --color-peligro-800: var(--color-red-300);
+    --color-advertencia-50: var(--color-amber-950);
+    --color-advertencia-200: var(--color-amber-800);
+    --color-advertencia-800: var(--color-amber-300);
+    --color-info-50: var(--color-sky-950);
+    --color-info-200: var(--color-sky-800);
+    --color-info-800: var(--color-sky-300);
+}
+
+.dark .tema-fijo {
+    --color-slate-50: oklch(98.4% .003 247.858);
+    --color-slate-100: oklch(96.8% .007 247.896);
+    --color-slate-200: oklch(92.9% .013 255.508);
+    --color-slate-300: oklch(86.9% .022 252.894);
+    --color-slate-400: oklch(70.4% .04 256.788);
+    --color-slate-500: oklch(55.4% .046 257.417);
+    --color-slate-600: oklch(44.6% .043 257.281);
+    --color-slate-700: oklch(37.2% .044 257.287);
+    --color-slate-800: oklch(27.9% .041 260.031);
+    --color-slate-900: oklch(20.8% .042 265.755);
+    --color-slate-950: oklch(12.9% .042 264.695);
+}
+
+@layer utilities {
+    /* Superficies blancas (tarjetas, campos, ventanas) */
+    :where(.dark) .bg-white,
+    :where(.dark) .focus\:bg-white:focus {
+        background-color: oklch(17.5% .04 265);
+    }
+
+    /* Botón secundario y enlaces con aspecto de botón (colores fijos del diseño anterior) */
+    :where(.dark) .border-\[\#ced4da\] {
+        border-color: oklch(37.2% .044 257.287);
+    }
+
+    :where(.dark) .text-\[\#212529\] {
+        color: oklch(96.8% .007 247.896);
+    }
+
+    :where(.dark) .hover\:bg-\[\#f8f9fa\]:hover {
+        background-color: oklch(27.9% .041 260.031);
+    }
+
+    /* Textos azules: más claros para leerse sobre fondo oscuro (el azul de los botones no cambia) */
+    :where(.dark) .text-marca-600 {
+        color: var(--color-blue-400);
+    }
+
+    :where(.dark) .text-marca-700 {
+        color: var(--color-blue-300);
+    }
+
+    /* Fondo detrás de las ventanas */
+    :where(.dark) .bg-slate-900\/50,
+    :where(.dark) .backdrop\:bg-slate-900\/50::backdrop {
+        background-color: rgb(0 0 0 / 0.6);
+    }
+
+    /* Líneas de guía de los gráficos de Estadísticas */
+    :where(.dark) [stroke='#f1f5f9'] {
+        stroke: oklch(27.9% .041 260.031);
+    }
+}
+
+/* Listas como el explorador de Windows (UI-041): fila marcada con clic, flechas o la primera letra. */
+@layer utilities {
+    table[data-lista] tbody tr {
+        cursor: default;
+    }
+
+    table[data-lista] tbody tr.fila-marcada,
+    table[data-lista] tbody tr.fila-marcada:hover {
+        background-color: var(--color-marca-50);
+        box-shadow: inset 3px 0 0 var(--color-marca-600);
+    }
+
+    table[data-lista] tbody tr:focus-visible {
+        outline: 1px dotted var(--color-marca-600);
+        outline-offset: -2px;
+    }
+}
+
+/*
+ * Misma altura en una misma línea (UI-042, pedido 2026-12-01 16:52): botones, enlaces con forma de botón, campos y listas
+ * desplegables miden 36 px (lo que mide x-ui.campo). En las tablas los botones de cada fila quedan compactos.
+ */
+@layer utilities {
+    :where(#contenido, header) :is(button.border, a.border.rounded-md, select, input:is(.border, .ring-1):not([type='checkbox'], [type='radio'])) {
+        min-height: 2.25rem;
+    }
+
+    :where(#contenido) table :is(button.border, a.border.rounded-md, select, input) {
+        min-height: 0;
+    }
+}

@@ -28,7 +28,7 @@
             </div>
         </div>
 
-        <x-ui.tabla titulo="Ventas">
+        <x-ui.tabla titulo="Ventas" por-letra>
             <x-slot:encabezado>
                 @foreach ($columnas as $campo => $etiqueta)
                     <x-ui.encabezado-orden :campo="$campo" :etiqueta="$etiqueta" :sort="$sort" :direction="$direction" />
@@ -46,7 +46,7 @@
                     <td class="whitespace-nowrap">{{ ($venta['forma_pago_nombre'] ?? '') !== '' ? $venta['forma_pago_nombre'] : 'No aplica' }}</td>
                     <td class="whitespace-nowrap tabular-nums">{{ $venta['total_formateado'] }}</td>
                     <td class="whitespace-nowrap text-right">
-                        <x-ui.boton variante="secundario" wire:click="verDetalle({{ $id }})" accion="verDetalle({{ $id }})">Ver detalle</x-ui.boton>
+                        <x-ui.boton data-abrir variante="secundario" wire:click="verDetalle({{ $id }})" accion="verDetalle({{ $id }})">Ver detalle</x-ui.boton>
                         <x-ui.boton variante="secundario" wire:click="imprimirVenta({{ $id }})" accion="imprimirVenta({{ $id }})">Imprimir</x-ui.boton>
                     </td>
                 </tr>

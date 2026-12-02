@@ -25,7 +25,6 @@ use Ventas\Ventas\Application\BuscarVentaPorId;
 use Ventas\Ventas\Application\ConfirmarVenta;
 use Ventas\Ventas\Application\ConsultarVentas;
 use Ventas\Ventas\Application\GenerarPdfComprobanteVenta;
-use Ventas\Ventas\Application\InicializarEsquemaVentas;
 use Ventas\Ventas\Application\ListarVentas;
 use Ventas\Ventas\Application\ListarVentasPeriodo;
 use Ventas\Ventas\Application\NuevaVenta\ActualizarItemCarritoVenta;
@@ -43,7 +42,6 @@ use Ventas\Ventas\Application\NuevaVenta\ObtenerPanelVentas;
 use Ventas\Ventas\Application\NuevaVenta\ObtenerSaldosFavorClientes;
 use Ventas\Ventas\Application\NuevaVenta\ObtenerUsuarioActual;
 use Ventas\Ventas\Application\NuevaVenta\QuitarItemCarritoVenta;
-use Ventas\Ventas\Application\NuevaVenta\RenderizarCarritoVenta;
 use Ventas\Ventas\Application\NuevaVenta\VaciarCarritoVenta;
 use Ventas\Ventas\Application\ObtenerArchivoPdfVenta;
 use Ventas\Ventas\Application\ObtenerComprobanteVenta;
@@ -159,8 +157,6 @@ final class RegistroVentas
 
         $container->bind(ObtenerResumenVentasPeriodo::class, fn (Container $container): ObtenerResumenVentasPeriodo => new ObtenerResumenVentasPeriodo($container->get(VentaRepository::class)));
 
-        $container->bind(InicializarEsquemaVentas::class, fn (Container $container): InicializarEsquemaVentas => new InicializarEsquemaVentas($container->get(VentaRepository::class)));
-
         $container->bind(ObtenerEstadosFiscalesVentas::class, fn (Container $container): ObtenerEstadosFiscalesVentas => new ObtenerEstadosFiscalesVentas($container->get(VentaRepository::class)));
 
         $container->bind(ObtenerDetallesVentas::class, fn (Container $container): ObtenerDetallesVentas => new ObtenerDetallesVentas($container->get(VentaRepository::class)));
@@ -182,8 +178,6 @@ final class RegistroVentas
         $container->bind(ObtenerPanelVentas::class, fn (Container $container): ObtenerPanelVentas => new ObtenerPanelVentas($container->get(UsuarioActualRepository::class)));
 
         $container->bind(GuardarMenuVentas::class, fn (Container $container): GuardarMenuVentas => new GuardarMenuVentas($container->get(UsuarioActualRepository::class), $container->get(MenuVentasRepository::class)));
-
-        $container->bind(RenderizarCarritoVenta::class, fn (): RenderizarCarritoVenta => new RenderizarCarritoVenta);
 
         $container->bind(InterpretarCodigoBalanzaVenta::class, fn (Container $container): InterpretarCodigoBalanzaVenta => new InterpretarCodigoBalanzaVenta($container->get(ProductoRepository::class), $container->get(ConfiguracionVentaRepository::class)));
 

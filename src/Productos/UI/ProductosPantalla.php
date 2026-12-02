@@ -49,6 +49,8 @@ final class ProductosPantalla
     /** @var array<int, mixed>|null */
     private ?array $listasCargadas = null;
 
+    private ?CalculadorCambioBaseMonetaria $calculador = null;
+
     public function __construct(private readonly Container $container) {}
 
     /**
@@ -58,14 +60,41 @@ final class ProductosPantalla
      */
     public function listar(string $q, string $codigo, string $stock, string $activo, string $sort, string $direction): array
     {
-        $productos = $q !== ''
-            ? $this->buscarProductos($this->container, $q, self::LIMITE_BUSQUEDA)
-            : $this->listarProductos($this->container, $sort, $direction);
+        // Una sola consulta para toda la lista (con o sin búsqueda) y el filtro en memoria: buscar ya no corta en 20
+        // ni consulta la base por cada producto (pedido 2026-12-01 17:08, «la búsqueda es muy lenta»).
+        $productos = $this->listarProductos($this->container, $sort, $direction);
+        $productos = $this->filtrarPorTexto($productos, $q);
         $productos = $this->filtrarProductos($productos, $codigo, $stock, $activo);
-        $productos = $this->productosConFormatoMoneda($this->container, $productos);
+        $productos = $this->productosConCosto($this->container, $productos);
         $productos = $this->ordenarProductos($productos, $sort, $direction);
 
         return $productos;
+    }
+
+    /**
+     * Comienzo de palabra en la descripción (UI-038); con números, también comienzo del código o el ID exacto.
+     *
+     * @param  array<int, array<string, mixed>>  $productos
+     * @return array<int, array<string, mixed>>
+     */
+    private function filtrarPorTexto(array $productos, string $q): array
+    {
+        $q = trim($q);
+        $filtrados = $productos;
+
+        if ($q !== '') {
+            $esCodigo = $this->modoBusqueda($q) === 'codigo';
+            $filtrados = array_values(array_filter($productos, static function (array $producto) use ($q, $esCodigo): bool {
+                $codigo = (string) ($producto['cod_barras'] ?? '');
+                $coincide = Busqueda::coincide((string) ($producto['nombre'] ?? ''), $q)
+                    || stripos($codigo, $q) === 0
+                    || ($esCodigo && (string) ($producto['id'] ?? '') === $q);
+
+                return $coincide;
+            }));
+        }
+
+        return $filtrados;
     }
 
     /**
@@ -76,6 +105,7 @@ final class ProductosPantalla
      */
     public function completarPagina(array $productos): array
     {
+        $productos = $this->productosConFormatoMoneda($this->container, $productos);
         $productos = $this->listasPreciosHabilitadas($this->container)
             ? $this->productosConListas($this->container, $productos)
             : $productos;
@@ -545,6 +575,26 @@ final class ProductosPantalla
         $formateadorMoneda = $container->get(FormateadorMoneda::class);
         $resultado = [];
 
+        foreach ($this->productosConCosto($container, $productos) as $producto) {
+            $producto['costo_principal_formateado'] = $formateadorMoneda->formatearPrincipal(
+                (string) $producto['costo_principal_valor']
+            );
+            $resultado[] = $producto;
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Costo y tipo de stock de cada producto, sin consultar la base cuando la fila ya trae el stock.
+     *
+     * @param array<int, array<string, mixed>> $productos
+     * @return array<int, array<string, mixed>>
+     */
+    private function productosConCosto(Container $container, array $productos): array
+    {
+        $resultado = [];
+
         foreach ($productos as $producto) {
             $sinCostoStock = ! array_key_exists('stock_precio_costo_decimal', $producto)
                 && ! array_key_exists('stock_precio_costo', $producto);
@@ -552,11 +602,7 @@ final class ProductosPantalla
                 ? $this->productoFormulario($container, (int) ($producto['id'] ?? 0))
                 : [];
             $producto = array_replace($datosStock, $producto);
-            $costoPrincipal = $this->costoOperativoProducto($container, $producto);
-            $producto['costo_principal_valor'] = $costoPrincipal;
-            $producto['costo_principal_formateado'] = $formateadorMoneda->formatearPrincipal(
-                $costoPrincipal
-            );
+            $producto['costo_principal_valor'] = $this->costoOperativoProducto($container, $producto);
             $producto['tipo_stock_etiqueta'] = $this->usaStockGeneral($producto)
                 ? 'Asociado'
                 : 'Único';
@@ -1048,7 +1094,7 @@ final class ProductosPantalla
     private function costoOperativoProducto(Container $container, array $producto): string
     {
         /** @var CalculadorCambioBaseMonetaria $calculador */
-        $calculador = $container->get(CalculadorCambioBaseMonetaria::class);
+        $calculador = $this->calculador ??= $container->get(CalculadorCambioBaseMonetaria::class);
         $costoStock = (string) (
             $producto['stock_precio_costo_decimal']
             ?? $producto['stock_precio_costo']

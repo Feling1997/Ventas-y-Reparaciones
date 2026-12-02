@@ -6,6 +6,10 @@ namespace App\Providers;
 
 use Ventas\Core\Domain\Valores\SistemasInstalados;
 use Illuminate\Support\ServiceProvider;
+use Ventas\Instalacion\Domain\Repositorios\EntornoInstalacion;
+use Ventas\Instalacion\Infrastructure\LaravelEntornoInstalacion;
+use Ventas\Sistema\Domain\Repositorios\EntornoSistema;
+use Ventas\Sistema\Infrastructure\LaravelEntornoSistema;
 use Ventas\Contactos\Application\ActualizarContacto;
 use Ventas\Contactos\Application\AutocompletarContactos;
 use Ventas\Contactos\Application\BuscarContacto;
@@ -36,6 +40,8 @@ use Ventas\Auth\Application\IniciarAccesoAdministrativo;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
 use Ventas\Usuarios\Infrastructure\Repositories\EloquentUsuarioCoreRepository;
+use Ventas\Usuarios\Domain\Repositorios\TemaUsuarioRepository;
+use Ventas\Usuarios\Infrastructure\Repositories\EloquentTemaUsuarioRepository;
 
 final class CoreServiceProvider extends ServiceProvider
 {
@@ -63,6 +69,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(RolRepository::class, EloquentRolRepository::class);
         $this->app->bind(PermisoRepository::class, EloquentPermisoRepository::class);
         $this->app->bind(UsuarioRepository::class, EloquentUsuarioCoreRepository::class);
+        $this->app->bind(TemaUsuarioRepository::class, EloquentTemaUsuarioRepository::class);
         $this->app->bind(InicializarRbacSistema::class);
         $this->app->bind(ListarPanelUsuarios::class);
         $this->app->bind(GuardarUsuarioCore::class);
@@ -74,6 +81,9 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(VerificarPermisoSistema::class);
         $this->app->bind(SincronizarUsuarioLegacy::class);
         $this->app->bind(VerificarUsuarioSistema::class);
+        // ARQ-004: puertos de Instalación y Sistema (diagnóstico).
+        $this->app->bind(EntornoInstalacion::class, LaravelEntornoInstalacion::class);
+        $this->app->bind(EntornoSistema::class, LaravelEntornoSistema::class);
         $this->app->bind(AutenticarUsuario::class, function ($aplicacion): AutenticarUsuario {
             return new AutenticarUsuario(
                 $aplicacion->make(UsuarioRepository::class),

@@ -2,6 +2,14 @@
 @php
     $control = 'rounded-md border border-[#ced4da] bg-white px-2 py-1 text-[13px]';
     $enlace = 'inline-flex items-center rounded-md border border-[#ced4da] bg-white px-2.5 py-1 text-[13px] leading-5 text-[#212529] hover:bg-[#f8f9fa]';
+    // Tres columnas parejas (UI-042): cada grupo va a la columna más corta, así todo entra a 1920x950 sin desplazarse.
+    $columnas = [[], [], []];
+    $alturas = [0, 0, 0];
+    foreach ($catalogo as $indice => $categoria) {
+        $corta = array_keys($alturas, min($alturas))[0];
+        $columnas[$corta][$indice] = $categoria;
+        $alturas[$corta] += count($categoria['reportes']) + 2;
+    }
 @endphp
 <div class="space-y-3">
     <form wire:submit.prevent class="flex flex-wrap items-end gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200">
@@ -19,9 +27,11 @@
         <x-ui.boton variante="secundario" wire:click="limpiar" accion="limpiar">Limpiar</x-ui.boton>
     </form>
 
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        @foreach ($catalogo as $categoria)
-            <section wire:key="categoria-{{ $loop->index }}" class="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+    <div class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        @foreach (array_filter($columnas) as $numero => $columna)
+        <div wire:key="columna-{{ $numero }}" class="min-w-0 space-y-3">
+        @foreach ($columna as $indice => $categoria)
+            <section wire:key="categoria-{{ $indice }}" class="rounded-xl bg-white p-3 ring-1 ring-slate-200">
                 <h2 class="mb-1 border-b border-slate-200 pb-1 text-sm font-semibold">{{ $categoria['titulo'] }}</h2>
                 <ul class="divide-y divide-slate-100">
                     @foreach ($categoria['reportes'] as $reporte)
@@ -41,6 +51,8 @@
                     @endforeach
                 </ul>
             </section>
+        @endforeach
+        </div>
         @endforeach
     </div>
 </div>

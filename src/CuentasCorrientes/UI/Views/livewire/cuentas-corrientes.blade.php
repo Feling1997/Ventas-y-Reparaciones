@@ -20,7 +20,7 @@
             </div>
         </div>
 
-        <x-ui.tabla titulo="Cuotas pendientes">
+        <x-ui.tabla titulo="Cuotas pendientes" por-letra>
             <x-slot:encabezado>
                 <x-ui.encabezado-orden campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
                 <th>Venta</th>
@@ -49,7 +49,7 @@
                     <td class="whitespace-nowrap text-right">
                         @if (bccomp((string) ($cuota['pendiente'] ?? '0'), '0', 30) === 1)
                             @if ($puedeCobrar)
-                                <x-ui.boton wire:click="cobrar({{ (int) $cuota['id'] }})" accion="cobrar({{ (int) $cuota['id'] }})">Cobrar</x-ui.boton>
+                                <x-ui.boton data-abrir wire:click="cobrar({{ (int) $cuota['id'] }})" accion="cobrar({{ (int) $cuota['id'] }})">Cobrar</x-ui.boton>
                             @endif
                         @elseif ((int) ($cuota['id_venta'] ?? 0) > 0)
                             <a href="{{ route('ventas.show', ['id' => (int) $cuota['id_venta']]) }}" class="{{ $enlace }}">Ver detalle</a>

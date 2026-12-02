@@ -24,7 +24,7 @@
                     <td>{{ $contacto['correo'] }}</td>
                     <td>{{ $contacto['direccion'] }}</td>
                     <td class="whitespace-nowrap text-right">
-                        <x-ui.boton variante="secundario" wire:click="editar({{ $contacto['id'] }})" accion="editar({{ $contacto['id'] }})">Editar</x-ui.boton>
+                        <x-ui.boton data-abrir variante="secundario" wire:click="editar({{ $contacto['id'] }})" accion="editar({{ $contacto['id'] }})">Editar</x-ui.boton>
                         <x-ui.boton variante="peligro" wire:click="pedirDesactivar({{ $contacto['id'] }})">Desactivar</x-ui.boton>
                     </td>
                 </tr>

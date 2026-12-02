@@ -11,7 +11,7 @@
             <p class="ms-auto pb-1 text-sm text-slate-600">Total <strong class="text-slate-900">{{ $total }}</strong></p>
         </div>
 
-        <x-ui.tabla titulo="Presupuestos">
+        <x-ui.tabla titulo="Presupuestos" por-letra>
             <x-slot:encabezado>
                 <x-ui.encabezado-orden campo="id" etiqueta="Presupuesto" :sort="$sort" :direction="$direction" />
                 <x-ui.encabezado-orden campo="cliente" etiqueta="Cliente" :sort="$sort" :direction="$direction" />
@@ -30,7 +30,7 @@
                     <td class="whitespace-nowrap">{{ $presupuesto['descuento_formateado'] ?? '' }}</td>
                     <td class="whitespace-nowrap font-medium">{{ $presupuesto['total_formateado'] ?? '' }}</td>
                     <td class="whitespace-nowrap text-right">
-                        <x-ui.boton variante="secundario" wire:click="verDetalle({{ (int) $presupuesto['id'] }})" accion="verDetalle({{ (int) $presupuesto['id'] }})">Ver detalle</x-ui.boton>
+                        <x-ui.boton data-abrir variante="secundario" wire:click="verDetalle({{ (int) $presupuesto['id'] }})" accion="verDetalle({{ (int) $presupuesto['id'] }})">Ver detalle</x-ui.boton>
                         <x-ui.boton variante="secundario" wire:click="imprimirPresupuesto({{ (int) $presupuesto['id'] }})" accion="imprimirPresupuesto({{ (int) $presupuesto['id'] }})">Imprimir</x-ui.boton>
                     </td>
                 </tr>

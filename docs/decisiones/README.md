@@ -30,6 +30,8 @@ Pregunta abierta: agrupar Productos, Stock, ListasPrecios y UnidadesMedida como 
 | [DEC-2026-11-30-05](DEC-2026-11-30-05.md) | Pantallas comunes dentro de cada sistema, configuración de Reparaciones sin monedas y Diagnóstico/Backups sin detalle técnico | confirmada |
 | [DEC-2026-12-01-01](DEC-2026-12-01-01.md) | Ventanas flotantes salvo lo del menú lateral, alertas con número, un solo título y buscadores por comienzo de palabra | confirmada |
 | [DEC-2026-12-01-02](DEC-2026-12-01-02.md) | Sistema lo más liviano posible: respuestas comprimidas, tope de peso por pantalla, sin consultas de estructura en cada carga y OPcache | confirmada |
+| [DEC-2026-12-01-03](DEC-2026-12-01-03.md) | Modo oscuro con botón luna/sol guardado por usuario; único x-effect para la clase dark | confirmada |
+| [DEC-2026-12-02-01](DEC-2026-12-02-01.md) | Producción en una computadora; Productos, Stock, ListasPrecios y UnidadesMedida forman el contexto «Catálogo»; Backblaze e impresoras siguen | confirmada |
 
 ## Historial del kit
 

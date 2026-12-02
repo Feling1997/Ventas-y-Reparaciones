@@ -453,69 +453,6 @@ final class MySQLListaPrecioRepository implements ListaPrecioRepository
         return $resultado;
     }
 
-    public function inicializarEsquema(): void
-    {
-        try {
-            $this->pdo->exec("CREATE TABLE IF NOT EXISTS listas_precios (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                nombre VARCHAR(80) NOT NULL,
-                activo TINYINT(1) NOT NULL DEFAULT 1,
-                creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            asegurar_columna_bd($this->pdo, 'listas_precios', 'nombre', "ALTER TABLE listas_precios ADD COLUMN nombre VARCHAR(80) NOT NULL DEFAULT '' AFTER id");
-            asegurar_columna_bd($this->pdo, 'listas_precios', 'activo', 'ALTER TABLE listas_precios ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1 AFTER nombre');
-            asegurar_columna_bd($this->pdo, 'listas_precios', 'creado_en', 'ALTER TABLE listas_precios ADD COLUMN creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP');
-            $this->pdo->exec("CREATE TABLE IF NOT EXISTS producto_precios (
-                id_producto INT NOT NULL,
-                id_lista INT NOT NULL,
-                porcentaje DECIMAL(12,4) NOT NULL DEFAULT 0,
-                precio DECIMAL(14,2) NOT NULL DEFAULT 0,
-                PRIMARY KEY (id_producto, id_lista)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            asegurar_columna_bd($this->pdo, 'producto_precios', 'porcentaje', 'ALTER TABLE producto_precios ADD COLUMN porcentaje DECIMAL(12,4) NOT NULL DEFAULT 0 AFTER id_lista');
-            asegurar_columna_bd($this->pdo, 'producto_precios', 'precio', 'ALTER TABLE producto_precios ADD COLUMN precio DECIMAL(14,2) NOT NULL DEFAULT 0 AFTER porcentaje');
-            $this->pdo->exec("CREATE TABLE IF NOT EXISTS historial_precios (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                id_producto INT NOT NULL,
-                id_lista INT NOT NULL,
-                precio_anterior DECIMAL(14,2) NOT NULL DEFAULT 0,
-                precio_nuevo DECIMAL(14,2) NOT NULL DEFAULT 0,
-                origen VARCHAR(40) NOT NULL DEFAULT 'manual',
-                creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                KEY idx_historial_precios_fecha (creado_en),
-                KEY idx_historial_precios_lista (id_lista),
-                KEY idx_historial_precios_producto (id_producto)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            $this->asegurarListaBase('Costo');
-            $this->asegurarColumnaCliente();
-        } catch (Throwable $throwable) {
-            $this->registrarError('ListaPrecio::asegurar_tablas', $throwable);
-        }
-    }
-
-    private function asegurarListaBase(string $nombre): void
-    {
-        $statement = $this->pdo->prepare('SELECT id FROM listas_precios WHERE LOWER(nombre) = LOWER(?) LIMIT 1');
-        $statement->execute([$nombre]);
-        $fila = $statement->fetch(PDO::FETCH_ASSOC);
-
-        if (is_array($fila)) {
-            $this->pdo->prepare('UPDATE listas_precios SET activo = 1 WHERE id = ?')->execute([(int) $fila['id']]);
-        } else {
-            $this->pdo->prepare('INSERT INTO listas_precios (nombre, activo) VALUES (?, 1)')->execute([$nombre]);
-        }
-    }
-
-    private function asegurarColumnaCliente(): void
-    {
-        $statement = $this->pdo->prepare('SHOW COLUMNS FROM clientes LIKE ?');
-        $statement->execute(['id_lista_precio']);
-
-        if (!$statement->fetch()) {
-            $this->pdo->exec('ALTER TABLE clientes ADD COLUMN id_lista_precio INT NULL AFTER email');
-        }
-    }
-
     private function normalizarOrden(string $ordenSql): string
     {
         $permitidos = [

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Ventas\Instalacion\Application;
 
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
-use PDO;
 use Throwable;
+use Ventas\Instalacion\Domain\Repositorios\EntornoInstalacion;
 
 /**
  * Instalación guiada. ARQ-010 (DEC-2026-11-30-02): una sola base (DB_DATABASE) para los dos sistemas;
@@ -15,6 +13,10 @@ use Throwable;
  */
 final class VerificarInstalacion
 {
+    public function __construct(private readonly EntornoInstalacion $entorno)
+    {
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -27,8 +29,8 @@ final class VerificarInstalacion
             'storage' => $this->storage(),
             'bases' => $preparar ? $this->crearBases() : $this->bases(),
             'migraciones' => $preparar ? $this->migrar() : ['estado' => 'PENDIENTE', 'mensaje' => 'No ejecutado'],
-            'sistemas' => ['estado' => 'OK', 'mensaje' => implode(' y ', (array) config('sistemas.instalados', []))],
-            'modo' => config('reparaciones.modo', 'laravel'),
+            'sistemas' => ['estado' => 'OK', 'mensaje' => implode(' y ', $this->entorno->sistemasInstalados())],
+            'modo' => $this->entorno->modoReparaciones(),
         ];
 
         return $resultado;
@@ -73,7 +75,7 @@ final class VerificarInstalacion
         $mensaje = 'conexion disponible';
 
         try {
-            $this->pdoServidor();
+            $this->entorno->verificarServidor();
         } catch (Throwable $throwable) {
             $estado = 'ERROR';
             $mensaje = $throwable->getMessage();
@@ -87,8 +89,8 @@ final class VerificarInstalacion
      */
     private function storage(): array
     {
-        $ruta = storage_path('app');
-        $estado = File::isWritable($ruta) ? 'OK' : 'ERROR';
+        $ruta = $this->entorno->rutaAlmacenamiento();
+        $estado = $this->entorno->almacenamientoEscribible($ruta) ? 'OK' : 'ERROR';
 
         return ['estado' => $estado, 'ruta' => $ruta];
     }
@@ -99,14 +101,14 @@ final class VerificarInstalacion
     private function bases(): array
     {
         $base = $this->baseUnica();
-        $datos = [$base => ['estado' => $this->baseExiste($base) ? 'OK' : 'PENDIENTE']];
+        $datos = [$base => ['estado' => $this->entorno->baseExiste($base) ? 'OK' : 'PENDIENTE']];
 
         return $datos;
     }
 
     private function baseUnica(): string
     {
-        $base = (string) env('DB_DATABASE', 'sistema_ventas');
+        $base = $this->entorno->baseConfigurada();
 
         return $base;
     }
@@ -117,33 +119,11 @@ final class VerificarInstalacion
     private function crearBases(): array
     {
         $base = $this->baseUnica();
-        $existia = $this->baseExiste($base);
-        $this->pdoServidor()->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '', $base) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        $existia = $this->entorno->baseExiste($base);
+        $this->entorno->crearBase($base);
         $datos = [$base => ['estado' => 'OK', 'mensaje' => $existia ? 'base ya existia' : 'base creada']];
 
         return $datos;
-    }
-
-    private function baseExiste(string $base): bool
-    {
-        $sentencia = $this->pdoServidor()->prepare('SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?');
-        $sentencia->execute([$base]);
-        $existe = (bool) $sentencia->fetchColumn();
-
-        return $existe;
-    }
-
-    private function pdoServidor(): PDO
-    {
-        $host = (string) env('DB_HOST', '127.0.0.1');
-        $port = (string) env('DB_PORT', '3306');
-        $usuario = (string) env('DB_USERNAME', 'root');
-        $clave = (string) env('DB_PASSWORD', '');
-        $pdo = new PDO('mysql:host=' . $host . ';port=' . $port . ';charset=utf8mb4', $usuario, $clave, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
-
-        return $pdo;
     }
 
     /**
@@ -153,8 +133,8 @@ final class VerificarInstalacion
     {
         $datos = ['estado' => 'OK'];
 
-        foreach ((array) config('sistemas.migraciones', []) as $sistema => $paths) {
-            $datos[$sistema] = in_array($sistema, (array) config('sistemas.instalados', []), true)
+        foreach ($this->entorno->migracionesPorSistema() as $sistema => $paths) {
+            $datos[$sistema] = in_array($sistema, $this->entorno->sistemasInstalados(), true)
                 ? $this->migrarPaths('mysql', (array) $paths)
                 : ['estado' => 'OK', 'mensaje' => 'no instalado'];
         }
@@ -171,7 +151,7 @@ final class VerificarInstalacion
         $datos = [];
 
         foreach ($paths as $path) {
-            $codigo = Artisan::call('migrate', ['--database' => $database, '--path' => $path, '--force' => true]);
+            $codigo = $this->entorno->migrar($database, $path);
             $datos[] = ['path' => $path, 'codigo' => $codigo];
         }
 

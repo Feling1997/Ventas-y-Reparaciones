@@ -17,7 +17,6 @@ use Ventas\ListasPrecios\Application\EsListaCosto;
 use Ventas\ListasPrecios\Application\EsListaPublico;
 use Ventas\ListasPrecios\Application\GuardarPrecioProducto;
 use Ventas\ListasPrecios\Application\GuardarPrecioProductoOrigen;
-use Ventas\ListasPrecios\Application\InicializarEsquemaListasPrecios;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Application\ListarProductosParaExportar;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
@@ -83,7 +82,5 @@ final class RegistroListasPrecios
         $container->bind(ListarProductosParaExportar::class, fn (Container $container): ListarProductosParaExportar => new ListarProductosParaExportar($container->get(ListaPrecioRepository::class)));
 
         $container->bind(ObtenerHistorialPrecios::class, fn (Container $container): ObtenerHistorialPrecios => new ObtenerHistorialPrecios($container->get(ListaPrecioRepository::class)));
-
-        $container->bind(InicializarEsquemaListasPrecios::class, fn (Container $container): InicializarEsquemaListasPrecios => new InicializarEsquemaListasPrecios($container->get(ListaPrecioRepository::class)));
     }
 }

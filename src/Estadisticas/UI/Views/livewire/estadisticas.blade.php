@@ -21,7 +21,7 @@
     $periodos = ['hoy' => 'Hoy', 'ayer' => 'Ayer', 'ultimos_7_dias' => 'Últimos 7 días', 'ultimos_30_dias' => 'Últimos 30 días',
         'este_mes' => 'Este mes', 'mes_anterior' => 'Mes anterior', 'este_anio' => 'Este año', 'personalizado' => 'Personalizado'];
     $control = 'rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm';
-    $tarjeta = 'rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200';
+    $tarjeta = 'rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200';
     $titulo = 'text-sm font-semibold text-slate-900';
     $subtitulo = 'text-xs text-slate-500';
     $vacio = 'py-5 text-center text-sm text-slate-400';
@@ -91,10 +91,12 @@
             ];
             $hayActividad = array_sum(array_column($act['puntos'], 'actual')) + array_sum(array_column($act['puntos'], 'anterior')) > 0;
         @endphp
-        <div class="space-y-4" data-panel-estadisticas wire:loading.class="opacity-60">
+        <div class="space-y-3" data-panel-estadisticas wire:loading.class="opacity-60">
+            {{-- Todo en una pantalla a 1920x950 (pedido 2026-12-01 18:27): dos filas de cuatro columnas debajo de los indicadores. --}}
 
             {{-- Indicadores --}}
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {{-- Indicadores --}}
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 @foreach ($indicadores as $indicador)
                     <div class="{{ $tarjeta }}">
                         <div class="flex items-center gap-2">
@@ -116,8 +118,8 @@
                 @endforeach
             </div>
 
-            {{-- Actividad y formas de pago / productos --}}
-            <div class="grid gap-4 xl:grid-cols-2">
+            {{-- Actividad, facturación, formas de pago y productos más vendidos --}}
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <section class="{{ $tarjeta }}">
                     <header class="mb-2 flex flex-wrap items-start justify-between gap-2">
                         <div>
@@ -131,13 +133,13 @@
                     </header>
                     @if ($act['puntos'] !== [] && $hayActividad)
                         <div class="flex gap-2">
-                            <div class="relative shrink-0 text-right text-xs text-slate-400" style="width: 28px; height: 150px">
+                            <div class="relative shrink-0 text-right text-xs text-slate-400" style="width: 28px; height: 110px">
                                 @foreach ($act['guias'] as $guia)
                                     <span class="absolute right-0" style="top: {{ $guia['porcentaje'] }}%; transform: translateY(-50%)">{{ $guia['valor'] }}</span>
                                 @endforeach
                             </div>
                             <div class="min-w-0 flex-1">
-                                <div class="relative" style="height: 150px">
+                                <div class="relative" style="height: 110px">
                                     @foreach ($act['guias'] as $guia)
                                         <div class="absolute inset-x-0 border-t border-slate-200" style="top: {{ $guia['porcentaje'] }}%; opacity: .6"></div>
                                     @endforeach
@@ -166,10 +168,53 @@
                         <p class="{{ $vacio }}">No hay ventas en el período seleccionado.</p>
                     @endif
                 </section>
-
                 <section class="{{ $tarjeta }}">
-                    <h2 class="{{ $titulo }} mb-2">Formas de pago y productos</h2>
-                    <div class="flex flex-wrap items-center gap-6">
+                    <header class="mb-2 flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 class="{{ $titulo }}">Facturación</h2>
+                            <p class="{{ $subtitulo }}">Por moneda, con la cantidad de ventas</p>
+                        </div>
+                        <p class="flex flex-wrap gap-3 text-xs text-slate-600">
+                            <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width: 16px; height: 3px; background: {{ $azul }}"></span>Ventas</span>
+                            @foreach (array_keys($evo['monedas']) as $indice => $codigo)
+                                <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width: 10px; height: 10px; background: {{ $g['colores'][($indice + 1) % count($g['colores'])]['hex'] }}; opacity: .5"></span>{{ $codigo }}</span>
+                            @endforeach
+                        </p>
+                    </header>
+                    @if ($evo['etiquetas'] !== [])
+                        <div class="flex gap-2">
+                            <div class="flex shrink-0 flex-col justify-between text-right text-xs text-slate-400" style="width: 28px; height: 110px">
+                                @foreach (array_reverse($evo['guias']) as $guia)
+                                    <span>{{ $guia['valor'] }}</span>
+                                @endforeach
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="relative border-b border-slate-200" style="height: 110px">
+                                    <svg width="100%" height="100%" viewBox="0 0 {{ $g['ancho'] }} {{ $g['alto'] }}" preserveAspectRatio="none" class="absolute inset-0" role="img" aria-label="Facturación por moneda y cantidad de ventas">
+                                        @foreach (array_keys($evo['monedas']) as $indice => $codigo)
+                                            @foreach ($evo['monedas'][$codigo] as $barra)
+                                                <rect x="{{ $barra['x'] }}" y="{{ $g['alto'] - $barra['alto'] }}" width="{{ $evo['anchoBarra'] }}" height="{{ $barra['alto'] }}" rx="3"
+                                                    fill="{{ $g['colores'][($indice + 1) % count($g['colores'])]['hex'] }}" fill-opacity="0.5"><title>{{ $barra['etiqueta'] }} · {{ $barra['texto'] }}</title></rect>
+                                            @endforeach
+                                        @endforeach
+                                        <polyline points="{{ $evo['linea'] }}" fill="none" stroke="{{ $azul }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                                    </svg>
+                                </div>
+                                @php $saltoEtiquetas = max(1, (int) ceil(count($evo['etiquetas']) / 10)); @endphp
+                                <div class="mt-1 flex text-xs text-slate-500">
+                                    @foreach ($evo['etiquetas'] as $etiqueta)
+                                        <span class="min-w-0 flex-1 truncate text-center" title="{{ $etiqueta }}">{{ $loop->index % $saltoEtiquetas === 0 ? $etiqueta : '' }}</span>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @else
+                        <p class="{{ $vacio }}">No hay datos para el período seleccionado.</p>
+                    @endif
+                </section>
+                <section class="{{ $tarjeta }}">
+                    <h2 class="{{ $titulo }} mb-2">Formas de pago</h2>
+                    <div class="flex flex-wrap items-center justify-center gap-6">
                         @if ($g['formasEtiquetas'] !== [])
                             @php $diametro = \Ventas\Estadisticas\UI\GraficosEstadisticas::DONA_DIAMETRO; @endphp
                             <div class="relative mx-auto shrink-0 overflow-hidden" style="width: {{ \Ventas\Estadisticas\UI\GraficosEstadisticas::DONA_ANCHO }}px; max-width: 100%; height: {{ \Ventas\Estadisticas\UI\GraficosEstadisticas::DONA_ALTO }}px">
@@ -200,73 +245,102 @@
                             <p class="{{ $vacio }}">Sin ventas en el período.</p>
                         @endif
 
-                        <div class="min-w-0 flex-1">
-                            @if ($datos['productos_top'] !== [])
-                                <ul class="space-y-2">
-                                    @foreach ($datos['productos_top'] as $producto)
-                                        @php $ancho = $g['ejeProductos']['maximo'] > 0 ? round(100 * (float) $producto['cantidad'] / $g['ejeProductos']['maximo'], 2) : 0; @endphp
-                                        <li class="flex items-center gap-3 text-sm" title="{{ PresentacionVisual::decimal($producto['cantidad']) }} u · {{ PresentacionVisual::decimal($producto['participacion'], 1) }} % · {{ $producto['facturacion_formateada'] }}">
-                                            <span class="truncate text-right text-slate-700" style="width: 110px">{{ $producto['producto'] }}</span>
-                                            <span class="flex-1">
-                                                <span class="block rounded-md" style="height: 12px; width: {{ max($ancho, 2) }}%; background: {{ $loop->first ? $azul : $celeste }}"></span>
-                                            </span>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                                <div class="mt-1 flex gap-3 text-xs text-slate-400">
-                                    <span style="width: 110px"></span>
-                                    <span class="flex flex-1 justify-between border-t border-slate-200 pt-1">
-                                        @foreach ($g['ejeProductos']['marcas'] as $marca)
-                                            <span>{{ $marca }}</span>
-                                        @endforeach
-                                    </span>
-                                </div>
-                            @else
-                                <p class="{{ $vacio }}">No hay productos vendidos.</p>
-                            @endif
-                        </div>
                     </div>
+                </section>
+                <section class="{{ $tarjeta }}">
+                    <header class="mb-2 flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 class="{{ $titulo }}">Productos más vendidos</h2>
+                            <p class="{{ $subtitulo }}">Por unidades vendidas en el período</p>
+                        </div>
+                    </header>
+                    <ol class="space-y-2">
+                        @forelse ($datos['productos_top'] as $producto)
+                            @php $ancho = $g['ejeProductos']['maximo'] > 0 ? round(100 * (float) $producto['cantidad'] / $g['ejeProductos']['maximo'], 2) : 0; @endphp
+                            <li class="flex items-center gap-2 text-sm" title="{{ PresentacionVisual::decimal($producto['participacion'], 1) }} % de las unidades vendidas">
+                                <span class="min-w-0 flex-1 truncate text-slate-700" title="{{ $producto['producto'] }}"><span class="text-slate-400">{{ $loop->iteration }}.</span> {{ $producto['producto'] }}</span>
+                                <span class="shrink-0 rounded-full bg-slate-100" style="width: 56px; height: 6px"><span class="block h-full rounded-full" style="width: {{ max($ancho, 2) }}%; background: {{ $loop->first ? $azul : $celeste }}"></span></span>
+                                <span class="whitespace-nowrap text-xs text-slate-500">{{ PresentacionVisual::decimal($producto['cantidad']) }} u</span>
+                                <span class="whitespace-nowrap font-medium">{{ $producto['facturacion_formateada'] }}</span>
+                            </li>
+                        @empty
+                            <li class="{{ $vacio }}">No hay productos vendidos.</li>
+                        @endforelse
+                    </ol>
                 </section>
             </div>
 
-            {{-- Ventas recientes, cuentas corrientes y clientes --}}
-            <div class="grid gap-4 xl:grid-cols-3">
-                <section class="{{ $tarjeta }} xl:col-span-2">
-                    <header class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="{{ $titulo }}">Ventas recientes</h2>
-                        <a href="{{ route('ventas.consultar') }}" class="text-xs text-marca-600 hover:underline">Ver todas</a>
-                    </header>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full text-left text-sm">
-                            <thead class="bg-slate-50 text-slate-700">
-                                <tr>
-                                    <th class="px-3 py-2 font-semibold">Venta</th>
-                                    <th class="px-3 py-2 font-semibold">Fecha</th>
-                                    <th class="px-3 py-2 font-semibold">Cliente</th>
-                                    <th class="px-3 py-2 font-semibold">Forma de pago</th>
-                                    <th class="px-3 py-2 text-right font-semibold">Total</th>
-                                    <th class="px-3 py-2 font-semibold">Plan</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                @forelse ($datos['recientes'] as $venta)
-                                    @php $contado = str_contains(mb_strtolower((string) ($venta['plan_pago'] ?? '')), 'contado'); @endphp
-                                    <tr wire:key="venta-{{ $venta['id'] }}" class="hover:bg-slate-50">
-                                        <td class="px-3 py-2"><a href="{{ route('ventas.show', ['id' => (int) $venta['id']]) }}" class="font-medium text-marca-600 hover:underline">{{ PresentacionVisual::identificador($venta['id']) }}</a></td>
-                                        <td class="whitespace-nowrap px-3 py-2 text-slate-600">{{ date('d/m/Y H:i', strtotime((string) $venta['fecha'])) }}</td>
-                                        <td class="px-3 py-2">{{ $venta['cliente_nombre'] ?? '' }}</td>
-                                        <td class="px-3 py-2 text-slate-600">{{ $venta['forma_pago_nombre'] ?? '' }}</td>
-                                        <td class="whitespace-nowrap px-3 py-2 text-right font-medium">{{ $venta['total_formateado'] ?? '' }}</td>
-                                        <td class="px-3 py-2"><span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-exito-50 text-exito-800' => $contado, 'bg-advertencia-50 text-advertencia-800' => ! $contado])>{{ $venta['plan_pago'] ?? '' }}</span></td>
+            {{-- Ventas recientes y stock; cuentas corrientes y clientes; días y horarios y menor movimiento --}}
+            <div class="grid items-start gap-3 xl:grid-cols-4">
+                <div class="min-w-0 space-y-3 xl:col-span-2">
+                    <section class="{{ $tarjeta }}">
+                        <header class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="{{ $titulo }}">Ventas recientes</h2>
+                            <a href="{{ route('ventas.consultar') }}" class="text-xs text-marca-600 hover:underline">Ver todas</a>
+                        </header>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-left text-sm">
+                                <thead class="bg-slate-50 text-slate-700">
+                                    <tr>
+                                        <th class="px-3 py-1 font-semibold">Venta</th>
+                                        <th class="px-3 py-1 font-semibold">Fecha</th>
+                                        <th class="px-3 py-1 font-semibold">Cliente</th>
+                                        <th class="px-3 py-1 font-semibold">Forma de pago</th>
+                                        <th class="px-3 py-1 text-right font-semibold">Total</th>
+                                        <th class="px-3 py-1 font-semibold">Plan</th>
                                     </tr>
-                                @empty
-                                    <tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">No hay ventas en el período.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-                <div class="space-y-4">
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @forelse (array_slice($datos['recientes'], 0, 8) as $venta)
+                                        @php $contado = str_contains(mb_strtolower((string) ($venta['plan_pago'] ?? '')), 'contado'); @endphp
+                                        <tr wire:key="venta-{{ $venta['id'] }}" class="hover:bg-slate-50">
+                                            <td class="px-3 py-1"><a href="{{ route('ventas.show', ['id' => (int) $venta['id']]) }}" class="font-medium text-marca-600 hover:underline">{{ PresentacionVisual::identificador($venta['id']) }}</a></td>
+                                            <td class="whitespace-nowrap px-3 py-1 text-slate-600">{{ date('d/m/Y H:i', strtotime((string) $venta['fecha'])) }}</td>
+                                            <td class="px-3 py-1">{{ $venta['cliente_nombre'] ?? '' }}</td>
+                                            <td class="px-3 py-1 text-slate-600">{{ $venta['forma_pago_nombre'] ?? '' }}</td>
+                                            <td class="whitespace-nowrap px-3 py-1 text-right font-medium">{{ $venta['total_formateado'] ?? '' }}</td>
+                                            <td class="px-3 py-1"><span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-exito-50 text-exito-800' => $contado, 'bg-advertencia-50 text-advertencia-800' => ! $contado])>{{ $venta['plan_pago'] ?? '' }}</span></td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">No hay ventas en el período.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section class="{{ $tarjeta }}">
+                        <header class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="{{ $titulo }}">Stock</h2>
+                            <p class="flex flex-wrap gap-2 text-xs font-medium">
+                                <span class="rounded-full bg-peligro-50 px-2 py-0.5 text-peligro-800">Sin stock {{ $stock['productos_sin_stock'] ?? 0 }}</span>
+                                <span class="rounded-full bg-advertencia-50 px-2 py-0.5 text-advertencia-800">Bajo mínimo {{ $stock['bajo_minimo'] ?? 0 }}</span>
+                                <span class="rounded-full bg-advertencia-50 px-2 py-0.5 text-advertencia-800">Con alerta {{ $stock['con_alerta'] ?? 0 }}</span>
+                                @if ($stockGeneralHabilitado)
+                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Stocks asociados {{ $stock['asociados'] ?? 0 }}</span>
+                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Stocks únicos {{ $stock['unicos'] ?? 0 }}</span>
+                                @endif
+                            </p>
+                        </header>
+                        <ul class="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2 xl:grid-cols-3">
+                            @forelse (array_slice($datos['stock_critico'], 0, 6) as $item)
+                                @php
+                                    $minimo = (float) $item['stock_minimo'];
+                                    $nivel = $minimo > 0 ? max(0, min(100, (int) round(100 * (float) $item['cantidad'] / $minimo))) : 0;
+                                @endphp
+                                <li>
+                                    <div class="flex justify-between gap-2">
+                                        <span class="truncate text-slate-700">{{ $item['nombre'] }}@if ($stockGeneralHabilitado) <span class="text-slate-400">· {{ $item['tipo_stock'] === 'general' ? 'Asociado' : 'Único' }}</span>@endif</span>
+                                        <span class="whitespace-nowrap text-xs text-slate-600"><strong class="text-peligro-700">{{ PresentacionVisual::decimal($item['cantidad']) }}</strong> de {{ PresentacionVisual::decimal($item['stock_minimo']) }} {{ PresentacionVisual::unidad($item['unidad']) }}</span>
+                                    </div>
+                                    <div class="mt-1 rounded-full bg-slate-100" style="height: 6px"><div class="h-full rounded-full" style="width: {{ max($nivel, 2) }}%; background: {{ $rojo }}"></div></div>
+                                </li>
+                            @empty
+                                <li class="text-slate-400">No hay stock crítico.</li>
+                            @endforelse
+                        </ul>
+                    </section>
+                </div>
+                <div class="min-w-0 space-y-3">
                     <section class="{{ $tarjeta }}">
                         <h2 class="{{ $titulo }} mb-2">Cuentas corrientes</h2>
                         @php
@@ -275,7 +349,7 @@
                             $totalCuotas = max(1, $vencidas + $proximas);
                         @endphp
                         <p class="text-xl font-bold text-slate-900">{{ $cc['resumen']['cuentas_con_deuda'] ?? 0 }} <span class="text-sm font-normal text-slate-500">cuentas con deuda</span></p>
-                        <div class="mt-3 flex overflow-hidden rounded-full bg-slate-100" style="height: 8px" role="img" aria-label="Cuotas vencidas y próximas a vencer">
+                        <div class="mt-2 flex overflow-hidden rounded-full bg-slate-100" style="height: 8px" role="img" aria-label="Cuotas vencidas y próximas a vencer">
                             <span style="width: {{ round(100 * $vencidas / $totalCuotas, 1) }}%; background: {{ $rojo }}"></span>
                             <span style="width: {{ round(100 * $proximas / $totalCuotas, 1) }}%; background: {{ $naranja }}"></span>
                         </div>
@@ -283,7 +357,7 @@
                             <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width: 8px; height: 8px; background: {{ $rojo }}"></span>Vencidas <strong>{{ $vencidas }}</strong></span>
                             <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width: 8px; height: 8px; background: {{ $naranja }}"></span>Próximas 7 días <strong>{{ $proximas }}</strong></span>
                         </p>
-                        <ul class="mt-3 space-y-1 border-t border-slate-200 pt-2 text-sm">
+                        <ul class="mt-2 space-y-1 border-t border-slate-200 pt-2 text-sm">
                             @forelse ($cc['totales'] as $total)
                                 <li class="flex justify-between"><span class="text-slate-600">Pendiente {{ $total['moneda_codigo'] }}</span><strong>{{ $total['saldo_formateado'] }}</strong></li>
                             @empty
@@ -293,18 +367,14 @@
                         <a href="{{ route('cuentas-corrientes.index') }}" wire:navigate class="mt-2 inline-block text-xs text-marca-600 hover:underline">Ver cuentas corrientes</a>
                     </section>
                     <section class="{{ $tarjeta }}">
-                        <h2 class="{{ $titulo }} mb-3">Clientes con más compras</h2>
+                        <h2 class="{{ $titulo }} mb-2">Clientes con más compras</h2>
                         <ol class="space-y-2">
                             @forelse ($datos['clientes'] as $cliente)
-                                <li class="text-sm">
-                                    <div class="flex justify-between gap-2">
-                                        <span class="truncate text-slate-700">{{ $cliente['cliente'] }}</span>
-                                        <span class="whitespace-nowrap font-medium">{{ $cliente['total_formateado'] }}</span>
-                                    </div>
-                                    <div class="mt-1 flex items-center gap-2">
-                                        <span class="flex-1 rounded-full bg-slate-100" style="height: 6px"><span class="block h-full rounded-full" style="width: {{ $g['clientes'][$loop->index] }}%; background: {{ $verde }}"></span></span>
-                                        <span class="whitespace-nowrap text-xs text-slate-500">{{ $cliente['compras'] }} compras</span>
-                                    </div>
+                                <li class="flex items-center gap-2 text-sm">
+                                    <span class="min-w-0 flex-1 truncate text-slate-700" title="{{ $cliente['cliente'] }}">{{ $cliente['cliente'] }}</span>
+                                    <span class="shrink-0 rounded-full bg-slate-100" style="width: 56px; height: 6px"><span class="block h-full rounded-full" style="width: {{ $g['clientes'][$loop->index] }}%; background: {{ $verde }}"></span></span>
+                                    <span class="whitespace-nowrap text-xs text-slate-500">{{ $cliente['compras'] }} compras</span>
+                                    <span class="whitespace-nowrap font-medium">{{ $cliente['total_formateado'] }}</span>
                                 </li>
                             @empty
                                 <li class="{{ $vacio }}">No hay actividad de clientes.</li>
@@ -312,136 +382,56 @@
                         </ol>
                     </section>
                 </div>
-            </div>
-
-            {{-- Facturación, días y horarios, y menor movimiento --}}
-            <div class="grid gap-4 xl:grid-cols-3">
-                <section class="{{ $tarjeta }}">
-                    <header class="mb-2 flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                            <h2 class="{{ $titulo }}">Facturación</h2>
-                            <p class="{{ $subtitulo }}">Por moneda, con la cantidad de ventas</p>
-                        </div>
-                        <p class="flex flex-wrap gap-3 text-xs text-slate-600">
-                            <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width: 16px; height: 3px; background: {{ $azul }}"></span>Ventas</span>
-                            @foreach (array_keys($evo['monedas']) as $indice => $codigo)
-                                <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width: 10px; height: 10px; background: {{ $g['colores'][($indice + 1) % count($g['colores'])]['hex'] }}; opacity: .5"></span>{{ $codigo }}</span>
-                            @endforeach
-                        </p>
-                    </header>
-                    @if ($evo['etiquetas'] !== [])
-                        <div class="flex gap-2">
-                            <div class="flex shrink-0 flex-col justify-between text-right text-xs text-slate-400" style="width: 28px; height: 150px">
-                                @foreach (array_reverse($evo['guias']) as $guia)
-                                    <span>{{ $guia['valor'] }}</span>
-                                @endforeach
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="relative border-b border-slate-200" style="height: 150px">
-                                    <svg width="100%" height="100%" viewBox="0 0 {{ $g['ancho'] }} {{ $g['alto'] }}" preserveAspectRatio="none" class="absolute inset-0" role="img" aria-label="Facturación por moneda y cantidad de ventas">
-                                        @foreach (array_keys($evo['monedas']) as $indice => $codigo)
-                                            @foreach ($evo['monedas'][$codigo] as $barra)
-                                                <rect x="{{ $barra['x'] }}" y="{{ $g['alto'] - $barra['alto'] }}" width="{{ $evo['anchoBarra'] }}" height="{{ $barra['alto'] }}" rx="3"
-                                                    fill="{{ $g['colores'][($indice + 1) % count($g['colores'])]['hex'] }}" fill-opacity="0.5"><title>{{ $barra['etiqueta'] }} · {{ $barra['texto'] }}</title></rect>
-                                            @endforeach
-                                        @endforeach
-                                        <polyline points="{{ $evo['linea'] }}" fill="none" stroke="{{ $azul }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-                                    </svg>
+                <div class="min-w-0 space-y-3">
+                    <section class="{{ $tarjeta }}">
+                        <h2 class="{{ $titulo }}">Días y horarios</h2>
+                        <p class="{{ $subtitulo }} mb-2">Cuándo se vende más</p>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <div>
+                                <div class="flex items-end gap-1" style="height: 80px" role="img" aria-label="Ventas por día de la semana">
+                                    @foreach ($g['semana'] as $dia)
+                                        <div class="flex h-full flex-1 flex-col items-center justify-end" title="{{ $dia['etiqueta'] }}: {{ $dia['ventas'] }} ventas">
+                                            <span class="text-xs text-slate-600">{{ $dia['ventas'] ?: '' }}</span>
+                                            <span class="block w-full rounded-t" style="height: {{ max($dia['porcentaje'], 3) }}%; background: {{ $dia['porcentaje'] === 100 && $dia['ventas'] > 0 ? $azul : $celeste }}; opacity: {{ $dia['porcentaje'] === 100 ? 1 : .7 }}"></span>
+                                        </div>
+                                    @endforeach
                                 </div>
-                                @php $saltoEtiquetas = max(1, (int) ceil(count($evo['etiquetas']) / 10)); @endphp
-                                <div class="mt-1 flex text-xs text-slate-500">
-                                    @foreach ($evo['etiquetas'] as $etiqueta)
-                                        <span class="min-w-0 flex-1 truncate text-center" title="{{ $etiqueta }}">{{ $loop->index % $saltoEtiquetas === 0 ? $etiqueta : '' }}</span>
+                                <div class="mt-1 flex gap-1 text-center text-xs text-slate-500">
+                                    @foreach ($g['semana'] as $dia)
+                                        <span class="flex-1">{{ $dia['etiqueta'] }}</span>
                                     @endforeach
                                 </div>
                             </div>
-                        </div>
-                    @else
-                        <p class="{{ $vacio }}">No hay datos para el período seleccionado.</p>
-                    @endif
-                </section>
-
-                <section class="{{ $tarjeta }}">
-                    <h2 class="{{ $titulo }}">Días y horarios</h2>
-                    <p class="{{ $subtitulo }} mb-2">Cuándo se vende más</p>
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <div class="flex items-end gap-1" style="height: 120px" role="img" aria-label="Ventas por día de la semana">
-                                @foreach ($g['semana'] as $dia)
-                                    <div class="flex h-full flex-1 flex-col items-center justify-end" title="{{ $dia['etiqueta'] }}: {{ $dia['ventas'] }} ventas">
-                                        <span class="text-xs text-slate-600">{{ $dia['ventas'] ?: '' }}</span>
-                                        <span class="block w-full rounded-t" style="height: {{ max($dia['porcentaje'], 3) }}%; background: {{ $dia['porcentaje'] === 100 && $dia['ventas'] > 0 ? $azul : $celeste }}; opacity: {{ $dia['porcentaje'] === 100 ? 1 : .7 }}"></span>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <div class="mt-1 flex gap-1 text-center text-xs text-slate-500">
-                                @foreach ($g['semana'] as $dia)
-                                    <span class="flex-1">{{ $dia['etiqueta'] }}</span>
-                                @endforeach
+                            <div>
+                                <div class="flex items-end" style="height: 80px; gap: 1px" role="img" aria-label="Ventas por hora del día">
+                                    @foreach ($g['horas'] as $hora)
+                                        <span class="block flex-1 rounded-t" title="{{ str_pad((string) $hora['hora'], 2, '0', STR_PAD_LEFT) }}:00 · {{ $hora['ventas'] }} ventas"
+                                            style="height: {{ max($hora['porcentaje'], 3) }}%; background: {{ $hora['ventas'] > 0 ? $naranja : '#e2e8f0' }}"></span>
+                                    @endforeach
+                                </div>
+                                <div class="mt-1 flex justify-between text-xs text-slate-500"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>
                             </div>
                         </div>
-                        <div>
-                            <div class="flex items-end" style="height: 120px; gap: 1px" role="img" aria-label="Ventas por hora del día">
-                                @foreach ($g['horas'] as $hora)
-                                    <span class="block flex-1 rounded-t" title="{{ str_pad((string) $hora['hora'], 2, '0', STR_PAD_LEFT) }}:00 · {{ $hora['ventas'] }} ventas"
-                                        style="height: {{ max($hora['porcentaje'], 3) }}%; background: {{ $hora['ventas'] > 0 ? $naranja : '#e2e8f0' }}"></span>
-                                @endforeach
-                            </div>
-                            <div class="mt-1 flex justify-between text-xs text-slate-500"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>
-                        </div>
-                    </div>
-                </section>
-                <section class="{{ $tarjeta }}">
-                    <h2 class="{{ $titulo }} mb-2">Productos con menor movimiento</h2>
-                    <ul class="divide-y divide-slate-100 text-sm">
-                        @forelse ($datos['productos_menor_movimiento'] as $producto)
-                            @php
-                                $situacion = (int) $producto['es_nuevo'] === 1 ? 'Nuevo sin ventas' : ((int) $producto['ventas'] === 0 ? 'Sin ventas' : 'Baja rotación');
-                                $colorSituacion = (int) $producto['ventas'] === 0 ? 'bg-advertencia-50 text-advertencia-800' : 'bg-slate-100 text-slate-600';
-                            @endphp
-                            <li class="flex items-center justify-between gap-2 py-1.5" title="{{ $producto['codigo'] }} · {{ $producto['ventas'] }} ventas · {{ PresentacionVisual::decimal($producto['cantidad']) }} u">
-                                <span class="min-w-0 truncate text-slate-700">{{ $producto['producto'] }}</span>
-                                <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium {{ $colorSituacion }}">{{ $situacion }}</span>
-                            </li>
-                        @empty
-                            <li class="{{ $vacio }}">No hay productos activos.</li>
-                        @endforelse
-                    </ul>
-                </section>
+                    </section>
+                    <section class="{{ $tarjeta }}">
+                        <h2 class="{{ $titulo }} mb-2">Productos con menor movimiento</h2>
+                        <ul class="divide-y divide-slate-100 text-sm">
+                            @forelse ($datos['productos_menor_movimiento'] as $producto)
+                                @php
+                                    $situacion = (int) $producto['es_nuevo'] === 1 ? 'Nuevo sin ventas' : ((int) $producto['ventas'] === 0 ? 'Sin ventas' : 'Baja rotación');
+                                    $colorSituacion = (int) $producto['ventas'] === 0 ? 'bg-advertencia-50 text-advertencia-800' : 'bg-slate-100 text-slate-600';
+                                @endphp
+                                <li class="flex items-center justify-between gap-2 py-1.5" title="{{ $producto['codigo'] }} · {{ $producto['ventas'] }} ventas · {{ PresentacionVisual::decimal($producto['cantidad']) }} u">
+                                    <span class="min-w-0 truncate text-slate-700">{{ $producto['producto'] }}</span>
+                                    <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium {{ $colorSituacion }}">{{ $situacion }}</span>
+                                </li>
+                            @empty
+                                <li class="{{ $vacio }}">No hay productos activos.</li>
+                            @endforelse
+                        </ul>
+                    </section>
+                </div>
             </div>
-
-            {{-- Stock --}}
-            <section class="{{ $tarjeta }}">
-                <header class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="{{ $titulo }}">Stock</h2>
-                    <p class="flex flex-wrap gap-2 text-xs font-medium">
-                        <span class="rounded-full bg-peligro-50 px-2 py-0.5 text-peligro-800">Sin stock {{ $stock['productos_sin_stock'] ?? 0 }}</span>
-                        <span class="rounded-full bg-advertencia-50 px-2 py-0.5 text-advertencia-800">Bajo mínimo {{ $stock['bajo_minimo'] ?? 0 }}</span>
-                        <span class="rounded-full bg-advertencia-50 px-2 py-0.5 text-advertencia-800">Con alerta {{ $stock['con_alerta'] ?? 0 }}</span>
-                        @if ($stockGeneralHabilitado)
-                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Stocks asociados {{ $stock['asociados'] ?? 0 }}</span>
-                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Stocks únicos {{ $stock['unicos'] ?? 0 }}</span>
-                        @endif
-                    </p>
-                </header>
-                <ul class="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2 xl:grid-cols-3">
-                    @forelse ($datos['stock_critico'] as $item)
-                        @php
-                            $minimo = (float) $item['stock_minimo'];
-                            $nivel = $minimo > 0 ? max(0, min(100, (int) round(100 * (float) $item['cantidad'] / $minimo))) : 0;
-                        @endphp
-                        <li>
-                            <div class="flex justify-between gap-2">
-                                <span class="truncate text-slate-700">{{ $item['nombre'] }}@if ($stockGeneralHabilitado) <span class="text-slate-400">· {{ $item['tipo_stock'] === 'general' ? 'Asociado' : 'Único' }}</span>@endif</span>
-                                <span class="whitespace-nowrap text-xs text-slate-600"><strong class="text-peligro-700">{{ PresentacionVisual::decimal($item['cantidad']) }}</strong> de {{ PresentacionVisual::decimal($item['stock_minimo']) }} {{ PresentacionVisual::unidad($item['unidad']) }}</span>
-                            </div>
-                            <div class="mt-1 rounded-full bg-slate-100" style="height: 6px"><div class="h-full rounded-full" style="width: {{ max($nivel, 2) }}%; background: {{ $rojo }}"></div></div>
-                        </li>
-                    @empty
-                        <li class="text-slate-400">No hay stock crítico.</li>
-                    @endforelse
-                </ul>
-            </section>
         </div>
     @endif
 </div>

@@ -14,6 +14,7 @@ use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConObligatorios;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Stock\Domain\Entidades\Stock as EntidadStock;
 use Ventas\Stock\UI\StockPantalla;
@@ -30,6 +31,7 @@ final class Stock extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     public const UNIDADES = [
@@ -287,6 +289,7 @@ final class Stock extends Component
         $idUsuario = $this->idUsuario();
         $ordenamiento = $pantalla->ordenamiento($this->sort, $this->direction);
         $todos = $pantalla->listar(trim($this->q), $this->activo, $this->tipo, $ordenamiento['sort'], $ordenamiento['direction'], $idUsuario);
+        $this->aplicarLetra($todos, static fn ($stock): string => (string) $stock->nombre());
         $total = count($todos);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

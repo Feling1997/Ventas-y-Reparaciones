@@ -1,4 +1,6 @@
-# Inicio con AdminLTE 4 original
+# Inicio con AdminLTE 4 original (HISTÓRICO)
+
+> **Documento histórico.** AdminLTE se retiró del sistema (UI-004, DEC-2026-11-26-01): todas las pantallas usan Tailwind y Livewire, `public/vendor/adminlte4/` se borró el 2026-11-30 y `tools/adminlte4/` el 2026-12-01. Se conserva solo como registro de cómo era el inicio anterior.
 
 ## Versión y procedencia
 

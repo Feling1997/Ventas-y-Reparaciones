@@ -177,43 +177,6 @@ final class MySQLClienteRepository implements ClienteRepository
         return $tieneHistorial;
     }
 
-    public function inicializarEsquemaFiscal(): void
-    {
-        $this->pdo->exec(
-            "CREATE TABLE IF NOT EXISTS clientes (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                nombre VARCHAR(120) NOT NULL,
-                apellido VARCHAR(120) NOT NULL DEFAULT '',
-                razon_social VARCHAR(180) NULL,
-                tipo_documento VARCHAR(10) NOT NULL DEFAULT 'DNI',
-                numero_documento VARCHAR(30) NULL,
-                numero_documento_normalizado VARCHAR(20) NULL,
-                telefono VARCHAR(50) NULL,
-                celular VARCHAR(50) NULL,
-                email VARCHAR(120) NULL,
-                direccion VARCHAR(200) NULL,
-                ciudad VARCHAR(100) NULL,
-                provincia VARCHAR(100) NULL,
-                codigo_postal VARCHAR(20) NULL,
-                observaciones TEXT NULL,
-                id_lista_precio INT NULL,
-                condicion_iva VARCHAR(40) NOT NULL DEFAULT 'Consumidor Final',
-                condicion_comercial VARCHAR(40) NOT NULL DEFAULT 'Contado',
-                limite_credito DECIMAL(14,2) NOT NULL DEFAULT 0,
-                activo TINYINT(1) NOT NULL DEFAULT 1,
-                es_sistema TINYINT(1) NOT NULL DEFAULT 0,
-                creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE KEY uq_clientes_documento_normalizado (numero_documento_normalizado)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-        );
-        $this->pdo->exec(
-            "INSERT INTO clientes (id, nombre, tipo_documento, condicion_iva, condicion_comercial, activo, es_sistema)
-             SELECT 1, 'Consumidor Final', 'DNI', 'Consumidor Final', 'Contado', 1, 1
-             WHERE NOT EXISTS (SELECT 1 FROM clientes WHERE es_sistema = 1 OR id = 1)"
-        );
-        $this->pdo->exec("UPDATE clientes SET es_sistema = 1 WHERE id = 1 AND LOWER(nombre) = 'consumidor final'");
-    }
-
     private function seleccionBase(): string
     {
         $sql = 'SELECT c.id, c.nombre, c.apellido, c.razon_social, c.tipo_documento,

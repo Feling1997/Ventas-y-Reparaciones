@@ -3,7 +3,7 @@
     <x-ui.titulo-pantalla>{{ $creando ? 'Nueva moneda' : 'Monedas' }}</x-ui.titulo-pantalla>
     @unless ($creando)
     <x-ui.tarjeta>
-        <x-ui.tabla titulo="Monedas registradas">
+        <x-ui.tabla titulo="Monedas registradas" por-letra>
             <x-slot:encabezado>
                 <th scope="col">Nombre</th>
                 <th scope="col">Código</th>
@@ -46,7 +46,7 @@
                         </button>
                     </td>
                     <td class="text-right">
-                        <x-ui.boton variante="secundario" wire:click="editar({{ $moneda['id'] }})" accion="editar({{ $moneda['id'] }})">Editar</x-ui.boton>
+                        <x-ui.boton data-abrir variante="secundario" wire:click="editar({{ $moneda['id'] }})" accion="editar({{ $moneda['id'] }})">Editar</x-ui.boton>
                     </td>
                 </tr>
             @empty
@@ -54,7 +54,7 @@
             @endforelse
         </x-ui.tabla>
         <div class="flex flex-wrap items-center gap-2">
-            <div class="min-w-0 flex-1"><x-ui.paginacion :pagina="$pagina" :paginas="$paginas" /></div>
+            <div class="min-w-0 flex-1"><x-ui.paginacion class="mt-0!" :pagina="$pagina" :paginas="$paginas" /></div>
             <x-ui.boton wire:click="abrirNueva" accion="abrirNueva"><span aria-hidden="true">+</span> Nueva moneda</x-ui.boton>
         </div>
     </x-ui.tarjeta>

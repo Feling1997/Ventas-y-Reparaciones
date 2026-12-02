@@ -6,6 +6,8 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Ventas\Backups\Application\ProgramarBackupDiario;
+use Ventas\Core\Infrastructure\Container\Container;
+use Ventas\Sistema\UI\Consola\CargarDatosEjemplo;
 use Ventas\Usuarios\Application\DesignarProgramador;
 use Ventas\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Usuarios\Application\RestablecerAccesoAdministrador;
@@ -69,5 +71,22 @@ Artisan::command('usuarios:programador {usuario : Nombre de usuario con el que i
 
     return $resultado['ok'] ? 0 : 1;
 })->purpose('Marca a un usuario como programador: todos los permisos, siempre, y nadie se los puede quitar');
+
+Artisan::command('datos:ejemplo {--productos=1500} {--clientes=350} {--ventas=4000} {--meses=12}', function () {
+    $resultado = (new CargarDatosEjemplo(app(Container::class)))->ejecutar(
+        max(0, (int) $this->option('productos')),
+        max(0, (int) $this->option('clientes')),
+        max(0, (int) $this->option('ventas')),
+        max(1, (int) $this->option('meses')),
+        fn (string $mensaje) => $this->line($mensaje)
+    );
+    $this->info('Listo: ' . $resultado['productos'] . ' productos, ' . $resultado['clientes'] . ' clientes, ' . $resultado['ventas'] . ' ventas y ' . $resultado['presupuestos'] . ' presupuestos nuevos.');
+
+    foreach ($resultado['errores'] as $error) {
+        $this->warn($error);
+    }
+
+    return 0;
+})->purpose('Carga un comercio de ejemplo: productos con stock, clientes y ventas de los últimos meses');
 
 Schedule::command('backups:programados')->everyMinute()->withoutOverlapping(1440);

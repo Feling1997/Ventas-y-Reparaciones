@@ -73,7 +73,8 @@ final class SistemasSeparadosTest extends TestCase
     {
         $this->app->instance(SistemasInstalados::class, new SistemasInstalados(['reparaciones']));
 
-        foreach (['/inicio', '/ventas/nueva', '/productos', '/stock', '/clientes', '/ventas/1/imprimir', '/presupuestos/1/pdf'] as $url) {
+        foreach (['/inicio', '/ventas/nueva', '/productos', '/stock', '/clientes', '/ventas/1/imprimir', '/presupuestos/1/pdf',
+            '/configuracion/monedas', '/configuracion/ventas', '/configuracion', '/configuracion/funcionalidades'] as $url) {
             $this->get($url)->assertNotFound();
         }
     }
@@ -83,7 +84,7 @@ final class SistemasSeparadosTest extends TestCase
         $this->app->instance(SistemasInstalados::class, new SistemasInstalados(['reparaciones']));
 
         // Siguen existiendo (redirigen al ingreso, piden permiso o se muestran), nunca 404.
-        foreach (['/usuarios', '/configuracion/monedas', '/configuracion/acceso'] as $url) {
+        foreach (['/usuarios', '/configuracion/acceso', '/reparaciones/configuracion', '/sistema/diagnostico', '/backups'] as $url) {
             self::assertNotSame(404, $this->get($url)->getStatusCode(), $url);
         }
     }

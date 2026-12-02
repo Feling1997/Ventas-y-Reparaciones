@@ -19,6 +19,7 @@ use Ventas\Backups\Domain\Repositorios\ExportadorBasesBackup;
 use Ventas\Backups\Infrastructure\CatalogoBackups;
 use Ventas\Backups\Infrastructure\DirectorioBackup;
 use Ventas\Backups\Infrastructure\EstadoBackups;
+use Ventas\Backups\Infrastructure\LaravelEntornoBackups;
 use Ventas\Backups\Infrastructure\MysqlExportadorBasesBackup;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Sistema\Application\PresentarDiagnosticoSistema;
@@ -36,6 +37,7 @@ final class HerramientasSistemaTest extends TestCase
     private bool $b2 = false;
     private int $exportaciones = 0;
     private BackblazeStorageRepository $externa;
+    private LaravelEntornoBackups $entorno;
 
     protected function setUp(): void
     {
@@ -52,7 +54,8 @@ final class HerramientasSistemaTest extends TestCase
             return true;
         });
         $this->directorio = new DirectorioBackup();
-        $this->configuracion = new ConfiguracionBackups($repo, $this->directorio);
+        $this->entorno = new LaravelEntornoBackups();
+        $this->configuracion = new ConfiguracionBackups($repo, $this->directorio, $this->entorno);
         $this->catalogo = new CatalogoBackups();
         $this->estado = new EstadoBackups();
         $exportador = $this->createMock(ExportadorBasesBackup::class);
@@ -72,7 +75,7 @@ final class HerramientasSistemaTest extends TestCase
         $this->externa = $this->createMock(BackblazeStorageRepository::class);
         $this->externa->method('configurado')->willReturnCallback(fn (): bool => $this->b2);
         $this->externa->method('subir')->willReturn(['ok' => false]);
-        $this->backups = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, $exportador, $this->estado, $this->externa);
+        $this->backups = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, $exportador, $this->estado, $this->externa, $this->entorno);
     }
 
     protected function tearDown(): void
@@ -202,7 +205,7 @@ final class HerramientasSistemaTest extends TestCase
     {
         $this->backups->crear();
         $this->datos['backup_automatico'] = '1';
-        $consulta = new ConsultarEstadoBackups($this->configuracion, $this->directorio, $this->catalogo, $this->estado, $this->externa);
+        $consulta = new ConsultarEstadoBackups($this->configuracion, $this->directorio, $this->catalogo, $this->estado, $this->externa, new MysqlExportadorBasesBackup());
         $resultado = $consulta->ejecutar();
         self::assertSame('WARNING', $resultado['estado']);
         self::assertFalse($resultado['backblaze']);
@@ -259,7 +262,7 @@ final class HerramientasSistemaTest extends TestCase
         }
         $config = require config_path('backups.php');
         config(['backups.archivos' => $config['archivos']]);
-        $servicio = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, new MysqlExportadorBasesBackup(), $this->estado, $this->externa);
+        $servicio = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, new MysqlExportadorBasesBackup(), $this->estado, $this->externa, $this->entorno);
         try {
             $backup = $servicio->crear();
         } catch (\Throwable $error) {
@@ -305,7 +308,7 @@ final class HerramientasSistemaTest extends TestCase
 
             return $mapa;
         });
-        $servicio = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, $fake, $this->estado, $this->externa);
+        $servicio = new GestionarBackups($this->configuracion, $this->directorio, $this->catalogo, $fake, $this->estado, $this->externa, $this->entorno);
         $backup = $servicio->crear();
         $archivo = new PharData($servicio->ruta($backup['nombre']));
         self::assertSame(1, $backup['dumps']);

@@ -21,6 +21,7 @@ use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;
@@ -36,6 +37,7 @@ final class GestionClientes extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     private const VACIO = [
@@ -210,6 +212,7 @@ final class GestionClientes extends Component
         $todos = $this->filas();
         $filtrados = array_values(array_filter($todos, fn (array $cliente): bool => $this->estado === '' || ((bool) $cliente['activo'] ? '1' : '0') === $this->estado));
         $ordenados = OrdenamientoListado::ordenar($filtrados, $this->criteriosOrden(), $this->sort, $this->direction);
+        $this->aplicarLetra($ordenados, static fn (array $cliente): string => (string) ($cliente['nombre_completo'] ?? ''));
         $total = count($ordenados);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

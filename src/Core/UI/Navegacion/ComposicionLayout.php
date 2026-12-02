@@ -12,6 +12,7 @@ use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\CuentasCorrientes\Application\ObtenerCantidadVencidasNoLeidas;
 use Ventas\Stock\Application\ResumenAlertasStockBajo;
 use Ventas\Permisos\Application\VerificarPermisoSistema;
+use Ventas\Usuarios\Application\ObtenerTemaUsuario;
 use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 
 /**
@@ -20,6 +21,7 @@ use Ventas\Usuarios\Application\VerificarUsuarioSistema;
  * ARQ-010: cada sistema muestra solo su menú y su Inicio; el selector Ventas/Reparaciones aparece solo si están los dos.
  * UI-031: las pantallas comunes (usuarios, acceso, diagnóstico, backups) se quedan en el sistema desde el que se entró
  * (se recuerda en la sesión como sistema_activo); con un solo sistema instalado siempre es ese.
+ * UI-040: modo oscuro elegido por el usuario (temaOscuro).
  * UI-036: alertas sin leer (stock bajo y cuotas vencidas) con su número en la campana del encabezado y en el menú.
  */
 final class ComposicionLayout
@@ -64,6 +66,7 @@ final class ComposicionLayout
             'inicioActivo' => request()->is($esReparaciones ? 'reparaciones/inicio' : 'inicio'),
             'usuarioNombre' => (string) ($usuarioSesion['usuario'] ?? $usuarioSesion['nombre'] ?? ''),
             'alertas' => $alertas + ['total' => $alertas['stock'] + $alertas['vencidas']],
+            'temaOscuro' => app(ObtenerTemaUsuario::class)->ejecutar($usuarioId),
         ]);
     }
 

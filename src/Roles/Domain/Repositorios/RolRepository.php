@@ -15,6 +15,9 @@ interface RolRepository
 
     public function buscarPorId(int $id): ?Rol;
 
+    /** ARQ-004: id del rol con ese nombre, o null si no existe. */
+    public function buscarIdPorNombre(string $nombre): ?int;
+
     public function guardar(array $datos): Rol;
 
     public function desactivar(int $id): bool;

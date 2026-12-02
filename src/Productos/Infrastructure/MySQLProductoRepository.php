@@ -93,13 +93,21 @@ final class MySQLProductoRepository implements ProductoRepository
             "SELECT p.id, p.nombre, p.cod_barras, p.id_stock, p.factor_conversion, p.ganancia, p.precio_final, p.activo, p.creado_en,
                     COALESCE(s.nombre, 'Sin stock asociado') AS stock_nombre, s.unidad AS stock_unidad, s.tipo_stock AS stock_tipo_stock,
                     s.cantidad AS stock_cantidad, s.stock_minimo, s.stock_maximo, s.precio_costo AS stock_precio_costo,
-                    s.moneda_costo AS stock_moneda_costo, s.costo_origen AS stock_costo_origen
+                    s.moneda_costo AS stock_moneda_costo, s.costo_origen AS stock_costo_origen,
+                    pl.id_producto AS precio_configurado, pl.porcentaje AS precio_porcentaje, pl.precio AS precio_valor
              FROM productos p
              LEFT JOIN stock s ON s.id = p.id_stock
+             LEFT JOIN (
+                 SELECT id_producto, MAX(porcentaje) AS porcentaje, MAX(precio) AS precio
+                 FROM producto_precios
+                 WHERE id_lista = ?
+                 GROUP BY id_producto
+             ) pl ON pl.id_producto = p.id
              ORDER BY {$ordenColumna} {$direccion}, p.id ASC"
         );
 
-        $statement->execute();
+        // Precio de la lista en la misma consulta: antes era una consulta por producto (lento con miles).
+        $statement->execute([$idListaPrecio]);
         $filas = $statement->fetchAll();
 
         foreach ($filas as $fila) {
@@ -799,7 +807,9 @@ final class MySQLProductoRepository implements ProductoRepository
 
     private function mapearProductoVista(array $fila, int $idListaPrecio): array
     {
-        $precioLista = $this->precioProductoCargado((int) $fila['id'], $idListaPrecio);
+        $precioLista = array_key_exists('precio_configurado', $fila)
+            ? $this->mapearPrecioProductoCargado(['precio_configurado' => $fila['precio_configurado'], 'porcentaje' => $fila['precio_porcentaje'], 'precio' => $fila['precio_valor']])
+            : $this->precioProductoCargado((int) $fila['id'], $idListaPrecio);
         $precio = $precioLista !== null ? (string) $precioLista['precio'] : '0';
         $porcentaje = $precioLista !== null ? (string) $precioLista['porcentaje'] : '0';
 

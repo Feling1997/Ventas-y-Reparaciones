@@ -49,6 +49,17 @@ final class ReparacionesPantalla
 
     /**
      * @param  array<string, mixed>  $filtros
+     * @return array<int, string>
+     */
+    public function clientesEnOrden(array $filtros): array
+    {
+        $clientes = app(ListarReparaciones::class)->clientesEnOrden($filtros);
+
+        return $clientes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filtros
      * @return array<string, mixed>
      */
     public function resumen(array $filtros): array

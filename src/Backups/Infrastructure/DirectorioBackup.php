@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Ventas\Backups\Infrastructure;
 
 use RuntimeException;
+use Ventas\Backups\Domain\Repositorios\DirectorioBackups;
 
-final class DirectorioBackup
+final class DirectorioBackup implements DirectorioBackups
 {
     public function validar(string $ruta, bool $crear = false): array
     {

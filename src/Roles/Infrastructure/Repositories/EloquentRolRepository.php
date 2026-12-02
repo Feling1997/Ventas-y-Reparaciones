@@ -23,6 +23,13 @@ final class EloquentRolRepository implements RolRepository
         return $roles;
     }
 
+    public function buscarIdPorNombre(string $nombre): ?int
+    {
+        $modelo = RolModel::query()->where('nombre', $nombre)->first();
+
+        return $modelo instanceof RolModel ? (int) $modelo->id : null;
+    }
+
     public function buscarPorId(int $id): ?Rol
     {
         $rol = null;

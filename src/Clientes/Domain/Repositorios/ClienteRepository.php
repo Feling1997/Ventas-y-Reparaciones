@@ -29,6 +29,4 @@ interface ClienteRepository
     public function eliminar(int $id): void;
 
     public function tieneHistorialAsociado(int $id): bool;
-
-    public function inicializarEsquemaFiscal(): void;
 }

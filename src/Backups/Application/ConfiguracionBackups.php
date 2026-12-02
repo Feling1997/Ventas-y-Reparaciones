@@ -6,12 +6,13 @@ namespace Ventas\Backups\Application;
 
 use DateTimeZone;
 use RuntimeException;
-use Ventas\Backups\Infrastructure\DirectorioBackup;
+use Ventas\Backups\Domain\Repositorios\DirectorioBackups;
+use Ventas\Backups\Domain\Repositorios\EntornoBackups;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 
 final class ConfiguracionBackups
 {
-    public function __construct(private readonly ConfiguracionRepository $repositorio, private readonly DirectorioBackup $directorio)
+    public function __construct(private readonly ConfiguracionRepository $repositorio, private readonly DirectorioBackups $directorio, private readonly EntornoBackups $entorno)
     {
     }
 
@@ -20,16 +21,16 @@ final class ConfiguracionBackups
         $datos = $this->repositorio->obtenerGeneral();
         $ruta = (string) ($datos['backup_ruta_local'] ?? '');
         if ($ruta === '') {
-            $ruta = storage_path('app/private/backups');
+            $ruta = $this->entorno->rutaPredeterminada();
         } elseif (!preg_match('/^(?:[A-Za-z]:[\\\\\/]|\/)/', $ruta)) {
-            $ruta = base_path($ruta);
+            $ruta = $this->entorno->rutaAbsoluta($ruta);
         }
 
         return [
             'ruta' => str_replace('\\', '/', $ruta),
             'automatico' => ($datos['backup_automatico'] ?? '0') === '1',
             'hora' => (string) ($datos['backup_hora'] ?? '22:00'),
-            'zona' => (string) ($datos['backup_zona_horaria'] ?? config('app.timezone')),
+            'zona' => (string) ($datos['backup_zona_horaria'] ?? $this->entorno->zonaHoraria()),
             'retencion' => max(1, (int) ($datos['backup_retencion'] ?? 30)),
         ];
     }

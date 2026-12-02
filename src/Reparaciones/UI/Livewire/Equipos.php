@@ -11,6 +11,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Ventas\Core\UI\Livewire\ConAvisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Reparaciones\UI\ReparacionesPantalla;
 
@@ -23,7 +24,7 @@ final class Equipos extends Component
     use ConAvisos;
     use WithPagination;
     use ConPorPagina;
-
+    use ConBusquedaPorLetra;
 
     private const ORDENES = ['id', 'marca', 'modelo', 'serie', 'contacto', 'actualizado'];
 
@@ -140,6 +141,7 @@ final class Equipos extends Component
     {
         $buscar = implode(' ', array_filter([trim($this->q), trim($this->marca), trim($this->modelo)], static fn (string $texto): bool => $texto !== ''));
         $todos = (new ReparacionesPantalla())->equipos($buscar, $this->sort, $this->direction);
+        $this->aplicarLetra($todos, static fn (array $equipo): string => trim(($equipo['marca'] ?? '') . ' ' . ($equipo['modelo'] ?? '')));
         $total = count($todos);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

@@ -8,7 +8,8 @@ declare(strict_types=1);
  *
  * - instalados: SISTEMAS_INSTALADOS en el .env, separados por coma (ventas, reparaciones o los dos).
  * - contextos: qué carpeta de src/ pertenece a cada sistema. Lo que no figura es común
- *   (acceso, usuarios, roles, permisos, datos del negocio, monedas, backups, instalación).
+ *   (acceso, usuarios, roles, permisos, backups, instalación). Monedas, Financiación y Datos del negocio de Ventas
+ *   son de Ventas; Reparaciones tiene sus propios Datos del negocio (DEC-2026-11-30-02).
  * - tablas: de quién es cada tabla. Los nombres NO se cambian; esto es el registro de propiedad.
  *   Ningún sistema escribe tablas del otro.
  */
@@ -21,7 +22,7 @@ return [
 
     'contextos' => [
         'ventas' => ['Ventas', 'Productos', 'Stock', 'Clientes', 'Presupuestos', 'CuentasCorrientes', 'Estadisticas',
-            'Exportaciones', 'Importacion', 'Inicio', 'ListasPrecios', 'Precios', 'UnidadesMedida', 'Impresoras'],
+            'Exportaciones', 'Importacion', 'Inicio', 'ListasPrecios', 'Precios', 'UnidadesMedida', 'Impresoras', 'Monedas'],
         'reparaciones' => ['Reparaciones', 'Contactos'],
     ],
 

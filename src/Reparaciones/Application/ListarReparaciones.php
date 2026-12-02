@@ -42,6 +42,23 @@ final class ListarReparaciones
     }
 
     /**
+     * Cliente de cada fila filtrada, en el orden del listado, sin paginar (UI-041: ubicar una fila por letra).
+     *
+     * @param  array<string, mixed>  $filtros
+     * @return array<int, string>
+     */
+    public function clientesEnOrden(array $filtros = []): array
+    {
+        $query = $this->aplicarOrden($this->aplicarFiltros(ReparacionModel::query()->with('contacto'), $filtros), $filtros);
+        $modelo = $query->getModel();
+        $clientes = $query->get([$modelo->qualifyColumn('id'), $modelo->qualifyColumn('contacto_id')])
+            ->map(static fn (ReparacionModel $reparacion): string => trim((string) ($reparacion->contacto?->nombre.' '.$reparacion->contacto?->apellido)))
+            ->all();
+
+        return $clientes;
+    }
+
+    /**
      * @param  array<string, mixed>  $filtros
      * @return array<string, mixed>
      */

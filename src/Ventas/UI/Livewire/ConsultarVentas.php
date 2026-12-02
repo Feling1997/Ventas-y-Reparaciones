@@ -12,6 +12,7 @@ use Livewire\WithPagination;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Ventas\Application\ConsultarVentas as CasoConsultarVentas;
 use Ventas\Ventas\Application\ObtenerComprobanteVenta;
@@ -28,6 +29,7 @@ final class ConsultarVentas extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
     public const TIPOS = [97 => 'Ticket'];
 
@@ -107,6 +109,19 @@ final class ConsultarVentas extends Component
 
     public function render(): View
     {
+        if ($this->hayPedidoLetra()) {
+            $todas = app(Container::class)->get(CasoConsultarVentas::class)->ejecutar([
+                'q' => trim($this->q),
+                'fecha_desde' => $this->desde,
+                'fecha_hasta' => $this->hasta,
+                'tipo_comprobante' => max(0, (int) $this->tipo),
+                'sort' => $this->sort,
+                'direction' => $this->direction,
+                'todos' => true,
+            ]);
+            $this->aplicarLetra((array) $todas['items'], static fn (array $venta): string => (string) ($venta['cliente_nombre'] ?? ''));
+        }
+
         $resultado = app(Container::class)->get(CasoConsultarVentas::class)->ejecutar([
             'q' => trim($this->q),
             'fecha_desde' => $this->desde,

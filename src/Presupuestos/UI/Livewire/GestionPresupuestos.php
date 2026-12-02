@@ -9,6 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Ventas\Core\UI\Livewire\ConImpresion;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Livewire\WithPagination;
 use Ventas\Core\Infrastructure\Container\Container;
@@ -24,6 +25,7 @@ final class GestionPresupuestos extends Component
     use ConImpresion;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     private const COLUMNAS = ['id', 'cliente', 'fecha', 'subtotal', 'descuento', 'total'];
@@ -83,6 +85,7 @@ final class GestionPresupuestos extends Component
         $sort = in_array($this->sort, self::COLUMNAS, true) ? $this->sort : 'id';
         $direction = $this->direction === 'asc' ? 'asc' : 'desc';
         $todos = app(Container::class)->get(ListarPresupuestosVista::class)->ejecutar(trim($this->q), $sort, $direction);
+        $this->aplicarLetra($todos, static fn (array $presupuesto): string => (string) ($presupuesto['cliente'] ?? ''));
         $total = count($todos);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

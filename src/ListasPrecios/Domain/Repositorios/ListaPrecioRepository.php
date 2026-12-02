@@ -65,6 +65,4 @@ interface ListaPrecioRepository
      * @return array<int, array<string, mixed>>
      */
     public function historialPrecios(string $desde = '', string $hasta = '', int $idLista = 0): array;
-
-    public function inicializarEsquema(): void;
 }

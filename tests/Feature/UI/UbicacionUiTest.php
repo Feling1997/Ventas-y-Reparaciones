@@ -87,6 +87,7 @@ final class UbicacionUiTest extends TestCase
         }
         self::assertFileDoesNotExist(base_path('public/js/operaciones-erp.js'));
         self::assertDirectoryDoesNotExist(base_path('public/vendor/adminlte4'));
+        self::assertDirectoryDoesNotExist(base_path('tools/adminlte4'));
     }
 
     public function test_middleware_y_requests_viven_en_su_contexto(): void

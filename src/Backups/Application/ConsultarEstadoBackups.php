@@ -8,15 +8,16 @@ use Carbon\CarbonImmutable;
 use RuntimeException;
 use Throwable;
 use Ventas\Backups\Domain\Repositorios\BackblazeStorageRepository;
-use Ventas\Backups\Infrastructure\CatalogoBackups;
-use Ventas\Backups\Infrastructure\DirectorioBackup;
-use Ventas\Backups\Infrastructure\EstadoBackups;
-use Ventas\Backups\Infrastructure\MysqlExportadorBasesBackup;
+use Ventas\Backups\Domain\Repositorios\CatalogoBackupsRepository;
+use Ventas\Backups\Domain\Repositorios\DirectorioBackups;
+use Ventas\Backups\Domain\Repositorios\EstadoBackupsRepository;
+use Ventas\Backups\Domain\Repositorios\ExportadorBasesBackup;
 
 final class ConsultarEstadoBackups
 {
-    public function __construct(private readonly ConfiguracionBackups $configuracion, private readonly DirectorioBackup $directorio,
-        private readonly CatalogoBackups $catalogo, private readonly EstadoBackups $historial, private readonly BackblazeStorageRepository $externa)
+    public function __construct(private readonly ConfiguracionBackups $configuracion, private readonly DirectorioBackups $directorio,
+        private readonly CatalogoBackupsRepository $catalogo, private readonly EstadoBackupsRepository $historial, private readonly BackblazeStorageRepository $externa,
+        private readonly ExportadorBasesBackup $exportador)
     {
     }
 
@@ -25,7 +26,7 @@ final class ConsultarEstadoBackups
         $config = $this->configuracion->obtener();
         $datos = ['configuracion' => $config, 'estado' => 'OK', 'problemas' => [], 'archivos' => [], 'espacio' => null,
             'backblaze' => $this->externa->configurado($this->configuracion->externa()), 'proximo' => null,
-            'mapeo' => (new MysqlExportadorBasesBackup())->mapa()];
+            'mapeo' => $this->exportador->mapa()];
         try {
             $carpeta = $this->directorio->validar($config['ruta']);
             $datos['espacio'] = $carpeta['espacio'];

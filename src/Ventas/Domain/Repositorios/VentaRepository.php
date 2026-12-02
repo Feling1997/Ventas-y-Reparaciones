@@ -56,6 +56,4 @@ interface VentaRepository
     ): bool;
 
     public function aplicarSaldoFavor(int $idCliente, int $idVenta, string $monto): bool;
-
-    public function inicializarEsquema(): bool;
 }

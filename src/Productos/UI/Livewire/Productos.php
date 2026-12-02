@@ -13,6 +13,7 @@ use Livewire\WithPagination;
 use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Productos\UI\ProductosPantalla;
 
@@ -28,6 +29,7 @@ final class Productos extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     #[Url(except: '')]
@@ -272,6 +274,7 @@ final class Productos extends Component
         $pantalla = $this->pantalla();
         $ordenamiento = $pantalla->ordenamiento($this->sort, $this->direction);
         $todos = $pantalla->listar(trim($this->q), trim($this->codigo), $this->stock, $this->activo, $ordenamiento['sort'], $ordenamiento['direction']);
+        $this->aplicarLetra($todos, static fn (array $producto): string => (string) ($producto['nombre'] ?? ''));
         $total = count($todos);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

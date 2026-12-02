@@ -17,8 +17,6 @@ use Ventas\Stock\Application\CrearStock;
 use Ventas\Stock\Application\CrearStockRetornandoId;
 use Ventas\Stock\Application\EliminarStock;
 use Ventas\Stock\Application\EstaAsociadoAProductosStock;
-use Ventas\Stock\Application\InicializarAlertasStock;
-use Ventas\Stock\Application\InicializarEsquemaStock;
 use Ventas\Stock\Application\ListarFaltantes;
 use Ventas\Stock\Application\ListarStock;
 use Ventas\Stock\Application\ListarStockGeneral;
@@ -81,9 +79,5 @@ final class RegistroStock
         $container->bind(ObtenerStockActivo::class, fn (Container $container): ObtenerStockActivo => new ObtenerStockActivo($container->get(StockRepository::class)));
 
         $container->bind(ObtenerStockPorProducto::class, fn (Container $container): ObtenerStockPorProducto => new ObtenerStockPorProducto($container->get(StockRepository::class)));
-
-        $container->bind(InicializarEsquemaStock::class, fn (Container $container): InicializarEsquemaStock => new InicializarEsquemaStock($container->get(StockRepository::class)));
-
-        $container->bind(InicializarAlertasStock::class, fn (Container $container): InicializarAlertasStock => new InicializarAlertasStock($container->get(StockRepository::class)));
     }
 }

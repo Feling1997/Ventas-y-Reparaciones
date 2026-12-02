@@ -15,6 +15,7 @@ use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\CuentasCorrientes\Application\BuscarReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarCuentasVencidas;
@@ -38,6 +39,7 @@ final class CuentasCorrientes extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     private const COLUMNAS = ['cliente', 'concepto', 'vencimiento', 'monto', 'pendiente', 'estado'];
@@ -221,6 +223,7 @@ final class CuentasCorrientes extends Component
     {
         $contenedor = app(Container::class);
         $cuotas = $this->cuotas();
+        $this->aplicarLetra($cuotas, static fn (array $cuota): string => (string) ($cuota['cliente_nombre'] ?? ''));
         $total = count($cuotas);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);

@@ -34,7 +34,7 @@
             </div>
         </form>
 
-        <x-ui.tabla titulo="Recibos">
+        <x-ui.tabla titulo="Recibos" por-letra>
             <x-slot:encabezado>
                 @foreach (['numero' => 'N.º recibo', 'fecha' => 'Fecha', 'cliente' => 'Cliente', 'venta' => 'Venta', 'importe' => 'Importe', 'moneda' => 'Moneda', 'forma_pago' => 'Medio de pago', 'estado' => 'Estado'] as $campo => $etiqueta)
                     <x-ui.encabezado-orden :campo="$campo" :etiqueta="$etiqueta" :sort="$sort" :direction="$direction" />

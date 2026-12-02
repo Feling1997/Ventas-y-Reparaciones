@@ -6,7 +6,7 @@ namespace Ventas\Core\UI\Navegacion;
 
 /**
  * Menú lateral del layout Tailwind (UI-001). Conserva las mismas secciones, enlaces y permisos
- * que el layout AdminLTE actual; solo cambia la presentación.
+ * que el layout anterior (AdminLTE, ya retirado en UI-004); solo cambió la presentación.
  * ARQ-010: cada sistema tiene su menú. Comunes en los dos: acceso, usuarios, datos del negocio, Administrador.
  * Monedas solo en Ventas. Funcionalidades ya no está en el menú (UI-031).
  * 'spa' => true marca las pantallas ya migradas a Livewire: sus enlaces navegan sin recargar (DEC-2026-11-27-01).

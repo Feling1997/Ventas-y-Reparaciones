@@ -19,7 +19,7 @@
             </div>
         </div>
 
-        <x-ui.tabla titulo="Equipos">
+        <x-ui.tabla titulo="Equipos" por-letra>
             <x-slot:encabezado>
                 @foreach (['id' => 'ID', 'marca' => 'Marca', 'modelo' => 'Modelo', 'serie' => 'Serie', 'contacto' => 'Contacto'] as $campo => $etiqueta)
                     <x-ui.encabezado-orden :campo="$campo" :etiqueta="$etiqueta" :sort="$sort" :direction="$direction" />
@@ -35,7 +35,7 @@
                     <td class="max-w-64"><span class="block truncate" title="{{ $equipo['serie'] }}">{{ $equipo['serie'] }}</span></td>
                     <td>{{ $equipo['contacto_id'] }}</td>
                     <td class="whitespace-nowrap text-right">
-                        <x-ui.boton wire:click="editar({{ $id }})" accion="editar({{ $id }})">Editar</x-ui.boton>
+                        <x-ui.boton data-abrir wire:click="editar({{ $id }})" accion="editar({{ $id }})">Editar</x-ui.boton>
                     </td>
                 </tr>
             @empty

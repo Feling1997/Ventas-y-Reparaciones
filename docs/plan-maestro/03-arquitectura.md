@@ -6,7 +6,7 @@ Llevar el código existente a la arquitectura hexagonal acordada sin dejar de fu
 
 ## Lenguaje y fronteras
 
-Contextos, datos propios y contratos según las secciones 6 y 7 del informe INI-002. La agrupación de Productos, Stock, ListasPrecios y UnidadesMedida como «Catálogo» está pendiente de decisión del usuario.
+Contextos, datos propios y contratos según las secciones 6 y 7 del informe INI-002. Productos, Stock, ListasPrecios y UnidadesMedida forman el contexto «Catálogo» (DEC-2026-12-02-01, 2026-12-02).
 
 ## Reglas y recorridos
 
@@ -72,27 +72,27 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Próximo paso:** pedir autorización al usuario
 - **Evidencia actual:** 19 de 24 casos de uso de Reparaciones con dependencias de Eloquent, Cache, Storage o DB
 
-### [PENDIENTE] ARQ-004 — Puertos para Backups, Instalación, Sistema y Core/Usuarios en Application
+### [HECHO] ARQ-004 — Puertos para Backups, Instalación, Sistema y Core/Usuarios en Application
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe INI-002, sección 3; requiere autorización del usuario
+- **Capa:** SOLICITADO
+- **Fuente:** informe INI-002, sección 3; autorizada por el usuario el 2026-12-02 11:09 («si» a la propuesta de empezar ARQ-004)
 - **Contexto propietario:** Operación del sistema, Configuración e Identidad
 - **Dependencias:** INI-002
 - **Alcance:** reemplazar en 8 casos de uso los usos directos de Artisan, File, DB, PDO, config(), now() y clases de Infrastructure por puertos con sus implementaciones
 - **Fuera de alcance:** cambiar el formato o el destino de los backups
 - **Invariantes:** backups, diagnóstico e instalación se comportan igual; HerramientasSistemaTest en verde
-- **Contratos y archivos previstos:** src/Backups, src/Instalacion, src/Sistema, src/Core/Usuarios/Application/SincronizarUsuarioLegacy.php
+- **Contratos y archivos previstos:** src/Backups, src/Instalacion, src/Sistema, src/Usuarios/Application/SincronizarUsuarioLegacy.php (Core/Usuarios pasó a src/Usuarios), src/Roles
 - **Criterios de aceptación:** ningún import de Illuminate ni de Infrastructure en esos Application; suite completa sin regresiones
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** pedir autorización al usuario
-- **Evidencia actual:** 8 casos de uso listados en el informe INI-002, sección 3
+- **Responsable:** Claude — chat session_01P8yBwh7FVQQYaVbfBs6RRi
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno
+- **Evidencia actual:** puertos nuevos en Domain: Backups (DirectorioBackups, CatalogoBackupsRepository, EstadoBackupsRepository, EntornoBackups; ExportadorBasesBackup suma mapa()), Instalacion (EntornoInstalacion) y Sistema (EntornoSistema); RolRepository suma buscarIdPorNombre. Implementaciones: DirectorioBackup, CatalogoBackups, EstadoBackups y MysqlExportadorBasesBackup los implementan; nuevas LaravelEntornoBackups, LaravelEntornoInstalacion (Artisan, File, PDO, env(), config()) y LaravelEntornoSistema (DB, config(), modelo de auditoría de Reparaciones); EloquentRolRepository::buscarIdPorNombre. Enlaces en BackupsServiceProvider y CoreServiceProvider. Los 8 casos de uso (ConfiguracionBackups, ConsultarEstadoBackups, GestionarBackups, ProgramarBackupDiario, GuardarModoReparaciones, VerificarInstalacion, GenerarDiagnosticoSistema, SincronizarUsuarioLegacy) ya no importan Illuminate ni Infrastructure ni usan config(), env(), now(), base_path() o storage_path() (now() pasó a CarbonImmutable::now(), misma zona horaria). HerramientasSistemaTest ajustada solo en los constructores, con las implementaciones reales. Resultado del usuario del 2026-12-02 11:19 (storage/logs/pruebas-arq004.txt): 438 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes
 
 ### [PENDIENTE] ARQ-005 — Contratos entre contextos en lugar de escribir tablas ajenas
 
 - **Capa:** PROPUESTO
-- **Fuente:** informe INI-002, secciones 5 y 7; requiere autorización y la decisión sobre «Catálogo»
+- **Fuente:** informe INI-002, secciones 5 y 7; requiere autorización (la decisión sobre «Catálogo» ya está tomada: DEC-2026-12-02-01)
 - **Contexto propietario:** Ventas, Cuentas corrientes, Monedas, Importación y los contextos de catálogo
 - **Dependencias:** INI-002
 - **Alcance:** puertos Ventas→Stock/Catálogo, Ventas↔Cuentas corrientes, Monedas→recálculo de precios e Importación→casos de uso de catálogo, coordinados con TransactionManager
@@ -174,7 +174,7 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Próximo paso:** ninguno
 - **Evidencia actual:** inventario del 2026-11-26 (usos por carpeta). Dueño de FormatoImpresionComprobante confirmado: Configuración guarda formato_impresion (MySQLConfiguracionRepository). Copiados NombreBaseProductoStock en src/Productos/Domain/Servicios y FormatoImpresionComprobante en src/Configuracion/Domain/Servicios; 9 archivos de Ventas, Presupuestos, Cuentas corrientes, Exportaciones, Productos, Stock y Configuración, y 2 pruebas, actualizados; respaldo en .respaldos-kit/2026-11-26-arq-009/. 2026-11-26 21:39: el usuario ejecutó git rm; php artisan test dio 318 pasadas y ninguna falla; src/Core/Domain/Servicios solo conserva PresentacionVisual
 
-### [EN_CURSO] ARQ-010 — Ventas y Reparaciones como dos sistemas instalables por separado en una sola base
+### [HECHO] ARQ-010 — Ventas y Reparaciones como dos sistemas instalables por separado en una sola base
 
 - **Capa:** SOLICITADO
 - **Fuente:** DEC-2026-11-30-02 (pedido del usuario del 2026-11-30 09:07)
@@ -183,11 +183,27 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Alcance:** una sola base para todas las conexiones; `SISTEMAS_INSTALADOS` y `config/sistemas.php` (contextos, tablas y migraciones por sistema); `SistemasInstalados` (valor de dominio) y middleware `VerificarSistemaInstalado` (404); menú, selector e Inicio según el sistema; Inicio propio de Reparaciones; Instalación con una base; quitar Reparaciones de las Funcionalidades de Ventas
 - **Fuera de alcance:** renombrar tablas; unificar «Datos del negocio» de los dos sistemas; Backups (ya deduplica bases iguales)
 - **Invariantes:** con los dos sistemas instalados todo funciona como antes; ningún dato se mueve ni se borra; Reparaciones no importa código de Ventas ni Ventas de Reparaciones
-- **Contratos y archivos previstos:** config/sistemas.php, src/Core/Domain/Valores/SistemasInstalados.php, src/Core/UI/Http/Middleware/VerificarSistemaInstalado.php, app/Providers/{Core,Reparaciones,Ui}ServiceProvider.php, routes/web.php, src/Core/UI/Navegacion/*, src/Core/UI/Views/layouts/base.blade.php, src/Auth/Application/ResolverRutaInicial.php, src/Configuracion/Application/EstadoFuncionalidades.php, src/Instalacion/Application/VerificarInstalacion.php, src/Reparaciones/UI/{Livewire/Inicio.php,Views/livewire/inicio.blade.php,rutas.php}
+- **Contratos y archivos previstos:** config/sistemas.php, src/Core/Domain/Valores/SistemasInstalados.php, src/Core/UI/Http/Middleware/VerificarSistemaInstalado.php, app/Providers/{Core,Reparaciones,Ui}ServiceProvider.php, routes/web.php, src/Core/UI/Navegacion/*, src/Core/UI/Views/layouts/base.blade.php, src/Auth/Application/ResolverRutaInicial.php, src/Configuracion/Application/EstadoFuncionalidades.php, src/Instalacion/Application/VerificarInstalacion.php, src/Reparaciones/UI/{Livewire/Inicio.php,Views/livewire/inicio.blade.php,rutas.php}, src/Configuracion/UI/rutas.php
 - **Criterios de aceptación:** SistemasInstaladosTest y SistemasSeparadosTest en verde; con `SISTEMAS_INSTALADOS=ventas` las rutas de Reparaciones dan 404 y al revés; suite completa sin regresiones; el usuario prueba en el navegador con un solo sistema
 - **Responsable:** Claude — chat session_01P8yBwgVSTvhX96Z1gS7how
 - **Fecha de inicio:** 2026-11-30
-- **Última actualización:** 2026-11-30
-- **Próximo paso:** suite del usuario (pruebas-arq-010b.txt) y prueba en el navegador con `SISTEMAS_INSTALADOS=reparaciones`
-- **Evidencia actual:** el `.env` ya apuntaba CORE_DB_DATABASE y REPARACIONES_DB_DATABASE a sistema_ventas. Reparaciones y Contactos solo importan Core, Auth, Permisos, Contactos y Reparaciones. Backups ya agrupa conexiones que apuntan a la misma base física (un solo archivo). 2026-11-30 15:49: suite 398 pasadas y 2 fallas (pruebas-arq-010.txt): con un sistema sin instalar, el pedido de ingreso (302) corría antes que el 404; se corrigió con la prioridad de middleware en bootstrap/app.php (VerificarSistemaInstalado antes que VerificarAutenticacionSistema).
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** el `.env` ya apuntaba CORE_DB_DATABASE y REPARACIONES_DB_DATABASE a sistema_ventas. Reparaciones y Contactos solo importan Core, Auth, Permisos, Contactos y Reparaciones. Backups ya agrupa conexiones que apuntan a la misma base física (un solo archivo). 2026-11-30 15:49: suite 398 pasadas y 2 fallas (pruebas-arq-010.txt): con un sistema sin instalar, el pedido de ingreso (302) corría antes que el 404; se corrigió con la prioridad de middleware en bootstrap/app.php (VerificarSistemaInstalado antes que VerificarAutenticacionSistema). 2026-12-02: el usuario puso `SISTEMAS_INSTALADOS=reparaciones` y se recorrió en el navegador: menú, Inicio y pantallas de Reparaciones, Usuarios, Acceso, Diagnóstico y Backups bien; las de Ventas 404. Se encontraron abiertas por dirección cuatro pantallas de Ventas (Monedas, Financiación `/configuracion`, Datos del negocio de Ventas `/configuracion/ventas` y Funcionalidades): Monedas pasa a los contextos de Ventas en config/sistemas.php y las otras tres llevan VerificarSistemaInstalado:ventas en src/Configuracion/UI/rutas.php; SistemasSeparadosTest ajustado (Monedas ya no figuraba como común: DEC-2026-11-30-02 la deja solo en Ventas). Vuelto a los dos sistemas: todo responde. Suite 431 pasadas, 0 fallas (pruebas-arq010.txt).
 
+### [HECHO] ARQ-011 — La estructura de las tablas se arma con migraciones, no al cargar las pantallas
+
+- **Capa:** SOLICITADO
+- **Fuente:** DEC-2026-12-01-02; UI-039 (tarea aparte prevista)
+- **Contexto propietario:** Stock, Ventas, ListasPrecios, Clientes, Configuracion
+- **Dependencias:** UI-039
+- **Alcance:** retirar las consultas de estructura en cada carga (inicializar esquema y alertas de Stock, Configuración, Listas de precios, Clientes, Ventas) y pasarlas a migraciones
+- **Fuera de alcance:** cambiar nombres de tablas (registro en config/sistemas.php)
+- **Invariantes:** mismas tablas y datos; ninguna pantalla consulta la estructura de la base
+- **Contratos y archivos previstos:** src/Stock/Infrastructure/{MySQLStockRepository,RegistroStock}.php, src/Configuracion/Infrastructure/RegistroConfiguracion.php, src/ListasPrecios/Infrastructure/{MySQLListaPrecioRepository,RegistroListasPrecios}.php, src/Clientes/Infrastructure/{MySQLClienteRepository,RegistroClientes}.php, src/Ventas/Infrastructure/{MySQLVentaRepository,RegistroVentas}.php, database/migrations, tests/Feature/UI/SinConsultasDeEstructuraTest.php
+- **Criterios de aceptación:** SinConsultasDeEstructuraTest en verde; suite sin regresiones
+- **Responsable:** Claude — chat session_01P8yBwg9GWZ4YSZDgyVyDqz
+- **Fecha de inicio:** 2026-12-01
+- **Última actualización:** 2026-12-01
+- **Próximo paso:** ninguno; tarea cerrada
+- **Evidencia actual:** 2026-12-01: SinConsultasDeEstructuraTest comprueba que no existen los casos Inicializar* de Stock, Ventas y Listas de precios ni consultas de estructura en los repositorios. Productos baja a 165–216 ms por página. Suite 431 pasadas, 0 fallas (pruebas-ui042.txt).

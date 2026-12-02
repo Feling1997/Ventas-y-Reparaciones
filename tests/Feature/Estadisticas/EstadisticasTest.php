@@ -13,6 +13,7 @@ use Ventas\Estadisticas\Infrastructure\MySQLEstadisticasRepository;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Infrastructure\EloquentMonedaRepository;
 
+/** Las ventas de prueba van en enero de 2001: así no se mezclan con datos reales o de ejemplo (datos:ejemplo carga los últimos 12 meses). */
 final class EstadisticasTest extends TestCase
 {
     use DatabaseTransactions;
@@ -40,8 +41,8 @@ final class EstadisticasTest extends TestCase
         );
         $datos = $caso->ejecutar([
             'periodo' => 'personalizado',
-            'desde' => '2026-01-01',
-            'hasta' => '2026-01-31',
+            'desde' => '2001-01-01',
+            'hasta' => '2001-01-31',
             'top' => 5,
         ]);
         $monedas = collect($datos['resumen']['monedas'])->keyBy('codigo');
@@ -60,8 +61,8 @@ final class EstadisticasTest extends TestCase
         $evolucionHoraria = $repository->evolucionVentas(
             PeriodoEstadisticas::desdeFiltros([
                 'periodo' => 'personalizado',
-                'desde' => '2026-01-10',
-                'hasta' => '2026-01-10',
+                'desde' => '2001-01-10',
+                'hasta' => '2001-01-10',
             ])
         );
 
@@ -101,13 +102,14 @@ final class EstadisticasTest extends TestCase
     public function test_consultas_agregadas_cubren_rankings_formas_clientes_stock_y_cuentas(): void
     {
         $fixture = $this->crearFixtureComercial();
-        DB::table('stock')->where('id', $fixture['stock_uno'])->update(['cantidad' => '1']);
+        // Lo más crítico de toda la base (la lista muestra 50 y puede haber datos reales o de ejemplo con alerta).
+        DB::table('stock')->where('id', $fixture['stock_uno'])->update(['cantidad' => '0', 'stock_minimo' => '99999']);
         $this->crearCuentaControlada($fixture['cliente_uno']);
         $repository = new MySQLEstadisticasRepository(DB::connection()->getPdo());
         $periodo = PeriodoEstadisticas::desdeFiltros([
             'periodo' => 'personalizado',
-            'desde' => '2026-01-01',
-            'hasta' => '2026-01-31',
+            'desde' => '2001-01-01',
+            'hasta' => '2001-01-31',
         ]);
         $formas = $repository->ventasPorFormaPago($periodo);
         $productos = $repository->productosMasVendidos($periodo, 5);
@@ -166,9 +168,9 @@ final class EstadisticasTest extends TestCase
         $idProductoDos = $this->crearProducto('Producto Dos '.$sufijo, 'E2'.$sufijo, $idStockDos);
         $ars = $this->contexto('ARS', 'Peso argentino', '$');
         $usd = $this->contexto('USD', 'Dólar estadounidense', 'US$');
-        $ventaUno = $this->crearVenta($idClienteUno, $idUsuario, '2026-01-10 10:00:00', '100', $ars);
-        $ventaDos = $this->crearVenta($idClienteUno, $idUsuario, '2026-01-11 11:00:00', '200', $ars);
-        $ventaTres = $this->crearVenta($idClienteDos, $idUsuario, '2026-01-12 12:00:00', '10', $usd);
+        $ventaUno = $this->crearVenta($idClienteUno, $idUsuario, '2001-01-10 10:00:00', '100', $ars);
+        $ventaDos = $this->crearVenta($idClienteUno, $idUsuario, '2001-01-11 11:00:00', '200', $ars);
+        $ventaTres = $this->crearVenta($idClienteDos, $idUsuario, '2001-01-12 12:00:00', '10', $usd);
         $this->crearDetalle($ventaUno, $idProductoUno, '1', '100', '40', '100');
         $this->crearDetalle($ventaDos, $idProductoUno, '2', '100', '50', '200');
         $this->crearDetalle($ventaTres, $idProductoDos, '2', '5', '2', '10');
@@ -192,7 +194,7 @@ final class EstadisticasTest extends TestCase
             'saldo_inicial' => '33.333',
             'total' => '33.333',
             'saldo' => '33.333',
-            'fecha_inicio' => '2026-01-01',
+            'fecha_inicio' => '2001-01-01',
             'estado' => 'ABIERTA',
         ], $contexto));
         DB::table('cuentas_corrientes_cuotas')->insert([

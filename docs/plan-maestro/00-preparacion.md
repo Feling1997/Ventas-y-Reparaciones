@@ -38,7 +38,7 @@ La instalación prepara las herramientas y la raíz `src/` con `.gitkeep` (en Go
 - **Próximo paso:** ninguno; seguir con INI-003 y las tareas ARQ
 - **Evidencia actual:** [informe INI-002](informes/INI-002.md): análisis de solo lectura de 494 archivos PHP, rutas, vistas y migraciones. Se relevaron contextos y datos propios (sección 6), contratos objetivo (sección 7), dependencias reales (Domain sin framework; 27 casos de Application con dependencias) y 18 escrituras en tablas ajenas. La composición actual (Container propio, Registro* y providers) está documentada en el informe. Resumen en docs/arquitectura/README.md. Decisiones del usuario: DEC-2026-11-26-06 (UI compartida en src/Core/UI), DEC-2026-11-26-07 (usuarios en Core/Usuarios) y DEC-2026-11-26-08 (renombrar CuentasCorrientes). Queda abierta la agrupación «Catálogo» (ARQ-005). Correcciones en docs/plan-maestro/03-arquitectura.md. No se modificó código
 
-### [PENDIENTE] INI-003 — Consolidar un plan ejecutable con su visor
+### [HECHO] INI-003 — Consolidar un plan ejecutable con su visor
 
 - **Capa:** SOLICITADO
 - **Fuente:** solicitud de preparar plan maestro y visor del 2026-11-26
@@ -49,8 +49,9 @@ La instalación prepara las herramientas y la raíz `src/` con `.gitkeep` (en Go
 - **Invariantes:** esquema común, IDs estables y correspondencia entre archivos, parser y visor
 - **Contratos y archivos previstos:** docs/plan-maestro, plantillas y exportación HTML
 - **Criterios de aceptación:** requisitos conocidos cubiertos por tareas, decisiones pendientes visibles, plan válido y visor generado sin atribuir entregas inexistentes
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** dividir UI-003 por contexto y ordenar las tareas ARQ y UI según el orden de migración del informe INI-002 (sección 8)
-- **Evidencia actual:** el plan inicial solo contiene las tareas de preparación; el producto se planifica al relevar sus requisitos
+- **Responsable:** Claude — chat session_01P8yBwh7FVQQYaVbfBs6RRi
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno; las tareas nuevas se agregan al plan cuando el usuario las pide
+- **Evidencia actual:** el plan se fue armando por pedido del usuario durante la migración: 65 tareas en 4 archivos (preparación, interfaz y calidad, acceso, arquitectura) con criterios, dependencias y evidencia; UI-003 se dividió en UI-008 a UI-044 por pantalla y las ARQ siguieron el orden del informe INI-002. Al 2026-12-02 roadmap.py check da plan válido (esquema 1): HECHO 60, PENDIENTE 4, EXCLUIDO 1; visualizacion.html se regenera en la PC del usuario. Decisiones pendientes visibles: sección «Preguntas abiertas» de docs/proyecto.md (destino de producción, agrupación «Catálogo» para ARQ-005, integraciones vigentes) y ARQ-003 a ARQ-006 en capa PROPUESTO, a la espera de autorización. La ficha docs/proyecto.md se puso al día con el estado real (Livewire 4.4, sin AdminLTE, UI en src/, dos sistemas en una base, verificadores de reglas)
+

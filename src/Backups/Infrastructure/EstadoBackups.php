@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Ventas\Backups\Infrastructure;
 
 use RuntimeException;
+use Ventas\Backups\Domain\Repositorios\EstadoBackupsRepository;
 
-final class EstadoBackups
+final class EstadoBackups implements EstadoBackupsRepository
 {
     public function directorio(): string
     {

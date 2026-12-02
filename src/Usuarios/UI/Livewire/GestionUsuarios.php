@@ -14,6 +14,7 @@ use RuntimeException;
 use Ventas\Core\Application\OrdenamientoListado;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\Usuarios\Application\CambiarClaveUsuarioCore;
 use Ventas\Usuarios\Application\DesactivarUsuarioCore;
@@ -34,6 +35,7 @@ final class GestionUsuarios extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     private const COLUMNAS = ['usuario', 'nombre', 'rol', 'estado', 'ultimo_acceso'];
@@ -301,6 +303,7 @@ final class GestionUsuarios extends Component
             return $coincide && $estadoOk;
         }));
         $ordenados = OrdenamientoListado::ordenar($filtrados, self::criteriosOrden(), $this->sort, $this->direction);
+        $this->aplicarLetra($ordenados, static fn (array $usuario): string => (string) ($usuario['nombre'] ?? ''));
         $paginas = max(1, (int) ceil(count($ordenados) / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);
         $activos = count(array_filter($todos, static fn (array $usuario): bool => (bool) ($usuario['activo'] ?? false)));

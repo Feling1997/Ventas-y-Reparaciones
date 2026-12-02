@@ -46,7 +46,7 @@
             </div>
         </div>
 
-        <x-ui.tabla titulo="Productos">
+        <x-ui.tabla titulo="Productos" por-letra>
             <x-slot:encabezado>
                 @foreach ($columnas as $campo => $etiqueta)
                     <x-ui.encabezado-orden :campo="$campo" :etiqueta="$etiqueta" :sort="$sort" :direction="$direction" />
@@ -89,7 +89,7 @@
                     </td>
                     <td class="whitespace-nowrap text-right">
                         @if ($puede['editar'])
-                            <x-ui.boton wire:click="editar({{ (int) $producto['id'] }})" accion="editar({{ (int) $producto['id'] }})">Editar</x-ui.boton>
+                            <x-ui.boton data-abrir wire:click="editar({{ (int) $producto['id'] }})" accion="editar({{ (int) $producto['id'] }})">Editar</x-ui.boton>
                         @endif
                         @if ($puede['eliminar'] && ($producto['puede_eliminar'] ?? false) === true)
                             <x-ui.boton variante="peligro" wire:click="pedirEliminar({{ (int) $producto['id'] }})">Eliminar</x-ui.boton>

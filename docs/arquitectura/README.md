@@ -27,7 +27,7 @@ Relevado en INI-002 el 2026-11-26. El detalle, con los datos medidos, está en e
 - **Consultas de solo lectura:** Estadísticas, Exportaciones e Inicio pueden leer tablas de varios contextos, pero no escriben en ninguna.
 - **Transacciones entre contextos:** se coordinan con `Core\Domain\Repositories\TransactionManager`, porque todas las conexiones usan la base física `sistema_ventas`.
 - **UI:** `src/<Contexto>/UI/{Livewire,Views}` y `src/Core/UI/`, registradas por provider (UI-002); convención en la sección siguiente.
-- **Pendiente:** si Productos, Stock, ListasPrecios y UnidadesMedida forman un solo contexto «Catálogo».
+- **Catálogo:** Productos, Stock, ListasPrecios y UnidadesMedida forman un solo contexto, «Catálogo» ([DEC-2026-12-02-01](../decisiones/DEC-2026-12-02-01.md)); los demás lo usan por contratos (ARQ-005). Las carpetas no se mueven hasta ARQ-005.
 
 ## Convención de UI por contexto (UI-002)
 

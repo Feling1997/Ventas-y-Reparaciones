@@ -54,9 +54,12 @@ final class ContextoMonetarioPresupuestoTest extends TestCase
         $filas = $listar->ejecutar('2', 'id', 'desc');
         $presupuesto = $buscar->ejecutar(2);
 
-        self::assertNotEmpty($filas);
-        self::assertSame('ARS', $filas[0]['moneda_codigo']);
-        self::assertSame('$ 225,00', $filas[0]['total_formateado']);
+        // Buscar «2» también trae otros presupuestos (20, 21…): se toma el número 2.
+        $fila = collect($filas)->first(static fn (array $fila): bool => (int) ($fila['id'] ?? 0) === 2);
+
+        self::assertNotNull($fila);
+        self::assertSame('ARS', $fila['moneda_codigo']);
+        self::assertSame('$ 225,00', $fila['total_formateado']);
         self::assertInstanceOf(Presupuesto::class, $presupuesto);
         self::assertSame('ARS', $presupuesto->contextoMonetario()->codigo());
         self::assertSame('225.000000000000000000000000000000', $presupuesto->total());

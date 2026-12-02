@@ -12,6 +12,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Ventas\Core\UI\Livewire\ConAvisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConObligatorios;
 use Ventas\Core\UI\Livewire\ConPermisos;
@@ -31,6 +32,7 @@ final class Reparaciones extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
     public const NOMBRES_ESTADO = ['EN_REPARACION' => 'En reparación', 'ENTREGADO' => 'Entregado', 'SIN_SOLUCION' => 'Sin solución'];
 
@@ -504,6 +506,11 @@ final class Reparaciones extends Component
             'sort' => $this->sort,
             'direction' => $this->direction,
         ];
+
+        if ($this->hayPedidoLetra()) {
+            $this->aplicarLetra($pantalla->clientesEnOrden($filtros), static fn (string $cliente): string => $cliente);
+        }
+
         $listado = $pantalla->listar($filtros, (int) $this->getPage(), $this->porPaginaValido());
         $paginacion = (array) ($listado['pagination'] ?? []);
         $estados = $pantalla->estados();

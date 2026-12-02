@@ -193,14 +193,7 @@
                 <div class="w-40"><x-ui.campo etiqueta="Desde" nombre="desde" tipo="date" wire:model.live="desde" /></div>
                 <div class="w-40"><x-ui.campo etiqueta="Hasta" nombre="hasta" tipo="date" wire:model.live="hasta" /></div>
                 <x-ui.boton variante="secundario" wire:click="limpiar">Limpiar</x-ui.boton>
-                <p class="ms-auto flex flex-wrap items-center gap-3 pb-1 text-sm text-slate-600">
-                    <span>Total <strong class="text-slate-900">{{ $resumen['total'] ?? 0 }}</strong></span>
-                    <span>En reparación <strong class="text-advertencia-800">{{ $resumen['en_reparacion'] ?? 0 }}</strong></span>
-                    <span>Entregadas <strong class="text-exito-800">{{ $resumen['entregadas'] ?? 0 }}</strong></span>
-                    <span>Sin solución <strong class="text-peligro-700">{{ $resumen['sin_solucion'] ?? 0 }}</strong></span>
-                    <span>Presupuestado <strong class="text-slate-900">{{ PresentacionVisual::decimal($resumen['total_presupuestado'] ?? 0, 2) }}</strong></span>
-                </p>
-                <div class="flex flex-wrap items-end gap-2">
+                <div class="ms-auto flex flex-wrap items-end gap-2">
                     @if ($puede['crear'])
                     <x-ui.boton wire:click="nuevo" accion="nuevo">Nueva reparación</x-ui.boton>
                     @endif
@@ -213,7 +206,7 @@
                 </div>
             </div>
 
-            <x-ui.tabla titulo="Reparaciones">
+            <x-ui.tabla titulo="Reparaciones" por-letra>
                 <x-slot:encabezado>
                     @foreach (['cliente' => 'Cliente', 'equipo' => 'Equipo', 'estado' => 'Estado', 'ingreso' => 'Ingreso', 'precio' => 'Precio'] as $campo => $etiqueta)
                         <x-ui.encabezado-orden :campo="$campo" :etiqueta="$etiqueta" :sort="$sort" :direction="$direction" />
@@ -236,7 +229,7 @@
                         <td class="whitespace-nowrap">{{ PresentacionVisual::decimal($reparacion['precio'] ?? 0, 2) }}</td>
                         <td class="whitespace-nowrap text-right">
                             @if ($puede['editar'])
-                                <x-ui.boton wire:click="editar({{ $id }})" accion="editar({{ $id }})">Editar</x-ui.boton>
+                                <x-ui.boton data-abrir wire:click="editar({{ $id }})" accion="editar({{ $id }})">Editar</x-ui.boton>
                                 @if ($estadoNombre === 'EN_REPARACION')
                                     <x-ui.boton variante="exito" wire:click="abrirEntrega({{ $id }})" accion="abrirEntrega({{ $id }})">Entregar</x-ui.boton>
                                 @endif
@@ -252,7 +245,15 @@
                 @endforelse
             </x-ui.tabla>
 
-            <x-ui.paginacion :pagina="$pagina" :paginas="$paginas" />
+            <x-ui.paginacion :pagina="$pagina" :paginas="$paginas">
+                <p class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                    <span>Total <strong class="text-slate-900">{{ $resumen['total'] ?? 0 }}</strong></span>
+                    <span>En reparación <strong class="text-advertencia-800">{{ $resumen['en_reparacion'] ?? 0 }}</strong></span>
+                    <span>Entregadas <strong class="text-exito-800">{{ $resumen['entregadas'] ?? 0 }}</strong></span>
+                    <span>Sin solución <strong class="text-peligro-700">{{ $resumen['sin_solucion'] ?? 0 }}</strong></span>
+                    <span>Presupuestado <strong class="text-slate-900">{{ PresentacionVisual::decimal($resumen['total_presupuestado'] ?? 0, 2) }}</strong></span>
+                </p>
+            </x-ui.paginacion>
         </x-ui.tarjeta>
     @endif
 
@@ -299,7 +300,7 @@
                     <td class="whitespace-nowrap text-right">{{ PresentacionVisual::decimal($item['precio'] ?? 0, 2) }}</td>
                     <td class="whitespace-nowrap">{{ $item['fecha_entrega'] ?? '' }}</td>
                     <td class="whitespace-nowrap text-right">
-                        <x-ui.boton variante="secundario" wire:click="verDetalle({{ $idItem }})">Ver</x-ui.boton>
+                        <x-ui.boton data-abrir variante="secundario" wire:click="verDetalle({{ $idItem }})">Ver</x-ui.boton>
                         @if ($puede['editar'])
                             <x-ui.boton wire:click="editar({{ $idItem }})" accion="editar({{ $idItem }})">Editar</x-ui.boton>
                         @endif

@@ -90,8 +90,4 @@ interface StockRepository
     public function obtenerStockActivo(): array;
 
     public function obtenerStockPorProducto(int $idProducto): ?Stock;
-
-    public function inicializarEsquemaStock(): void;
-
-    public function inicializarAlertasStock(): void;
 }

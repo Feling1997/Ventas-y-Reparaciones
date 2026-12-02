@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Backups\Application;
 
+use Carbon\CarbonImmutable;
 use FilesystemIterator;
 use Phar;
 use PharData;
@@ -11,21 +12,23 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use Throwable;
-use Ventas\Backups\Domain\Repositorios\ExportadorBasesBackup;
 use Ventas\Backups\Domain\Repositorios\BackblazeStorageRepository;
-use Ventas\Backups\Infrastructure\CatalogoBackups;
-use Ventas\Backups\Infrastructure\DirectorioBackup;
-use Ventas\Backups\Infrastructure\EstadoBackups;
+use Ventas\Backups\Domain\Repositorios\CatalogoBackupsRepository;
+use Ventas\Backups\Domain\Repositorios\DirectorioBackups;
+use Ventas\Backups\Domain\Repositorios\EntornoBackups;
+use Ventas\Backups\Domain\Repositorios\EstadoBackupsRepository;
+use Ventas\Backups\Domain\Repositorios\ExportadorBasesBackup;
 
 final class GestionarBackups
 {
     public function __construct(
         private readonly ConfiguracionBackups $configuracion,
-        private readonly DirectorioBackup $directorios,
-        private readonly CatalogoBackups $catalogo,
+        private readonly DirectorioBackups $directorios,
+        private readonly CatalogoBackupsRepository $catalogo,
         private readonly ExportadorBasesBackup $exportador,
-        private readonly EstadoBackups $estado,
+        private readonly EstadoBackupsRepository $estado,
         private readonly BackblazeStorageRepository $externa,
+        private readonly EntornoBackups $entorno,
     ) {
     }
 
@@ -36,7 +39,7 @@ final class GestionarBackups
         }
         $resultado = $this->estado->exclusivo(function () use ($origen): array {
             set_time_limit(1800);
-            $inicio = ['fecha' => now()->toIso8601String(), 'estado' => 'procesando'];
+            $inicio = ['fecha' => CarbonImmutable::now()->toIso8601String(), 'estado' => 'procesando'];
             $this->estado->guardar($origen, $inicio);
             try {
                 $archivo = $this->generar($origen);
@@ -90,7 +93,7 @@ final class GestionarBackups
             }
             $subida = $this->externa->subir($this->ruta($ultimo['nombre']), $config);
             $ok = ($subida['ok'] ?? false) && !empty($subida['fileId']);
-            $this->estado->guardar('externa', ['fecha' => now()->toIso8601String(), 'estado' => $ok ? 'OK' : 'ERROR', 'archivo' => $ultimo['nombre']]);
+            $this->estado->guardar('externa', ['fecha' => CarbonImmutable::now()->toIso8601String(), 'estado' => $ok ? 'OK' : 'ERROR', 'archivo' => $ultimo['nombre']]);
             if (!$ok) {
                 throw new RuntimeException('No se pudo confirmar la copia en Backblaze. Revisá credenciales, permisos del bucket y conexión. El backup local se conserva.');
             }
@@ -105,7 +108,7 @@ final class GestionarBackups
     {
         $config = $this->configuracion->obtener();
         $directorio = $this->directorios->validar($config['ruta'], true)['ruta'];
-        $nombre = 'erp_backup_' . now()->format('Ymd_His') . '_' . bin2hex(random_bytes(8));
+        $nombre = 'erp_backup_' . CarbonImmutable::now()->format('Ymd_His') . '_' . bin2hex(random_bytes(8));
         $temporal = $this->estado->directorio() . '/' . $nombre;
         if (!mkdir($temporal, 0700)) {
             throw new RuntimeException('No se pudo crear el espacio temporal del backup.');
@@ -123,21 +126,22 @@ final class GestionarBackups
                 }
             }
             $incluidos = [];
-            foreach ((array) config('backups.archivos', []) as $relativo) {
-                $raiz = base_path($relativo);
+            $raizSistema = $this->entorno->raizSistema();
+            foreach ($this->entorno->carpetasIncluidas() as $relativo) {
+                $raiz = $this->entorno->rutaAbsoluta($relativo);
                 if (is_dir($raiz) && !is_link($raiz)) {
                     $iterador = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($raiz, FilesystemIterator::SKIP_DOTS));
                     foreach ($iterador as $item) {
                         if ($item->isFile() && !$item->isLink() && !preg_match('~(?:^|[\\\/])(?:\.env|[^\\\/]+\.(?:php|key|pem|p12|pfx))$~i', $item->getPathname())) {
-                            $local = str_replace('\\', '/', substr($item->getPathname(), strlen(base_path()) + 1));
+                            $local = str_replace('\\', '/', substr($item->getPathname(), strlen($raizSistema) + 1));
                             $archivo->addFile($item->getPathname(), 'archivos/' . $local);
                             $incluidos[] = $local;
                         }
                     }
                 }
             }
-            $manifiesto = ['formato' => 'erp-backup-v1', 'fecha' => now()->format('Y-m-d\TH:i:s.uP'), 'origen' => $origen,
-                'version' => config('sistema.version'), 'bases' => $bases, 'archivos' => $incluidos,
+            $manifiesto = ['formato' => 'erp-backup-v1', 'fecha' => CarbonImmutable::now()->format('Y-m-d\TH:i:s.uP'), 'origen' => $origen,
+                'version' => $this->entorno->versionSistema(), 'bases' => $bases, 'archivos' => $incluidos,
                 'excluido' => ['Código y dependencias', '.env y credenciales de infraestructura', 'Sesiones, cachés y colas', 'Secretos de configuraciones', 'Antiguo módulo Python/SQLite'],
                 'consistencia' => 'Snapshot independiente por base; crear sin operaciones comerciales para una copia coordinada de las tres bases.'];
             $archivo->addFromString('manifiesto.json', json_encode($manifiesto, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

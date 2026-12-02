@@ -14,7 +14,7 @@
                         <span class="text-xs text-slate-500">Sin logo</span>
                     @endif
                 </div>
-                <label class="inline-flex cursor-pointer items-center rounded-md border border-marca-600 px-2.5 py-1 text-[13px] leading-5 text-marca-600 hover:bg-marca-600 hover:text-white">
+                <label class="inline-flex cursor-pointer items-center rounded-md border border-marca-600 focus-within:ring-2 focus-within:ring-marca-600 px-2.5 py-1 text-[13px] leading-5 text-marca-600 hover:bg-marca-600 hover:text-white">
                     <span wire:loading.remove wire:target="imagen">{{ $vistaPrevia !== '' ? 'Cambiar logo' : 'Subir logo' }}</span>
                     <span wire:loading wire:target="imagen">Subiendo…</span>
                     <input type="file" wire:model="imagen" accept="image/jpeg,image/png,image/webp" class="sr-only">

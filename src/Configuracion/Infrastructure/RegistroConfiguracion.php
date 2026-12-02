@@ -9,7 +9,6 @@ use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Configuracion\Application\GuardarArchivoConfiguracion;
 use Ventas\Configuracion\Application\GuardarConfiguracion;
-use Ventas\Configuracion\Application\InicializarEsquemaConfiguracion;
 use Ventas\Configuracion\Application\ObtenerConfiguracionAuth;
 use Ventas\Configuracion\Application\ObtenerConfiguracionBalanza;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
@@ -95,8 +94,6 @@ final class RegistroConfiguracion
         $container->bind(ObtenerGrupoConfiguracion::class, fn (Container $container): ObtenerGrupoConfiguracion => new ObtenerGrupoConfiguracion($container->get(ConfiguracionRepository::class)));
 
         $container->bind(ObtenerMetadatosConfiguracion::class, fn (Container $container): ObtenerMetadatosConfiguracion => new ObtenerMetadatosConfiguracion($container->get(ConfiguracionRepository::class)));
-
-        $container->bind(InicializarEsquemaConfiguracion::class, fn (Container $container): InicializarEsquemaConfiguracion => new InicializarEsquemaConfiguracion($container->get(ConfiguracionRepository::class)));
 
         $container->bind(GuardarArchivoConfiguracion::class, fn (Container $container): GuardarArchivoConfiguracion => new GuardarArchivoConfiguracion($container->get(ArchivoConfiguracionRepository::class)));
 

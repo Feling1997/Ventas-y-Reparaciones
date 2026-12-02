@@ -15,6 +15,8 @@ final class ConsultarVentas
 
     private const POR_PAGINA_MAXIMO = 25;
 
+    private const SIN_LIMITE = 1000000;
+
     private const COLUMNAS_ORDENABLES = [
         'id',
         'fecha',
@@ -37,7 +39,9 @@ final class ConsultarVentas
     public function ejecutar(array $filtros): array
     {
         $pagina = max(1, (int) ($filtros['pagina'] ?? 1));
-        $porPagina = max(1, min(self::POR_PAGINA_MAXIMO, (int) ($filtros['por_pagina'] ?? self::POR_PAGINA)));
+        // «todos»: la lista completa en el orden pedido, sin formatear (para ubicar una fila por letra, UI-041).
+        $todos = (bool) ($filtros['todos'] ?? false);
+        $porPagina = $todos ? self::SIN_LIMITE : max(1, min(self::POR_PAGINA_MAXIMO, (int) ($filtros['por_pagina'] ?? self::POR_PAGINA)));
         $ordenamiento = OrdenamientoListado::resolver(
             (string) ($filtros['sort'] ?? 'fecha'),
             (string) ($filtros['direction'] ?? 'desc'),
@@ -60,7 +64,7 @@ final class ConsultarVentas
             $porPagina,
             ($pagina - 1) * $porPagina
         );
-        $resultado['items'] = $this->formatearVentas((array) ($resultado['items'] ?? []));
+        $resultado['items'] = $todos ? (array) ($resultado['items'] ?? []) : $this->formatearVentas((array) ($resultado['items'] ?? []));
         $resultado['pagina'] = $pagina;
         $resultado['por_pagina'] = $porPagina;
         $resultado['sort'] = $sort;

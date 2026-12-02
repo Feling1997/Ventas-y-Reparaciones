@@ -15,10 +15,6 @@ final class MySQLStockRepository implements StockRepository
 {
     use ConTransaccionesPropias;
 
-    private bool $esquemaStockInicializado = false;
-
-    private bool $alertasStockInicializadas = false;
-
     private readonly CalculadorCambioBaseMonetaria $calculadorMonetario;
 
     public function __construct(
@@ -847,112 +843,6 @@ final class MySQLStockRepository implements StockRepository
         }
 
         return $stock;
-    }
-
-    public function inicializarEsquemaStock(): void
-    {
-        if (! $this->esquemaStockInicializado) {
-            try {
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
-                $statement->execute(['stock_minimo']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec('ALTER TABLE stock ADD COLUMN stock_minimo DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER cantidad');
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
-                $statement->execute(['stock_maximo']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec('ALTER TABLE stock ADD COLUMN stock_maximo DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER stock_minimo');
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
-                $statement->execute(['tipo_stock']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec("ALTER TABLE stock ADD COLUMN tipo_stock VARCHAR(20) NOT NULL DEFAULT 'general' AFTER unidad");
-                    $this->pdo->exec("UPDATE stock s
-                            INNER JOIN productos p ON p.id_stock = s.id
-                            INNER JOIN (
-                                SELECT id_stock, COUNT(*) AS total
-                                FROM productos
-                                WHERE id_stock IS NOT NULL
-                                GROUP BY id_stock
-                            ) c ON c.id_stock = s.id
-                            SET s.tipo_stock = 'propio'
-                            WHERE c.total = 1 AND LOWER(TRIM(s.nombre)) = LOWER(TRIM(p.nombre))");
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
-                $statement->execute(['moneda_costo']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec("ALTER TABLE stock ADD COLUMN moneda_costo VARCHAR(3) NOT NULL DEFAULT 'ARS' AFTER precio_costo");
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock LIKE ?');
-                $statement->execute(['costo_origen']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec('ALTER TABLE stock ADD COLUMN costo_origen DECIMAL(14,4) NOT NULL DEFAULT 0 AFTER moneda_costo');
-                    $this->pdo->exec('UPDATE stock SET costo_origen = precio_costo');
-                }
-
-                $this->asegurarIndice('stock', 'idx_stock_alerta_menu', 'ALTER TABLE stock ADD INDEX idx_stock_alerta_menu (activo, tipo_stock, cantidad, stock_minimo)');
-                $this->asegurarIndice('productos', 'idx_productos_stock_activo', 'ALTER TABLE productos ADD INDEX idx_productos_stock_activo (id_stock, activo)');
-                $this->asegurarIndice('detalle_venta', 'idx_detalle_producto_venta', 'ALTER TABLE detalle_venta ADD INDEX idx_detalle_producto_venta (id_producto, id_venta)');
-                $this->esquemaStockInicializado = true;
-            } catch (\Throwable $e) {
-                $this->registrarError('Stock::asegurar_columnas_minmax', $e->getMessage());
-            }
-        }
-    }
-
-    public function inicializarAlertasStock(): void
-    {
-        if (! $this->alertasStockInicializadas) {
-            try {
-                $existe = $this->pdo->query("SHOW TABLES LIKE 'stock_alertas_leidas'");
-                if ($existe === false || $existe->fetch() === false) {
-                    $this->pdo->exec('CREATE TABLE IF NOT EXISTS stock_alertas_leidas (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                id_producto INT NOT NULL,
-                fecha_lectura DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                usuario INT NOT NULL DEFAULT 0,
-                cantidad_leida DECIMAL(14,3) NOT NULL DEFAULT 0,
-                stock_minimo_leido DECIMAL(14,3) NOT NULL DEFAULT 0,
-                UNIQUE KEY uq_stock_alerta_producto_usuario (id_producto, usuario),
-                KEY idx_stock_alertas_producto (id_producto),
-                KEY idx_stock_alertas_usuario (usuario)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock_alertas_leidas LIKE ?');
-                $statement->execute(['cantidad_leida']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec('ALTER TABLE stock_alertas_leidas ADD COLUMN cantidad_leida DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER usuario');
-                }
-
-                $statement = $this->pdo->prepare('SHOW COLUMNS FROM stock_alertas_leidas LIKE ?');
-                $statement->execute(['stock_minimo_leido']);
-                if (! $statement->fetch()) {
-                    $this->pdo->exec('ALTER TABLE stock_alertas_leidas ADD COLUMN stock_minimo_leido DECIMAL(14,3) NOT NULL DEFAULT 0 AFTER cantidad_leida');
-                }
-
-                $this->alertasStockInicializadas = true;
-            } catch (\Throwable $e) {
-                $this->registrarError('Stock::asegurar_tabla_alertas_leidas', $e->getMessage());
-            }
-        }
-    }
-
-    private function asegurarIndice(string $tabla, string $indice, string $sql): void
-    {
-        try {
-            $statement = $this->pdo->prepare("SHOW INDEX FROM `{$tabla}` WHERE Key_name = ?");
-            $statement->execute([$indice]);
-            if (! $statement->fetch()) {
-                $this->pdo->exec($sql);
-            }
-        } catch (\Throwable $e) {
-            $this->registrarError('Stock::asegurar_indice', $tabla.'.'.$indice.' '.$e->getMessage());
-        }
     }
 
     /**

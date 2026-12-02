@@ -14,6 +14,7 @@ use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConPermisos;
+use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Ventas\CuentasCorrientes\Application\AnularReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\Application\ListarRecibosCuentaCorriente;
@@ -31,6 +32,7 @@ final class Recibos extends Component
     use ConPermisos;
     use WithPagination;
     use ConPorPagina;
+    use ConBusquedaPorLetra;
 
 
     private const COLUMNAS = ['numero', 'fecha', 'cliente', 'venta', 'importe', 'moneda', 'forma_pago', 'estado'];
@@ -148,6 +150,7 @@ final class Recibos extends Component
         $sort = in_array($this->sort, self::COLUMNAS, true) ? $this->sort : 'fecha';
         $direction = $this->direction === 'asc' ? 'asc' : 'desc';
         $recibos = $this->formatearColeccionMonetaria($listar->ejecutar($filtros, $sort, $direction), $contenedor, ['monto', 'saldo_favor_generado']);
+        $this->aplicarLetra($recibos, static fn (array $recibo): string => (string) ($recibo['cliente_nombre'] ?? ''));
         $total = count($recibos);
         $paginas = max(1, (int) ceil($total / $this->porPaginaValido()));
         $pagina = min(max(1, (int) $this->getPage()), $paginas);
