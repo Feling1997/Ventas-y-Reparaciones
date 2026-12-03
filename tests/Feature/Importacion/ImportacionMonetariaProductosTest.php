@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Importacion\Application\ImportarProductosDesdeExcel;
 
 final class ImportacionMonetariaProductosTest extends TestCase

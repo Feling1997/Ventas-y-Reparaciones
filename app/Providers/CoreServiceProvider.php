@@ -19,7 +19,6 @@ use Ventas\Contactos\Application\CrearContacto;
 use Ventas\Contactos\Application\DesactivarContacto;
 use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Contactos\Infrastructure\Repositories\EloquentContactoRepository;
-use Ventas\Core\Infrastructure\Container\Container;
 use Ventas\Permisos\Application\ActivarPermisoRol;
 use Ventas\Permisos\Application\QuitarPermisoRol;
 use Ventas\Permisos\Application\VerificarPermisoSistema;
@@ -39,6 +38,8 @@ use Ventas\Auth\Application\AutenticarUsuario;
 use Ventas\Auth\Application\IniciarAccesoAdministrativo;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Usuarios\Domain\Repositorios\UsuarioRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioSistemaRepository;
+use Ventas\Usuarios\Infrastructure\Repositories\PdoUsuarioSistemaRepository;
 use Ventas\Usuarios\Infrastructure\Repositories\EloquentUsuarioCoreRepository;
 use Ventas\Usuarios\Domain\Repositorios\TemaUsuarioRepository;
 use Ventas\Usuarios\Infrastructure\Repositories\EloquentTemaUsuarioRepository;
@@ -69,6 +70,8 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(RolRepository::class, EloquentRolRepository::class);
         $this->app->bind(PermisoRepository::class, EloquentPermisoRepository::class);
         $this->app->bind(UsuarioRepository::class, EloquentUsuarioCoreRepository::class);
+        // ARQ-005: contrato de Usuarios para la cuenta «sistema» (usa la conexión PDO de Ventas).
+        $this->app->bind(UsuarioSistemaRepository::class, fn ($app): UsuarioSistemaRepository => new PdoUsuarioSistemaRepository($app->make(\PDO::class)));
         $this->app->bind(TemaUsuarioRepository::class, EloquentTemaUsuarioRepository::class);
         $this->app->bind(InicializarRbacSistema::class);
         $this->app->bind(ListarPanelUsuarios::class);
@@ -87,13 +90,13 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AutenticarUsuario::class, function ($aplicacion): AutenticarUsuario {
             return new AutenticarUsuario(
                 $aplicacion->make(UsuarioRepository::class),
-                $aplicacion->make(Container::class)->get(SesionAuthRepository::class)
+                $aplicacion->make(SesionAuthRepository::class)
             );
         });
         $this->app->bind(IniciarAccesoAdministrativo::class, function ($aplicacion): IniciarAccesoAdministrativo {
             return new IniciarAccesoAdministrativo(
                 $aplicacion->make(UsuarioRepository::class),
-                $aplicacion->make(Container::class)->get(SesionAuthRepository::class)
+                $aplicacion->make(SesionAuthRepository::class)
             );
         });
     }

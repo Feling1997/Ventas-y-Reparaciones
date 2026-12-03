@@ -8,7 +8,7 @@ use Ventas\Core\Domain\Servicios\Busqueda;
 use Throwable;
 use Ventas\Configuracion\Application\ObtenerConfiguracionVenta;
 use Ventas\Core\Domain\Servicios\PresentacionVisual;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;
 use Ventas\ListasPrecios\Domain\Entidades\ListaPrecio;

@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Estadisticas\Application\ConsultarEstadisticas;
 use Ventas\Estadisticas\UI\GraficosEstadisticas;
 use Ventas\Ventas\Application\ConsultarVentas;

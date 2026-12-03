@@ -12,7 +12,7 @@ use Tests\TestCase;
 use Ventas\Auth\Application\ResolverRutaInicial;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Permisos\Domain\Repositorios\PermisoRepository;
 use Ventas\Roles\Domain\Repositorios\RolRepository;
 use Ventas\Usuarios\Domain\Entidades\UsuarioCore;

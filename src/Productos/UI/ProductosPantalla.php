@@ -9,7 +9,7 @@ use PDO;
 use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\ListasPrecios\Application\GuardarPrecioProducto;
 use Ventas\ListasPrecios\Application\ListarListasPrecios;
 use Ventas\ListasPrecios\Application\ObtenerListaPrecioPredeterminada;

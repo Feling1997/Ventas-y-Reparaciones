@@ -17,16 +17,16 @@ use Ventas\Core\UI\Http\Middleware\VerificarSistemaInstalado;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Ventas\Auth\Application\ResolverRutaInicial;
-use Ventas\Backups\Infrastructure\RegistroBackups;
-use Ventas\Clientes\Infrastructure\RegistroClientes;
-use Ventas\Configuracion\Infrastructure\RegistroConfiguracion;
-use Ventas\Core\Infrastructure\Container\Container;
-use Ventas\CuentasCorrientes\Infrastructure\RegistroCuentasCorrientes;
-use Ventas\Presupuestos\Infrastructure\RegistroPresupuestos;
-use Ventas\Productos\Infrastructure\RegistroProductos;
-use Ventas\Stock\Infrastructure\RegistroStock;
+use App\Providers\BackupsServiceProvider;
+use App\Providers\ClientesServiceProvider;
+use App\Providers\ConfiguracionServiceProvider;
+use Illuminate\Contracts\Container\Container;
+use App\Providers\CuentasCorrientesServiceProvider;
+use App\Providers\PresupuestosServiceProvider;
+use App\Providers\ProductosServiceProvider;
+use App\Providers\StockServiceProvider;
 use Ventas\Usuarios\Application\GuardarUsuarioCore;
-use Ventas\Ventas\Infrastructure\RegistroVentas;
+use App\Providers\VentasServiceProvider;
 
 Route::get('/', function (Request $request, ResolverRutaInicial $resolverRutaInicial) {
     $usuario = $request->session()->get('usuario_logueado', []);
@@ -46,14 +46,14 @@ Route::get('/estado-modulos', function (Container $container) {
         'laravel' => 'ok',
         'container' => $container instanceof Container ? 'ok' : 'error',
         'usuarios' => class_exists(GuardarUsuarioCore::class),
-        'clientes' => class_exists(RegistroClientes::class),
-        'productos' => class_exists(RegistroProductos::class),
-        'stock' => class_exists(RegistroStock::class),
-        'ventas' => class_exists(RegistroVentas::class),
-        'configuracion' => class_exists(RegistroConfiguracion::class),
-        'backups' => class_exists(RegistroBackups::class),
-        'presupuestos' => class_exists(RegistroPresupuestos::class),
-        'cuentascorrientes' => class_exists(RegistroCuentasCorrientes::class),
+        'clientes' => class_exists(ClientesServiceProvider::class),
+        'productos' => class_exists(ProductosServiceProvider::class),
+        'stock' => class_exists(StockServiceProvider::class),
+        'ventas' => class_exists(VentasServiceProvider::class),
+        'configuracion' => class_exists(ConfiguracionServiceProvider::class),
+        'backups' => class_exists(BackupsServiceProvider::class),
+        'presupuestos' => class_exists(PresupuestosServiceProvider::class),
+        'cuentascorrientes' => class_exists(CuentasCorrientesServiceProvider::class),
     ]);
 });
 

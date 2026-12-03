@@ -4,56 +4,19 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\ReparacionRepository;
 
 final class BuscarReparacion
 {
+    public function __construct(private readonly ReparacionRepository $reparaciones) {}
+
     /**
      * @return array<string, mixed>|null
      */
     public function ejecutar(int $id): ?array
     {
-        $reparacion = null;
-        $modelo = ReparacionModel::query()->with(['contacto', 'equipo', 'estadoRelacion'])->where('id', $id)->first();
-
-        if ($modelo instanceof ReparacionModel) {
-            $reparacion = $this->serializar($modelo);
-        }
+        $reparacion = $this->reparaciones->buscar($id);
 
         return $reparacion;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function serializar(ReparacionModel $reparacion): array
-    {
-        $datos = [
-            'id' => $reparacion->id,
-            'codigo' => $reparacion->codigo,
-            'contacto_id' => $reparacion->contacto_id,
-            'contacto' => $reparacion->contacto !== null ? [
-                'id' => $reparacion->contacto->id,
-                'nombre' => $reparacion->contacto->nombre,
-                'apellido' => $reparacion->contacto->apellido,
-                'telefono' => $reparacion->contacto->telefono,
-            ] : null,
-            'equipo_id' => $reparacion->equipo_id,
-            'equipo' => $reparacion->equipo?->toArray(),
-            'estado_id' => $reparacion->estado_id,
-            'estado' => $reparacion->estadoRelacion?->toArray(),
-            'problema' => $reparacion->problema,
-            'diagnostico' => $reparacion->diagnostico,
-            'pin_telefono' => $reparacion->pin_telefono,
-            'garantia' => $reparacion->garantia,
-            'precio' => $reparacion->precio,
-            'entrega_parcial' => $reparacion->entrega_parcial,
-            'observaciones' => $reparacion->observaciones,
-            'fecha_ingreso' => $reparacion->fecha_ingreso,
-            'fecha_entrega' => $reparacion->fecha_entrega,
-            'activo' => $reparacion->activo,
-        ];
-
-        return $datos;
     }
 }

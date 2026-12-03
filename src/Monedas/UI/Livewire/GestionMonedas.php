@@ -9,7 +9,7 @@ use Collator;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;

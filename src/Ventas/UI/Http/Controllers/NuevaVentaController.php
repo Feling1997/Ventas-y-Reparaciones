@@ -6,7 +6,7 @@ namespace Ventas\Ventas\UI\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Ventas\Application\RenderizarTicketVenta;
 
 /**

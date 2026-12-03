@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\AuditoriaReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\AuditoriaReparacionRepository;
 
 final class RegistrarAuditoriaReparacion
 {
+    public function __construct(private readonly AuditoriaReparacionRepository $auditoria) {}
+
     /**
      * @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
     public function ejecutar(array $datos): array
     {
-        $auditoria = AuditoriaReparacionModel::query()->create([
+        $id = $this->auditoria->registrar([
             'accion' => (string) ($datos['accion'] ?? 'sin_accion'),
             'usuario' => $this->usuario($datos['usuario'] ?? null),
             'reparacion_id' => $this->reparacionId($datos['reparacion_id'] ?? null),
@@ -23,7 +25,7 @@ final class RegistrarAuditoriaReparacion
             'severidad' => (string) ($datos['severidad'] ?? 'bajo'),
             'mensaje' => $this->mensaje($datos['mensaje'] ?? null),
         ]);
-        $resultado = ['ok' => true, 'id' => $auditoria->id];
+        $resultado = ['ok' => true, 'id' => $id];
 
         return $resultado;
     }

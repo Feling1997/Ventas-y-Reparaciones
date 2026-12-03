@@ -9,7 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConPermisos;
 use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;

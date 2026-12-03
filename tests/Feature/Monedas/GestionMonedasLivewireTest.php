@@ -7,7 +7,7 @@ namespace Tests\Feature\Monedas;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Navegacion\MenuNavegacion;
 use Ventas\Monedas\Domain\Entidades\Moneda;
 use Ventas\Monedas\Domain\Excepciones\MonedaBaseInmutable;

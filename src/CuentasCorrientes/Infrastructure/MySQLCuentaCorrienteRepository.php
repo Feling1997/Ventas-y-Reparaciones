@@ -8,7 +8,9 @@ use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CuentaCorrienteRepository;
 use Ventas\CuentasCorrientes\Domain\Servicios\CalculadoraPagoCuentaCorriente;
+use Ventas\Ventas\Domain\Repositorios\PagoVentaRepository;
 use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
+use Ventas\Ventas\Infrastructure\MySQLPagoVentaRepository;
 
 final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
 {
@@ -16,14 +18,19 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
 
     private CalculadoraPagoCuentaCorriente $calculadoraPago;
 
+    private PagoVentaRepository $pagoVenta;
+
     public function __construct(
         private readonly PDO $pdo,
         ?CalculadoraImportesVenta $calculadoraImportes = null,
-        ?CalculadoraPagoCuentaCorriente $calculadoraPago = null
+        ?CalculadoraPagoCuentaCorriente $calculadoraPago = null,
+        ?PagoVentaRepository $pagoVenta = null
     )
     {
         $this->calculadoraImportes = $calculadoraImportes ?? new CalculadoraImportesVenta;
         $this->calculadoraPago = $calculadoraPago ?? new CalculadoraPagoCuentaCorriente($this->calculadoraImportes);
+        // ARQ-005: el pago de la cuota se registra en Ventas por su contrato.
+        $this->pagoVenta = $pagoVenta ?? new MySQLPagoVentaRepository($this->pdo);
     }
 
     public function cuotasPendientesDetalle(string $buscar = '', string $estado = 'todos', string $orden = 'vencimiento', string $direccion = 'ASC'): array
@@ -814,26 +821,19 @@ final class MySQLCuentaCorrienteRepository implements CuentaCorrienteRepository
                     )->execute([$idCuenta]);
                     $idVenta = (int) ($cuenta['id_venta'] ?? 0);
                     $idVentaPago = $idVenta > 0 ? $idVenta : null;
-                    $statementPago = $this->pdo->prepare(
-                        'INSERT INTO ventas_pagos
-                            (id_venta, id_cuenta, id_cuota, id_forma_pago, importe, saldo_anterior,
-                             saldo_nuevo, id_usuario, tipo_tarjeta, cuotas_tarjeta, observacion)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                    );
-                    $statementPago->execute([
+                    $idPago = $this->pagoVenta->registrarPagoCuota(
                         $idVentaPago,
                         $idCuenta,
                         $idCuota,
                         $idFormaPago,
-                        $aplicado,
-                        $saldoAnterior,
-                        $saldoNuevo,
+                        (string) $aplicado,
+                        (string) $saldoAnterior,
+                        (string) $saldoNuevo,
                         max(0, $idUsuario),
                         $tipoTarjetaNormalizado,
                         $cuotasTarjetaNormalizadas,
-                        $observacion,
-                    ]);
-                    $idPago = (int) $this->pdo->lastInsertId();
+                        $observacion
+                    );
                     $statementHistorial = $this->pdo->prepare(
                         "INSERT INTO cuentas_corrientes_historial
                             (id_cuenta, id_pago, evento, importe, saldo_anterior, saldo_nuevo,

@@ -8,7 +8,7 @@ use DomainException;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\AvisoGlobal;
 use Ventas\Core\UI\Navegacion\MenuNavegacion;
 use Ventas\Monedas\Domain\Entidades\Moneda;

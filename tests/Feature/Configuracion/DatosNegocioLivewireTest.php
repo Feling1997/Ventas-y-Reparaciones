@@ -10,7 +10,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Configuracion\UI\Livewire\DatosNegocio;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 /**
  * UI-012: Configuración › Datos del negocio en Livewire. La configuración se lee y se guarda en un repositorio falso,

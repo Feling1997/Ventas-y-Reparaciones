@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\CuentasCorrientes\Application\BuscarReciboCuentaCorriente;
 use Ventas\CuentasCorrientes\UI\ConFormatoMonetario;
 

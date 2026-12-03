@@ -4,24 +4,19 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\EquipoReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\EquipoRepository;
 
 final class ActualizarEquipo
 {
+    public function __construct(private readonly EquipoRepository $equipos) {}
+
     /**
      * @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
     public function ejecutar(int $id, array $datos): array
     {
-        $equipo = EquipoReparacionModel::query()->where('id', $id)->first();
-        $ok = false;
-
-        if ($equipo instanceof EquipoReparacionModel) {
-            $equipo->fill($this->datosPermitidos($datos));
-            $ok = (bool) $equipo->save();
-        }
-
+        $ok = $this->equipos->actualizar($id, $this->datosPermitidos($datos));
         $resultado = ['ok' => $ok, 'id' => $id];
 
         return $resultado;

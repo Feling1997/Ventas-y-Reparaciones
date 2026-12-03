@@ -7,7 +7,7 @@ namespace Tests\Feature\Productos;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Productos\Infrastructure\MySQLProductoRepository;
 use Ventas\Productos\UI\ProductosPantalla;
 

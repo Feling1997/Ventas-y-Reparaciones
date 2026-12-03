@@ -8,7 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConPermisos;
 use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
 use Ventas\Exportaciones\Application\GenerarReporteExportacion;

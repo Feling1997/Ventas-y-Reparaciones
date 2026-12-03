@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ventas\Productos\Infrastructure;
+
+use PDO;
+use Ventas\Importacion\Domain\Repositorios\ImportacionHistorialRepository;
+
+final class MySQLImportacionHistorialRepository implements ImportacionHistorialRepository
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    public function guardarCambioPrecio(int $idProducto, int $idLista, string $precioAnterior, string $precioNuevo): void
+    {
+        $statement = $this->pdo->prepare("INSERT INTO historial_precios (id_producto, id_lista, precio_anterior, precio_nuevo, origen) VALUES (?, ?, ?, ?, 'importacion_excel')");
+        $statement->execute([$idProducto, $idLista, $precioAnterior, $precioNuevo]);
+    }
+}

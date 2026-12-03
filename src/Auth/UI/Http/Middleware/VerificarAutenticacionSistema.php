@@ -11,7 +11,7 @@ use Ventas\Auth\Application\IniciarAccesoLocal;
 use Ventas\Auth\Application\ObtenerSesionActual;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 final class VerificarAutenticacionSistema
 {

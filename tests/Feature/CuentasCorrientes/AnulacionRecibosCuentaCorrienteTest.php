@@ -9,7 +9,7 @@ use Ventas\CuentasCorrientes\UI\Livewire\Recibos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLCuentaCorrienteRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLCuentaCorrienteVentaRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLSaldoFavorClienteRepository;

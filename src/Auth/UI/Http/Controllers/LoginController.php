@@ -11,7 +11,7 @@ use Illuminate\View\View;
 use Ventas\Auth\Application\AutenticarUsuario;
 use Ventas\Auth\Application\ResolverRutaInicial;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Usuarios\Application\SincronizarUsuarioLegacy;
 use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;

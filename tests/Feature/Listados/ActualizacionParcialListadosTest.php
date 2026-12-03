@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Livewire\Livewire;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Productos\UI\Livewire\Productos;
 use Ventas\Stock\UI\Livewire\Stock;
 use Ventas\Ventas\UI\Livewire\ConsultarVentas;

@@ -11,7 +11,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Ventas\Core\Domain\Servicios\PresentacionVisual;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConPermisos;

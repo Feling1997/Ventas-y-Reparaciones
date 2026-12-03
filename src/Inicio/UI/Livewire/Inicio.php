@@ -9,7 +9,7 @@ use DateTimeZone;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 use Ventas\Auth\Application\ObtenerSesionActual;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Inicio\Application\ConsultarInicio;
 use Ventas\Inicio\Infrastructure\RutasInicio;
 

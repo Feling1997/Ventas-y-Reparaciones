@@ -174,7 +174,7 @@ final class IntegracionMonetariaImportacionTest extends TestCase
             $raiz.'/src/Importacion/Application/PrepararImportacionMonetaria.php',
             $raiz.'/src/Importacion/Domain/Repositorios/ImportacionProductosRepository.php',
             $raiz.'/src/Importacion/Domain/Repositorios/ImportacionPreciosRepository.php',
-            $raiz.'/src/Importacion/Infrastructure/MySQLImportacionPreciosRepository.php',
+            $raiz.'/src/Productos/Infrastructure/MySQLImportacionPreciosRepository.php',
         ];
 
         foreach ($archivos as $archivo) {

@@ -4,29 +4,32 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\AdjuntoReparacionModel;
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Ventas\Reparaciones\Domain\Repositorios\AdjuntoRepository;
+use Ventas\Reparaciones\Domain\Repositorios\ArchivoReparacionRepository;
 
 final class EliminarAdjunto
 {
-    public function __construct(private readonly FilesystemFactory $filesystem)
-    {
-    }
+    public function __construct(
+        private readonly AdjuntoRepository $adjuntos,
+        private readonly ArchivoReparacionRepository $archivos
+    ) {}
 
     /**
      * @return array<string, mixed>
      */
     public function ejecutar(int $id): array
     {
-        $adjunto = AdjuntoReparacionModel::query()->where('id', $id)->first();
+        $adjunto = $this->adjuntos->buscar($id);
         $ok = false;
 
-        if ($adjunto instanceof AdjuntoReparacionModel) {
-            $this->filesystem->disk('local')->delete($adjunto->ruta);
-            if ($adjunto->miniatura !== null && $adjunto->miniatura !== $adjunto->ruta) {
-                $this->filesystem->disk('local')->delete($adjunto->miniatura);
+        if ($adjunto !== null) {
+            $this->archivos->eliminar($adjunto['ruta']);
+
+            if ($adjunto['miniatura'] !== null && $adjunto['miniatura'] !== $adjunto['ruta']) {
+                $this->archivos->eliminar($adjunto['miniatura']);
             }
-            $ok = (bool) $adjunto->delete();
+
+            $ok = $this->adjuntos->eliminar($id);
         }
 
         $resultado = ['ok' => $ok, 'id' => $id];

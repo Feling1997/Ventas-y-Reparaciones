@@ -11,7 +11,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
 use Ventas\Core\Domain\Valores\SistemasInstalados;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Reparaciones\UI\ReparacionesPantalla;
 

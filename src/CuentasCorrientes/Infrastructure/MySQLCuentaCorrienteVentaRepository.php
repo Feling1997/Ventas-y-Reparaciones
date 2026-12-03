@@ -6,9 +6,10 @@ namespace Ventas\CuentasCorrientes\Infrastructure;
 
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CrearCuentaCorrienteVentaRepository;
+use Ventas\CuentasCorrientes\Domain\Repositorios\MonedaCuentaCorrienteVentaRepository;
 use Ventas\Ventas\Domain\Servicios\CalculadoraImportesVenta;
 
-final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteVentaRepository
+final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteVentaRepository, MonedaCuentaCorrienteVentaRepository
 {
     private CalculadoraImportesVenta $calculadoraImportes;
 
@@ -132,5 +133,23 @@ final class MySQLCuentaCorrienteVentaRepository implements CrearCuentaCorrienteV
                 throw $throwable;
             }
         }
+    }
+
+    public function copiarMonedaDeVenta(int $idVenta): void
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE cuentas_corrientes cc
+             INNER JOIN ventas v ON v.id = cc.id_venta
+             SET cc.moneda_id = v.moneda_id,
+                 cc.moneda_codigo = v.moneda_codigo,
+                 cc.moneda_nombre = v.moneda_nombre,
+                 cc.moneda_simbolo = v.moneda_simbolo,
+                 cc.moneda_decimales = v.moneda_decimales,
+                 cc.moneda_separador_decimal = v.moneda_separador_decimal,
+                 cc.moneda_separador_miles = v.moneda_separador_miles,
+                 cc.moneda_posicion_simbolo = v.moneda_posicion_simbolo
+             WHERE cc.id_venta = ?'
+        );
+        $statement->execute([$idVenta]);
     }
 }

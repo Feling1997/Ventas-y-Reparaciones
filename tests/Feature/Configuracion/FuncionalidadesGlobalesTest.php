@@ -7,7 +7,7 @@ namespace Tests\Feature\Configuracion;
 use Tests\TestCase;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 final class FuncionalidadesGlobalesTest extends TestCase
 {

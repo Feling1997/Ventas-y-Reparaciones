@@ -6,7 +6,7 @@ namespace Tests\Feature\Configuracion;
 
 use Tests\TestCase;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 final class AccesoDenegadoTest extends TestCase
 {

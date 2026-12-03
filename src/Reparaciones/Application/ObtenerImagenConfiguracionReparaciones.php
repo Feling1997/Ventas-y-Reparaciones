@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Ventas\Reparaciones\Domain\Repositorios\ArchivoReparacionRepository;
 use Ventas\Reparaciones\Domain\Repositorios\ConfiguracionReparacionesRepository;
 
 final class ObtenerImagenConfiguracionReparaciones
 {
     public function __construct(
         private readonly ConfiguracionReparacionesRepository $configuracion,
-        private readonly FilesystemFactory $filesystem
+        private readonly ArchivoReparacionRepository $archivos
     ) {}
 
     /**
@@ -20,12 +20,11 @@ final class ObtenerImagenConfiguracionReparaciones
     public function ejecutar(): array
     {
         $ruta = (string) ($this->configuracion->obtenerTodo()['imagen_encabezado'] ?? '');
-        $disco = $this->filesystem->disk('local');
-        $encontrada = $ruta !== '' && $disco->exists($ruta);
+        $encontrada = $ruta !== '' && $this->archivos->existe($ruta);
         $resultado = [
             'encontrada' => $encontrada,
-            'contenido' => $encontrada ? (string) $disco->get($ruta) : '',
-            'mime' => $encontrada ? (string) $disco->mimeType($ruta) : 'application/octet-stream',
+            'contenido' => $encontrada ? $this->archivos->contenido($ruta) : '',
+            'mime' => $encontrada ? $this->archivos->mime($ruta) : 'application/octet-stream',
         ];
 
         return $resultado;

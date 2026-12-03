@@ -8,11 +8,16 @@ use Ventas\Core\Domain\Servicios\Busqueda;
 use PDO;
 use Ventas\CuentasCorrientes\Domain\Repositorios\AplicarSaldoFavorRepository;
 use Ventas\CuentasCorrientes\Domain\Repositorios\CrearCuentaCorrienteVentaRepository;
+use Ventas\CuentasCorrientes\Domain\Repositorios\MonedaCuentaCorrienteVentaRepository;
 use Ventas\CuentasCorrientes\Domain\Repositorios\SaldoFavorClienteRepository as CuentaCorrienteSaldoFavorClienteRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLAplicarSaldoFavorRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLCuentaCorrienteVentaRepository;
 use Ventas\CuentasCorrientes\Infrastructure\MySQLSaldoFavorClienteRepository;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;
+use Ventas\Stock\Domain\Repositorios\DescuentoStockVentaRepository;
+use Ventas\Stock\Infrastructure\MySQLDescuentoStockVentaRepository;
+use Ventas\Usuarios\Domain\Repositorios\UsuarioSistemaRepository;
+use Ventas\Usuarios\Infrastructure\Repositories\PdoUsuarioSistemaRepository;
 use Ventas\Ventas\Domain\Entidades\DetalleVenta;
 use Ventas\Ventas\Domain\Entidades\Venta;
 use Ventas\Ventas\Domain\Repositorios\VentaRepository;
@@ -28,12 +33,19 @@ final class MySQLVentaRepository implements VentaRepository
         private ?CuentaCorrienteSaldoFavorClienteRepository $saldoFavorClienteRepository = null,
         private ?CrearCuentaCorrienteVentaRepository $crearCuentaCorrienteVentaRepository = null,
         private ?AplicarSaldoFavorRepository $aplicarSaldoFavorRepository = null,
-        private ?CalculadoraImportesVenta $calculadoraImportes = null
+        private ?CalculadoraImportesVenta $calculadoraImportes = null,
+        private ?DescuentoStockVentaRepository $descuentoStock = null,
+        private ?MonedaCuentaCorrienteVentaRepository $monedaCuentaCorriente = null,
+        private ?UsuarioSistemaRepository $usuarioSistema = null
     ) {
         $this->saldoFavorClienteRepository ??= new MySQLSaldoFavorClienteRepository($this->pdo);
         $this->crearCuentaCorrienteVentaRepository ??= new MySQLCuentaCorrienteVentaRepository($this->pdo);
         $this->aplicarSaldoFavorRepository ??= new MySQLAplicarSaldoFavorRepository($this->pdo, $this->saldoFavorClienteRepository);
         $this->calculadoraImportes ??= new CalculadoraImportesVenta;
+        // ARQ-005: stock, cuentas corrientes y usuarios se escriben por los contratos de su contexto.
+        $this->descuentoStock ??= new MySQLDescuentoStockVentaRepository($this->pdo);
+        $this->monedaCuentaCorriente ??= new MySQLCuentaCorrienteVentaRepository($this->pdo);
+        $this->usuarioSistema ??= new PdoUsuarioSistemaRepository($this->pdo);
     }
 
     public function listar(): array
@@ -589,7 +601,7 @@ final class MySQLVentaRepository implements VentaRepository
                 isset($condiciones['dia_fijo']) ? (int) $condiciones['dia_fijo'] : null,
                 $idUsuario
             );
-            $this->copiarContextoVentaACuentaCorriente($idVenta);
+            $this->monedaCuentaCorriente->copiarMonedaDeVenta($idVenta);
         } else {
             $statement = $this->pdo->prepare(
                 'INSERT INTO ventas_pagos
@@ -639,24 +651,6 @@ final class MySQLVentaRepository implements VentaRepository
             && (string) ($fila['codigo'] ?? '') === $contexto->codigo();
 
         return $coincide;
-    }
-
-    private function copiarContextoVentaACuentaCorriente(int $idVenta): void
-    {
-        $statement = $this->pdo->prepare(
-            'UPDATE cuentas_corrientes cc
-             INNER JOIN ventas v ON v.id = cc.id_venta
-             SET cc.moneda_id = v.moneda_id,
-                 cc.moneda_codigo = v.moneda_codigo,
-                 cc.moneda_nombre = v.moneda_nombre,
-                 cc.moneda_simbolo = v.moneda_simbolo,
-                 cc.moneda_decimales = v.moneda_decimales,
-                 cc.moneda_separador_decimal = v.moneda_separador_decimal,
-                 cc.moneda_separador_miles = v.moneda_separador_miles,
-                 cc.moneda_posicion_simbolo = v.moneda_posicion_simbolo
-             WHERE cc.id_venta = ?'
-        );
-        $statement->execute([$idVenta]);
     }
 
     public function saldoFavorCliente(int $idCliente): string
@@ -839,8 +833,6 @@ final class MySQLVentaRepository implements VentaRepository
              WHERE p.id = ?
              LIMIT 1'
         );
-        $statementStock = $this->pdo->prepare('SELECT id, cantidad FROM stock WHERE id = ? LIMIT 1 FOR UPDATE');
-        $statementDescuento = $this->pdo->prepare('UPDATE stock SET cantidad = cantidad - ? WHERE id = ?');
         $statementDetalle = $this->pdo->prepare(
             'INSERT INTO detalle_venta (id_venta, id_producto, cantidad, precio_unit, costo_unit, descuento, subtotal)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -865,7 +857,7 @@ final class MySQLVentaRepository implements VentaRepository
                         $idStockConsumo = $this->obtenerIdStockConsumo($producto);
 
                         if ($idStockConsumo !== null) {
-                            $resultado = $this->descontarStock($resultado, $statementStock, $statementDescuento, $idStockConsumo, $cantidad, $factor, $controlarStock, $idProducto);
+                            $resultado = $this->descontarStock($resultado, $idStockConsumo, $cantidad, $factor, $controlarStock, $idProducto);
                         }
 
                         if (($resultado['ok'] ?? false) === true) {
@@ -896,32 +888,17 @@ final class MySQLVentaRepository implements VentaRepository
 
     private function descontarStock(
         array $resultado,
-        \PDOStatement $statementStock,
-        \PDOStatement $statementDescuento,
         int $idStockConsumo,
         float $cantidad,
         float $factor,
         bool $controlarStock,
         int $idProducto
     ): array {
-        $statementStock->execute([$idStockConsumo]);
-        $stock = $statementStock->fetch();
+        $consumo = $this->calcularConsumoStock($cantidad, $factor);
+        $error = $this->descuentoStock->descontar($idStockConsumo, $consumo, $controlarStock, $idProducto);
 
-        if (! is_array($stock)) {
-            $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Stock no encontrado para el producto.'];
-        } else {
-            $cantidadStockActual = (float) ($stock['cantidad'] ?? 0);
-            $consumo = $this->calcularConsumoStock($cantidad, $factor);
-
-            if ($controlarStock && $consumo > $cantidadStockActual + 0.0000001) {
-                $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'Stock insuficiente para el producto ID '.$idProducto.'.'];
-            } else {
-                $okDescuento = $statementDescuento->execute([$consumo, $idStockConsumo]);
-
-                if (! $okDescuento) {
-                    $resultado = ['ok' => false, 'id_venta' => 0, 'error' => 'No se pudo descontar stock.'];
-                }
-            }
+        if ($error !== '') {
+            $resultado = ['ok' => false, 'id_venta' => 0, 'error' => $error];
         }
 
         return $resultado;
@@ -929,21 +906,7 @@ final class MySQLVentaRepository implements VentaRepository
 
     private function asegurarUsuarioSistema(int $idUsuario): int
     {
-        $id = $idUsuario;
-
-        if ($id <= 0) {
-            $statement = $this->pdo->prepare("SELECT id FROM usuarios WHERE usuario = 'sistema' LIMIT 1");
-            $statement->execute();
-            $fila = $statement->fetch();
-
-            if (is_array($fila)) {
-                $id = (int) $fila['id'];
-            } else {
-                $insert = $this->pdo->prepare("INSERT INTO usuarios (usuario, clave, rol, activo, permisos) VALUES ('sistema', '', 'ADMIN', 1, ?)");
-                $insert->execute(['[]']);
-                $id = (int) $this->pdo->lastInsertId();
-            }
-        }
+        $id = $idUsuario > 0 ? $idUsuario : $this->usuarioSistema->idUsuarioSistema();
 
         return $id;
     }

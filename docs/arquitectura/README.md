@@ -21,13 +21,13 @@ No introducir imports del framework, ORM o SDKs dentro de Domain/Application. En
 Relevado en INI-002 el 2026-11-26. El detalle, con los datos medidos, está en el [informe INI-002](../plan-maestro/informes/INI-002.md).
 
 - **Estado actual:** 22 carpetas de contexto en `src/` con el namespace `Ventas\<Contexto>`. Domain no tiene dependencias de framework. Hay 27 casos de uso de Application con dependencias de Laravel o de su propia infraestructura, sobre todo en Reparaciones. La UI está en `app/Http` y `resources/views`.
-- **Contextos y propiedad de datos:** tabla de la sección 6 del informe. Cada tabla tiene un único contexto dueño. Las escrituras en tablas ajenas de la sección 5 son deuda que se resuelve con contratos (ARQ-005).
+- **Contextos y propiedad de datos:** tabla de la sección 6 del informe. Cada tabla tiene un único contexto dueño. Un contexto escribe datos de otro solo por un contrato del dueño (interfaz en su `Domain/Repositorios`, implementada en su `Infrastructure`), en la misma transacción ([DEC-2026-12-02-02](../decisiones/DEC-2026-12-02-02.md), ARQ-005).
 - **Núcleo compartido:** `Core`, solo técnico y sin reglas de negocio: contenedor, conexión a la base, ayudas de presentación y listados, y UI compartida en `src/Core/UI/` ([DEC-2026-11-26-06](../decisiones/DEC-2026-11-26-06.md) y [DEC-2026-11-26-09](../decisiones/DEC-2026-11-26-09.md)). `Monedas\Domain\Valores\ContextoMonetario` se usa como lenguaje publicado monetario.
 - **Identidad y acceso:** contextos propios `Usuarios` (única fuente de usuarios), `Roles`, `Permisos` y `Auth`; `Contactos` también es un contexto propio ([DEC-2026-11-26-09](../decisiones/DEC-2026-11-26-09.md)).
 - **Consultas de solo lectura:** Estadísticas, Exportaciones e Inicio pueden leer tablas de varios contextos, pero no escriben en ninguna.
 - **Transacciones entre contextos:** se coordinan con `Core\Domain\Repositories\TransactionManager`, porque todas las conexiones usan la base física `sistema_ventas`.
 - **UI:** `src/<Contexto>/UI/{Livewire,Views}` y `src/Core/UI/`, registradas por provider (UI-002); convención en la sección siguiente.
-- **Catálogo:** Productos, Stock, ListasPrecios y UnidadesMedida forman un solo contexto, «Catálogo» ([DEC-2026-12-02-01](../decisiones/DEC-2026-12-02-01.md)); los demás lo usan por contratos (ARQ-005). Las carpetas no se mueven hasta ARQ-005.
+- **Catálogo:** Productos, Stock, ListasPrecios y UnidadesMedida forman un solo contexto, «Catálogo» ([DEC-2026-12-02-01](../decisiones/DEC-2026-12-02-01.md)); los demás lo usan por contratos. Sus carpetas y espacios de nombres no se mueven; las cuatro pueden escribir sus tablas entre sí ([DEC-2026-12-02-02](../decisiones/DEC-2026-12-02-02.md)).
 
 ## Convención de UI por contexto (UI-002)
 
@@ -42,7 +42,7 @@ La composición vive en `app/Providers/UiServiceProvider.php`. Su lista `CONTEXT
 
 - Un contexto nuevo se agrega a `CONTEXTOS`; no hacen falta registros sueltos con `Livewire::component()`.
 - Las páginas completas extienden `core::layouts.base` con `->extends('core::layouts.base', ['title' => '...'])->section('contenido')`.
-- La UI usa los casos de uso de Application de su contexto (por el contenedor `Ventas\Core\Infrastructure\Container\Container`). Domain y Application no importan Livewire ni Laravel.
+- La UI usa los casos de uso de Application de su contexto (por el contenedor de Laravel: `app(Caso::class)`; cada contexto enlaza sus interfaces en su provider de `app/Providers`, ARQ-006). Domain y Application no importan Livewire ni Laravel.
 - Componentes visuales comunes: `<x-ui.*>` de `src/Core/UI/Views/components/ui`; aviso global `<livewire:core::aviso-global />` y trait `Ventas\Core\UI\Livewire\ConAvisos` para las mutaciones.
 - Conservar las URIs y los nombres de ruta existentes al migrar una pantalla. Piloto: `monedas::nombres` en `/configuracion/monedas/nombres` (`monedas.nombres`).
 

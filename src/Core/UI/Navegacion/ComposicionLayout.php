@@ -8,7 +8,7 @@ use Illuminate\Contracts\View\View;
 use Throwable;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
 use Ventas\Core\Domain\Valores\SistemasInstalados;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\CuentasCorrientes\Application\ObtenerCantidadVencidasNoLeidas;
 use Ventas\Stock\Application\ResumenAlertasStockBajo;
 use Ventas\Permisos\Application\VerificarPermisoSistema;

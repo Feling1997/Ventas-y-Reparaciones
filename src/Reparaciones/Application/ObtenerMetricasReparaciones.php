@@ -4,29 +4,41 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\AuditoriaReparacionModel;
-use Carbon\CarbonImmutable;
+use Ventas\Reparaciones\Domain\Repositorios\AuditoriaReparacionRepository;
 
 final class ObtenerMetricasReparaciones
 {
+    public function __construct(private readonly AuditoriaReparacionRepository $auditoria) {}
+
     /**
      * @return array<string, mixed>
      */
     public function ejecutar(): array
     {
-        $eventos = AuditoriaReparacionModel::query()->orderBy('accion')->get(['accion', 'tiempo_ms', 'resultado']);
-        $desde = CarbonImmutable::now()->subDay();
-        $metricas = $eventos
-            ->groupBy('accion')
-            ->map(fn ($grupo, string $accion): array => $this->serializar($accion, $grupo->pluck('tiempo_ms')->map(static fn ($valor): int => (int) $valor)->all()))
-            ->values()
-            ->all();
+        $eventos = $this->auditoria->eventos();
+        $tiemposPorAccion = [];
+        $exitosas = 0;
+
+        foreach ($eventos as $evento) {
+            $tiemposPorAccion[$evento['accion']][] = $evento['tiempo_ms'];
+
+            if ($evento['resultado'] === 'ok') {
+                $exitosas++;
+            }
+        }
+
+        $metricas = [];
+
+        foreach ($tiemposPorAccion as $accion => $tiempos) {
+            $metricas[] = $this->serializar((string) $accion, $tiempos);
+        }
+
         $resultado = [
-            'total_operaciones' => $eventos->count(),
-            'operaciones_exitosas' => $eventos->where('resultado', 'ok')->count(),
-            'operaciones_fallidas' => $eventos->where('resultado', '!=', 'ok')->count(),
-            'errores' => $eventos->where('resultado', '!=', 'ok')->count(),
-            'ultimas_24_horas' => AuditoriaReparacionModel::query()->where('created_at', '>=', $desde)->count(),
+            'total_operaciones' => count($eventos),
+            'operaciones_exitosas' => $exitosas,
+            'operaciones_fallidas' => count($eventos) - $exitosas,
+            'errores' => count($eventos) - $exitosas,
+            'ultimas_24_horas' => $this->auditoria->contarUltimas24Horas(),
             'metricas' => $metricas,
         ];
 

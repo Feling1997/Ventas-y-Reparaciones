@@ -6,7 +6,7 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 final class ExampleTest extends TestCase
 {

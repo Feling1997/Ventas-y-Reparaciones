@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\ReparacionRepository;
+use Ventas\Reparaciones\Domain\Servicios\EnlacesReparaciones;
 
 final class GenerarTicketReparacion
 {
-    public function __construct(private readonly ObtenerConfiguracionReparaciones $obtenerConfiguracion) {}
+    public function __construct(
+        private readonly ObtenerConfiguracionReparaciones $obtenerConfiguracion,
+        private readonly ReparacionRepository $reparaciones,
+        private readonly EnlacesReparaciones $enlaces
+    ) {}
 
     /**
      * @return array<string, mixed>
      */
     public function ejecutar(int $reparacionId, bool $incluirPin = false): array
     {
-        $reparacion = ReparacionModel::query()
-            ->with(['contacto', 'equipo', 'estadoRelacion'])
-            ->where('id', $reparacionId)
-            ->first();
+        $reparacion = $this->reparaciones->datosTicket($reparacionId);
         $resultado = [
-            'ok' => $reparacion instanceof ReparacionModel,
+            'ok' => $reparacion !== null,
             'reparacion_id' => $reparacionId,
-            'html' => $reparacion instanceof ReparacionModel
+            'html' => $reparacion !== null
                 ? $this->html($reparacion, $this->obtenerConfiguracion->ejecutar(), $incluirPin)
                 : '',
         ];
@@ -31,21 +33,22 @@ final class GenerarTicketReparacion
     }
 
     /**
+     * @param  array<string, mixed>  $reparacion
      * @param  array<string, string>  $configuracion
      */
-    private function html(ReparacionModel $reparacion, array $configuracion, bool $incluirPin): string
+    private function html(array $reparacion, array $configuracion, bool $incluirPin): string
     {
-        $equipo = trim((string) ($reparacion->equipo?->marca.' '.$reparacion->equipo?->modelo));
-        $cliente = trim((string) ($reparacion->contacto?->nombre.' '.$reparacion->contacto?->apellido));
-        $estado = (string) $reparacion->estadoRelacion?->nombre;
+        $equipo = trim((string) ($reparacion['equipo_marca'].' '.$reparacion['equipo_modelo']));
+        $cliente = trim((string) ($reparacion['contacto_nombre'].' '.$reparacion['contacto_apellido']));
+        $estado = (string) $reparacion['estado'];
         $entregada = $estado === 'ENTREGADO';
-        $pin = $incluirPin ? $reparacion->pin_telefono : null;
+        $pin = $incluirPin ? $reparacion['pin_telefono'] : null;
         $formato = $this->formato((string) ($configuracion['formato_impresion'] ?? '80'));
         $estilo = $this->estiloFormato($formato);
         $lineas = [
             '<!doctype html><html lang="es"><head><meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width,initial-scale=1">',
-            '<title>Ticket '.e((string) $reparacion->codigo).'</title>',
+            '<title>Ticket '.$this->escapar((string) $reparacion['codigo']).'</title>',
             '<style>',
             '*{box-sizing:border-box}html,body{background:#fff;color:#000;height:auto;margin:0;min-height:0;overflow:visible;padding:0;width:100%}',
             'body{font-family:Arial,Helvetica,sans-serif;font-size:var(--fuente);line-height:1.35}',
@@ -58,26 +61,26 @@ final class GenerarTicketReparacion
             '@media print{:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .cabecera{column-gap:4mm;display:grid;font-size:93%;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .cabecera-imagen-marco{display:block;grid-column:1/-1;margin:0;overflow:hidden;width:100%}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .cabecera-imagen{height:auto;margin:-28.523% 0 -32.215% -13.087%;max-width:none;width:131.544%}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .cabecera h1{grid-column:1/-1;line-height:1.1;margin:0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .cabecera p{line-height:1.15;margin:0;min-width:0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .horarios-atencion{grid-column:1/-1;margin-top:1mm}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .horarios-atencion h2{line-height:1.1;margin:0 0 .5mm}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .horarios-atencion__lista{display:grid;gap:.5mm 4mm;grid-template-columns:repeat(3,minmax(0,1fr))}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .horario-atencion{margin:0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .codigo{margin:2mm 0 .5mm;padding:1.5mm 0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .datos{margin:0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .fila{gap:4mm;grid-template-columns:minmax(42mm,24%) minmax(0,1fr);line-height:1.18;padding:1.5mm 0}:is(body[data-formato="a4"],body[data-formato="carta"],body[data-formato="oficio"],body[data-formato="a5"],body[data-formato="a6"]) .pie{margin-top:2mm;padding-top:2mm}}',
             '@media print{'.$estilo['pagina'].'html{background:#fff;height:auto;margin:0;min-height:0;overflow:visible;padding:0;width:100%}body{background:#fff;height:auto;margin:0 auto;max-width:var(--ancho-papel);min-height:0;overflow:visible;padding:0;width:var(--ancho-papel)}.ticket{height:auto;margin:0 auto;max-width:none;min-height:0;overflow:visible;padding:var(--padding-impresion);width:100%}.ticket-inicio{break-inside:avoid;page-break-inside:avoid}.cabecera{break-after:avoid-page;page-break-after:avoid}.cabecera-imagen{break-inside:avoid;page-break-inside:avoid;width:100%}.codigo{break-before:avoid-page;page-break-before:avoid}.datos{display:block}.fila{border-color:#000;break-inside:avoid;page-break-inside:avoid}.codigo,.pie{border-color:#000}}',
             ':root{--ancho-papel:'.$estilo['ancho'].';--fuente:'.$estilo['fuente'].';--margen:'.$estilo['margen'].';--padding-impresion:'.$estilo['padding_impresion'].'}',
-            '</style></head><body data-formato="'.e($formato).'">',
+            '</style></head><body data-formato="'.$this->escapar($formato).'">',
             '<main class="ticket">',
             '<section class="ticket-inicio">',
             $this->cabecera($configuracion),
-            '<div class="codigo">Reparación '.e((string) $reparacion->codigo).'</div>',
+            '<div class="codigo">Reparación '.$this->escapar((string) $reparacion['codigo']).'</div>',
             '</section>',
             '<section class="datos">',
-            $this->fila('Fecha de ingreso', $this->fecha($reparacion->fecha_ingreso)),
+            $this->fila('Fecha de ingreso', $this->fecha($reparacion['fecha_ingreso'])),
             $this->fila('Cliente', $cliente),
-            $this->fila('Teléfono', (string) $reparacion->contacto?->telefono),
+            $this->fila('Teléfono', (string) $reparacion['contacto_telefono']),
             $this->filaOpcional('PIN', $pin),
             $this->fila('Equipo', $equipo),
-            $this->filaOpcional('Accesorios entregados', $reparacion->equipo?->observaciones),
-            $this->filaOpcional('Problema informado', $reparacion->problema),
-            $this->filaOpcional('Diagnóstico', $reparacion->diagnostico),
+            $this->filaOpcional('Accesorios entregados', $reparacion['equipo_observaciones']),
+            $this->filaOpcional('Problema informado', $reparacion['problema']),
+            $this->filaOpcional('Diagnóstico', $reparacion['diagnostico']),
             $this->fila('Estado', $this->estado($estado)),
-            $this->fila('Precio', '$ '.$this->dinero($reparacion->precio)),
-            $this->filaOpcional('Seña', (float) $reparacion->entrega_parcial > 0 ? '$ '.$this->dinero($reparacion->entrega_parcial) : null),
-            $entregada ? $this->filaOpcional('Garantía', $reparacion->garantia) : '',
-            $this->filaOpcional('Fecha de entrega', $this->fecha($reparacion->fecha_entrega)),
+            $this->fila('Precio', '$ '.$this->dinero($reparacion['precio'])),
+            $this->filaOpcional('Seña', (float) $reparacion['entrega_parcial'] > 0 ? '$ '.$this->dinero($reparacion['entrega_parcial']) : null),
+            $entregada ? $this->filaOpcional('Garantía', $reparacion['garantia']) : '',
+            $this->filaOpcional('Fecha de entrega', $this->fecha($reparacion['fecha_entrega'])),
             '</section>',
             '<footer class="pie">',
             $this->parrafoOpcional($configuracion['texto_ticket'] ?? 'Gracias por su visita'),
@@ -98,7 +101,7 @@ final class GenerarTicketReparacion
         $monocromatica = ($configuracion['adaptar_imagen_monocromatica'] ?? '0') === '1';
         $consulta = $monocromatica ? '?monocromatica=1' : '';
         $imagen = $tieneImagen
-            ? '<div class="cabecera-imagen-marco"><img class="cabecera-imagen" src="'.e(url('/reparaciones/configuracion/imagen').$consulta).'" alt="Encabezado del comercio"></div>'
+            ? '<div class="cabecera-imagen-marco"><img class="cabecera-imagen" src="'.$this->escapar($this->enlaces->imagenEncabezado().$consulta).'" alt="Encabezado del comercio"></div>'
             : '';
         $campos = [
             ['nombre_comercio', '', 'imprimir_nombre_comercio', true],
@@ -152,7 +155,7 @@ final class GenerarTicketReparacion
                 && preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $hasta) === 1;
 
             if ($valido) {
-                $filas .= '<div class="horario-atencion"><strong>'.e($dias).'</strong><span>'.e($desde).' a '.e($hasta).'</span></div>';
+                $filas .= '<div class="horario-atencion"><strong>'.$this->escapar($dias).'</strong><span>'.$this->escapar($desde).' a '.$this->escapar($hasta).'</span></div>';
             }
         }
 
@@ -196,15 +199,15 @@ final class GenerarTicketReparacion
     private function datoCabecera(string $etiqueta, string $valor, bool $esTitulo): string
     {
         $html = $esTitulo
-            ? '<h1>'.e($valor).'</h1>'
-            : '<p>'.($etiqueta !== '' ? '<strong>'.e($etiqueta).':</strong> ' : '').e($valor).'</p>';
+            ? '<h1>'.$this->escapar($valor).'</h1>'
+            : '<p>'.($etiqueta !== '' ? '<strong>'.$this->escapar($etiqueta).':</strong> ' : '').$this->escapar($valor).'</p>';
 
         return $html;
     }
 
     private function fila(string $clave, string $valor): string
     {
-        $html = '<div class="fila"><span class="etiqueta">'.e($clave).'</span><span class="valor">'.e($valor).'</span></div>';
+        $html = '<div class="fila"><span class="etiqueta">'.$this->escapar($clave).'</span><span class="valor">'.$this->escapar($valor).'</span></div>';
 
         return $html;
     }
@@ -220,7 +223,7 @@ final class GenerarTicketReparacion
     private function parrafoOpcional(mixed $valor): string
     {
         $texto = trim((string) ($valor ?? ''));
-        $html = $texto !== '' ? '<p>'.e($texto).'</p>' : '';
+        $html = $texto !== '' ? '<p>'.$this->escapar($texto).'</p>' : '';
 
         return $html;
     }
@@ -249,5 +252,15 @@ final class GenerarTicketReparacion
         $visible = $estados[$estado] ?? $estado;
 
         return $visible;
+    }
+
+    /**
+     * Escapa el texto igual que el helper de Laravel.
+     */
+    private function escapar(string $texto): string
+    {
+        $escapado = htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true);
+
+        return $escapado;
     }
 }

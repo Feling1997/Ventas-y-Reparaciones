@@ -8,7 +8,7 @@ use Ventas\Core\Domain\Servicios\Busqueda;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Ventas\UI\NuevaVentaPantalla;
 

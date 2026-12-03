@@ -11,7 +11,7 @@ use Ventas\Configuracion\Application\GuardarConfiguracion;
 use Ventas\Configuracion\Application\ObtenerConfiguracionGeneral;
 use Ventas\Configuracion\Application\ValidarCambioStockGeneral;
 use Ventas\Core\Domain\Servicios\PresentacionVisual;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 
 /**

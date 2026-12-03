@@ -18,7 +18,7 @@ use Ventas\Clientes\Application\ListarClientes;
 use Ventas\Clientes\Application\PuedeEliminarCliente;
 use Ventas\Clientes\Domain\Entidades\Cliente;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Core\UI\Livewire\ConPermisos;
 use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;

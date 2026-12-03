@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 use Ventas\Auth\Domain\Repositorios\SesionAuthRepository;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
 
 final class AccesoAdministrativoTest extends TestCase

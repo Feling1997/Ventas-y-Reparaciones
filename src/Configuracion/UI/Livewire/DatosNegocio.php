@@ -12,7 +12,7 @@ use Livewire\WithFileUploads;
 use RuntimeException;
 use Ventas\Configuracion\Application\GuardarConfiguracion;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Monedas\Application\ObtenerCatalogoMonedas;
 

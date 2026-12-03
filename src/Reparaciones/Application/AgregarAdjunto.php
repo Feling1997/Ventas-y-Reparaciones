@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\AdjuntoReparacionModel;
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Str;
+use Ventas\Reparaciones\Domain\Repositorios\AdjuntoRepository;
+use Ventas\Reparaciones\Domain\Repositorios\ArchivoReparacionRepository;
 
 final class AgregarAdjunto
 {
-    public function __construct(private readonly FilesystemFactory $filesystem)
-    {
-    }
+    public function __construct(
+        private readonly AdjuntoRepository $adjuntos,
+        private readonly ArchivoReparacionRepository $archivos
+    ) {}
 
     /**
      * @param array<string, mixed> $datos
@@ -22,24 +21,24 @@ final class AgregarAdjunto
     public function ejecutar(array $datos): array
     {
         $archivo = $datos['archivo'] ?? null;
+        $descripcion = $this->archivos->describir($archivo);
         $reparacionId = (int) ($datos['reparacion_id'] ?? 0);
         $ok = false;
         $adjuntoId = null;
         $mensaje = 'Archivo invalido.';
 
-        if ($archivo instanceof UploadedFile && $this->archivoPermitido($archivo)) {
-            $ruta = $this->filesystem->disk('local')->putFile('reparaciones/adjuntos/' . $reparacionId, $archivo);
-            $miniatura = $this->miniatura($archivo, $ruta);
-            $adjunto = AdjuntoReparacionModel::query()->create([
+        if ($descripcion !== null && $this->archivoPermitido($descripcion)) {
+            $ruta = $this->archivos->guardar('reparaciones/adjuntos/' . $reparacionId, $archivo);
+            $miniatura = $this->miniatura($descripcion, $ruta);
+            $adjuntoId = $this->adjuntos->crear([
                 'reparacion_id' => $reparacionId,
-                'nombre' => $archivo->getClientOriginalName(),
+                'nombre' => $descripcion['nombre'],
                 'ruta' => $ruta,
                 'miniatura' => $miniatura,
-                'mime' => $archivo->getMimeType(),
-                'tamano' => $archivo->getSize(),
+                'mime' => $descripcion['mime'],
+                'tamano' => $descripcion['tamano'],
             ]);
             $ok = true;
-            $adjuntoId = $adjunto->id;
             $mensaje = 'Adjunto guardado.';
         }
 
@@ -48,20 +47,26 @@ final class AgregarAdjunto
         return $resultado;
     }
 
-    private function archivoPermitido(UploadedFile $archivo): bool
+    /**
+     * @param array{nombre: string, mime: string|null, tamano: int|false, valido: bool} $archivo
+     */
+    private function archivoPermitido(array $archivo): bool
     {
-        $permitido = $archivo->getSize() <= 10 * 1024 * 1024
-            && in_array($archivo->getMimeType(), ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true);
+        $permitido = $archivo['tamano'] <= 10 * 1024 * 1024
+            && in_array($archivo['mime'], ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true);
 
         return $permitido;
     }
 
-    private function miniatura(UploadedFile $archivo, string $ruta): ?string
+    /**
+     * @param array{nombre: string, mime: string|null, tamano: int|false, valido: bool} $archivo
+     */
+    private function miniatura(array $archivo, string $ruta): ?string
     {
         $miniatura = null;
-        $mime = (string) $archivo->getMimeType();
+        $mime = (string) $archivo['mime'];
 
-        if (Str::startsWith($mime, 'image/')) {
+        if (str_starts_with($mime, 'image/')) {
             $miniatura = $ruta;
         }
 

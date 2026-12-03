@@ -7,7 +7,7 @@ namespace Ventas\Stock\UI;
 use Ventas\Core\Domain\Servicios\Busqueda;
 use Ventas\Configuracion\Application\ConsultarStockGeneralHabilitado;
 use Ventas\Core\Application\OrdenamientoListado;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Monedas\Application\ConversorMonedas;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Application\ListarMonedasActivas;

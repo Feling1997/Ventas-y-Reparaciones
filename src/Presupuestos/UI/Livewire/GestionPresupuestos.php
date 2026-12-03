@@ -12,7 +12,7 @@ use Ventas\Core\UI\Livewire\ConImpresion;
 use Ventas\Core\UI\Livewire\ConBusquedaPorLetra;
 use Ventas\Core\UI\Livewire\ConPorPagina;
 use Livewire\WithPagination;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Presupuestos\Application\ListarPresupuestosVista;
 
 /**

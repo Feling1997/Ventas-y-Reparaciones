@@ -8,7 +8,7 @@ use App\Models\Moneda;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Productos\UI\ProductosPantalla;
 use Ventas\Monedas\Domain\Servicios\CalculadorCambioBaseMonetaria;
 use Ventas\Stock\Infrastructure\MySQLStockRepository;

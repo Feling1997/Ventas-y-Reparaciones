@@ -19,7 +19,7 @@ use Illuminate\View\View;
 use InvalidArgumentException;
 use Ventas\Configuracion\Domain\Repositorios\ConfiguracionRepository;
 use Ventas\Configuracion\Domain\Servicios\FormatoImpresionComprobante;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Exportaciones\Application\GenerarCsvBalanzaSystel;
 use Ventas\Exportaciones\Application\GenerarReporteExportacion;
 use Ventas\Exportaciones\Domain\Servicios\GeneradorArchivoExcel;

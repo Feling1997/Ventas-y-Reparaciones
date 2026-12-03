@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ventas\Auth\Application\ObtenerSesionActual;
 use Ventas\Configuracion\Application\EstadoFuncionalidades;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Permisos\Application\VerificarPermisoSistema;
 use Ventas\Usuarios\Application\VerificarUsuarioSistema;
 

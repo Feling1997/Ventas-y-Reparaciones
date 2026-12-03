@@ -55,10 +55,10 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Próximo paso:** ninguno
 - **Evidencia actual:** dos modelos sobre la tabla usuarios (informe INI-002, sección 5); los dos tienen una interfaz llamada UsuarioRepository con métodos distintos. Inventario del 2026-11-26: del modelo legado solo se usan el login (AutenticarUsuario, por medio de MySQLUsuarioRepository) y una prueba de Inicio; ListarUsuarios, BuscarUsuarioPorId, CrearUsuario, ActualizarUsuario, EliminarUsuario, VerificarPermisoModulo y 7 excepciones no tienen ningún uso. Etapa 1, estructural y sin cambio de comportamiento, copiada: src/Core/Usuarios pasa a src/Usuarios (namespace Ventas\Usuarios), la interfaz legada se renombra a UsuarioLegacyRepository para no chocar con UsuarioRepository, se eliminan las 13 piezas sin uso y se actualizan 33 archivos; respaldo en .respaldos-kit/2026-11-26-arq-002a/. Etapa 1 terminada el 2026-11-27 07:45: el usuario ejecutó git rm y composer dump-autoload; php artisan test dio 318 pasadas y ninguna falla; src/Core ya no contiene Usuarios. Etapa 2 copiada el 2026-11-27: AutenticarUsuario lee los usuarios con UsuarioRepository::buscarCredencialesPorUsuario (Eloquent, conexión sistema_core) y guarda en la sesión el mismo formato histórico (id, usuario, rol ADMIN/VENDEDOR, permisos por módulo); se retiran MySQLUsuarioRepository, RegistroUsuarios, UsuarioLegacyRepository, Usuario y RolUsuarioInvalidoException; pruebas nuevas AutenticarUsuarioTest (unitaria) e InicioSesionUsuarioUnicoTest (contra la base real, en transacción) cubren acceso total, módulos elegidos, ningún módulo, usuario inactivo y clave incorrecta; respaldo en .respaldos-kit/2026-11-27-arq-002b/. SincronizarUsuarioLegacy se conserva: sincroniza el rol RBAC y no depende del modelo PDO. Etapa 2 terminada el 2026-11-27 07:56: el usuario ejecutó git rm y composer dump-autoload; php artisan test dio 328 pasadas y ninguna falla (incluidas AutenticarUsuarioTest e InicioSesionUsuarioUnicoTest); el usuario confirmó que entra con su usuario. Queda un solo UsuarioRepository y ningún import de Ventas\Core\Usuarios
 
-### [PENDIENTE] ARQ-003 — Puertos para que Application de Reparaciones no dependa de Eloquent ni de Laravel
+### [HECHO] ARQ-003 — Puertos para que Application de Reparaciones no dependa de Eloquent ni de Laravel
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe INI-002, sección 3; requiere autorización del usuario
+- **Capa:** SOLICITADO
+- **Fuente:** informe INI-002, sección 3; autorizada por el usuario el 2026-12-02 22:20 («si» a seguir con ARQ-003)
 - **Contexto propietario:** Reparaciones
 - **Dependencias:** INI-002
 - **Alcance:** definir en Domain los repositorios y servicios (almacenamiento de adjuntos, caché de estados, reloj) que hoy usan 19 casos de uso, implementarlos en Infrastructure con los modelos existentes y adaptar los casos de uso
@@ -66,11 +66,11 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Invariantes:** mismos resultados, tickets y auditoría; un solo inicio y un solo final
 - **Contratos y archivos previstos:** src/Reparaciones/Domain/Repositorios, src/Reparaciones/Infrastructure, src/Reparaciones/Application, app/Providers/ReparacionesServiceProvider.php
 - **Criterios de aceptación:** ningún import de Illuminate ni de Infrastructure en src/Reparaciones/Application; pruebas de Reparaciones nuevas y existentes en verde; suite completa sin regresiones
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** pedir autorización al usuario
-- **Evidencia actual:** 19 de 24 casos de uso de Reparaciones con dependencias de Eloquent, Cache, Storage o DB
+- **Responsable:** Claude — chat session_01P8yBwguyqGu7AzR4Mx9a85
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno
+- **Evidencia actual:** puertos nuevos en `src/Reparaciones/Domain`: `ReparacionRepository`, `EstadoReparacionRepository`, `EquipoRepository`, `AdjuntoRepository` (antes vacíos), `ArchivoReparacionRepository` (archivos subidos y disco), `AuditoriaReparacionRepository`, `Servicios\VerificadorSaludReparaciones` y `Servicios\EnlacesReparaciones`; adaptadores en `Infrastructure/Repositories` (Eloquent*/LaravelArchivoReparacionRepository) e `Infrastructure/Servicios` (Laravel*), enlazados en `ReparacionesServiceProvider`. Los 19 casos de uso conservan sus reglas (estados permitidos, fecha de entrega, límites de archivos, filtros y orden del listado) y piden los datos por esos puertos; el caché de estados y del resumen quedó dentro de los repositorios; el ticket escapa el texto igual que el helper de Laravel. `tests/Unit/Reparaciones/ApplicationSinFrameworkTest.php` falla ante `use Illuminate|Carbon`, `Reparaciones\Infrastructure`, fachadas o helpers de Laravel en Application. Resultado del usuario del 2026-12-02 22:45 (storage/logs/pruebas-arq003.txt): 442 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes
 
 ### [HECHO] ARQ-004 — Puertos para Backups, Instalación, Sistema y Core/Usuarios en Application
 
@@ -89,10 +89,10 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Próximo paso:** ninguno
 - **Evidencia actual:** puertos nuevos en Domain: Backups (DirectorioBackups, CatalogoBackupsRepository, EstadoBackupsRepository, EntornoBackups; ExportadorBasesBackup suma mapa()), Instalacion (EntornoInstalacion) y Sistema (EntornoSistema); RolRepository suma buscarIdPorNombre. Implementaciones: DirectorioBackup, CatalogoBackups, EstadoBackups y MysqlExportadorBasesBackup los implementan; nuevas LaravelEntornoBackups, LaravelEntornoInstalacion (Artisan, File, PDO, env(), config()) y LaravelEntornoSistema (DB, config(), modelo de auditoría de Reparaciones); EloquentRolRepository::buscarIdPorNombre. Enlaces en BackupsServiceProvider y CoreServiceProvider. Los 8 casos de uso (ConfiguracionBackups, ConsultarEstadoBackups, GestionarBackups, ProgramarBackupDiario, GuardarModoReparaciones, VerificarInstalacion, GenerarDiagnosticoSistema, SincronizarUsuarioLegacy) ya no importan Illuminate ni Infrastructure ni usan config(), env(), now(), base_path() o storage_path() (now() pasó a CarbonImmutable::now(), misma zona horaria). HerramientasSistemaTest ajustada solo en los constructores, con las implementaciones reales. Resultado del usuario del 2026-12-02 11:19 (storage/logs/pruebas-arq004.txt): 438 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes
 
-### [PENDIENTE] ARQ-005 — Contratos entre contextos en lugar de escribir tablas ajenas
+### [HECHO] ARQ-005 — Contratos entre contextos en lugar de escribir tablas ajenas
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe INI-002, secciones 5 y 7; requiere autorización (la decisión sobre «Catálogo» ya está tomada: DEC-2026-12-02-01)
+- **Capa:** SOLICITADO
+- **Fuente:** informe INI-002, secciones 5 y 7; autorizada por el usuario el 2026-12-02 22:05 (eligió «ARQ-005» entre las tareas pendientes); «Catálogo» decidido en DEC-2026-12-02-01
 - **Contexto propietario:** Ventas, Cuentas corrientes, Monedas, Importación y los contextos de catálogo
 - **Dependencias:** INI-002
 - **Alcance:** puertos Ventas→Stock/Catálogo, Ventas↔Cuentas corrientes, Monedas→recálculo de precios e Importación→casos de uso de catálogo, coordinados con TransactionManager
@@ -100,16 +100,16 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Invariantes:** las operaciones que hoy se revierten juntas siguen haciéndolo; mismos importes y stock
 - **Contratos y archivos previstos:** Domain/Repositorios de cada contexto involucrado y sus adaptadores
 - **Criterios de aceptación:** ninguna escritura de la sección 5 del informe queda fuera de su contexto dueño (salvo las que se decidan expresamente); suite completa sin regresiones, incluidas las de reversión
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** que el usuario decida si Productos, Stock, ListasPrecios y UnidadesMedida forman un solo contexto
-- **Evidencia actual:** 18 escrituras cruzadas listadas en el informe INI-002
+- **Responsable:** Claude — chat session_01P8yBwh7KidjwyvuCoi67k7
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno
+- **Evidencia actual:** contratos del dueño según DEC-2026-12-02-02: Ventas→Catálogo `Stock\Domain\Repositorios\DescuentoStockVentaRepository` (MySQLDescuentoStockVentaRepository); Ventas→Cuentas corrientes `CrearCuentaCorrienteVentaRepository` y `MonedaCuentaCorrienteVentaRepository`; Ventas→Usuarios `UsuarioSistemaRepository` (PdoUsuarioSistemaRepository); Cuentas corrientes→Ventas `Ventas\Domain\Repositorios\PagoVentaRepository` (MySQLPagoVentaRepository); Monedas→Catálogo `Productos\Domain\Repositorios\RecalculoPreciosMonedaRepository` (LaravelRecalculoPreciosMonedaRepository); los adaptadores de Importación que escriben catálogo pasaron a `src/Productos/Infrastructure/`. Cada adaptador usa la conexión de quien lo llama, así que lo que se revertía junto se sigue revirtiendo junto. Productos, Stock, ListasPrecios y UnidadesMedida forman «Catálogo» y pueden escribirse entre sí; Backups no escribe la base (genera el archivo); el modelo legacy de usuarios ya no existe (ARQ-002). `tests/Unit/Core/ContratosEntreContextosTest.php` vigila que no vuelvan las escrituras ajenas. Resultado del usuario del 2026-12-02 22:20 (storage/logs/pruebas-arq005.txt): 441 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes
 
-### [PENDIENTE] ARQ-006 — Composición única con los providers de Laravel
+### [HECHO] ARQ-006 — Composición única con los providers de Laravel
 
-- **Capa:** PROPUESTO
-- **Fuente:** informe INI-002, sección 1; requiere autorización del usuario
+- **Capa:** SOLICITADO
+- **Fuente:** informe INI-002, sección 1; autorizada por el usuario el 2026-12-02 21:39 (eligió «ARQ-006» entre las tareas pendientes)
 - **Contexto propietario:** composición de la aplicación
 - **Dependencias:** UI-002
 - **Alcance:** trasladar por contexto los enlaces del Container propio y de las clases Registro* a providers de Laravel, a medida que se migre su UI
@@ -117,11 +117,11 @@ Ver el informe INI-002 (2026-11-26). Suite actual: 276 pruebas pasadas, 1 deprec
 - **Invariantes:** cada interfaz resuelve la misma implementación que hoy
 - **Contratos y archivos previstos:** app/Providers, src/*/Infrastructure/Registro*.php, src/Core/Infrastructure/Container/Container.php
 - **Criterios de aceptación:** por contexto migrado, sin uso del Container propio y con la suite en verde
-- **Responsable:** sin asignar
-- **Fecha de inicio:** pendiente
-- **Última actualización:** 2026-11-26
-- **Próximo paso:** pedir autorización junto con UI-002
-- **Evidencia actual:** Container propio usado en 20 archivos y 17 clases Registro*
+- **Responsable:** Claude — chat session_01P8yBwhZCTmS8VEuMa3NZrq
+- **Fecha de inicio:** 2026-12-02
+- **Última actualización:** 2026-12-02
+- **Próximo paso:** ninguno
+- **Evidencia actual:** las 16 clases Registro* pasaron a providers de Laravel en app/Providers (Auth, ListasPrecios, Monedas, Clientes, Productos, Stock, Ventas, Configuracion, Presupuestos, CuentasCorrientes, Importacion, Exportaciones, Estadisticas, Impresoras, UnidadesMedida; Backups se sumó al BackupsServiceProvider existente), con los mismos enlaces (singleton/bind) y el mismo orden de carga en bootstrap/providers.php; un script comparó enlace por enlace los Registro* con los providers: iguales salvo ActualizarProducto, que en RegistroProductos apuntaba a una clase inexistente (Infrastructure\ActualizarProducto) y ahora apunta a Application\ActualizarProducto con el mismo repositorio que ya recibía por autoconstrucción. La conexión PDO compartida (DatabaseConfig, PdoConnectionFactory, PDO), antes repetida en 12 Registro*, quedó en SistemaVentasServiceProvider. CoreServiceProvider e InicioServiceProvider ya no delegan en el Container propio. Los 59 archivos de src, app/Jobs, routes y tests que lo usaban solo llamaban get() e instance(): ahora usan Illuminate\Contracts\Container\Container (mismos métodos); las dos pruebas que reejecutaban Registro* usan $this->app->register(XServiceProvider::class, true); /estado-modulos comprueba los providers. RegistroImpresoras y RegistroUnidadesMedida no se cargaban nunca: ahora tienen provider (solo agrega enlaces nuevos). El usuario borró con git rm Container.php, los 16 Registro* y src/Tools/check_backblaze_*_container.php. Resultado del usuario del 2026-12-02 22:00 (storage/logs/pruebas-arq006.txt): 438 pasadas, 0 fallas, 1 omitida y 1 deprecación ya existentes
 
 ### [HECHO] ARQ-007 — Sacar Contactos, Roles y Permisos de Core a contextos propios
 

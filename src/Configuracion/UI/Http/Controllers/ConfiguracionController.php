@@ -6,7 +6,7 @@ namespace Ventas\Configuracion\UI\Http\Controllers;
 
 use Symfony\Component\HttpFoundation\Response;
 use Ventas\Configuracion\Application\ObtenerConfiguracionFiscal;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 /** Sirve la imagen del encabezado de los comprobantes (Datos del negocio pasó a Livewire en UI-012). */
 final class ConfiguracionController

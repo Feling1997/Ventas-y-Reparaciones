@@ -25,8 +25,24 @@ use Ventas\Reparaciones\Application\ObtenerResumenReparaciones;
 use Ventas\Reparaciones\Application\ObtenerMetricasReparaciones;
 use Ventas\Reparaciones\Application\ObtenerSaludReparaciones;
 use Ventas\Reparaciones\Application\RegistrarAuditoriaReparacion;
+use Ventas\Reparaciones\Domain\Repositorios\AdjuntoRepository;
+use Ventas\Reparaciones\Domain\Repositorios\ArchivoReparacionRepository;
+use Ventas\Reparaciones\Domain\Repositorios\AuditoriaReparacionRepository;
 use Ventas\Reparaciones\Domain\Repositorios\ConfiguracionReparacionesRepository;
+use Ventas\Reparaciones\Domain\Repositorios\EquipoRepository;
+use Ventas\Reparaciones\Domain\Repositorios\EstadoReparacionRepository;
+use Ventas\Reparaciones\Domain\Repositorios\ReparacionRepository;
+use Ventas\Reparaciones\Domain\Servicios\EnlacesReparaciones;
+use Ventas\Reparaciones\Domain\Servicios\VerificadorSaludReparaciones;
+use Ventas\Reparaciones\Infrastructure\Repositories\EloquentAdjuntoRepository;
+use Ventas\Reparaciones\Infrastructure\Repositories\EloquentAuditoriaReparacionRepository;
 use Ventas\Reparaciones\Infrastructure\Repositories\EloquentConfiguracionReparacionesRepository;
+use Ventas\Reparaciones\Infrastructure\Repositories\EloquentEquipoRepository;
+use Ventas\Reparaciones\Infrastructure\Repositories\EloquentEstadoReparacionRepository;
+use Ventas\Reparaciones\Infrastructure\Repositories\EloquentReparacionRepository;
+use Ventas\Reparaciones\Infrastructure\Repositories\LaravelArchivoReparacionRepository;
+use Ventas\Reparaciones\Infrastructure\Servicios\LaravelEnlacesReparaciones;
+use Ventas\Reparaciones\Infrastructure\Servicios\LaravelVerificadorSaludReparaciones;
 use Illuminate\Support\ServiceProvider;
 
 final class ReparacionesServiceProvider extends ServiceProvider
@@ -34,6 +50,15 @@ final class ReparacionesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->configurarConexionSistemaReparaciones();
+        // ARQ-003: puertos de Domain con sus adaptadores de Laravel.
+        $this->app->bind(ReparacionRepository::class, EloquentReparacionRepository::class);
+        $this->app->bind(EstadoReparacionRepository::class, EloquentEstadoReparacionRepository::class);
+        $this->app->bind(EquipoRepository::class, EloquentEquipoRepository::class);
+        $this->app->bind(AdjuntoRepository::class, EloquentAdjuntoRepository::class);
+        $this->app->bind(ArchivoReparacionRepository::class, LaravelArchivoReparacionRepository::class);
+        $this->app->bind(AuditoriaReparacionRepository::class, EloquentAuditoriaReparacionRepository::class);
+        $this->app->bind(VerificadorSaludReparaciones::class, LaravelVerificadorSaludReparaciones::class);
+        $this->app->bind(EnlacesReparaciones::class, LaravelEnlacesReparaciones::class);
         $this->app->bind(ListarReparaciones::class);
         $this->app->bind(BuscarReparacion::class);
         $this->app->bind(CrearReparacion::class);

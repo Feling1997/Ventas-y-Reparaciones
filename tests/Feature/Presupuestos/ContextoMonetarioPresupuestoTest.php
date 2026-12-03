@@ -7,7 +7,7 @@ namespace Tests\Feature\Presupuestos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;
 use Ventas\Presupuestos\Application\ListarPresupuestosVista;

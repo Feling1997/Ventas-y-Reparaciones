@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
-use Illuminate\Http\UploadedFile;
+use Ventas\Reparaciones\Domain\Repositorios\ArchivoReparacionRepository;
 use Ventas\Reparaciones\Domain\Repositorios\ConfiguracionReparacionesRepository;
 
 final class GuardarConfiguracionReparaciones
 {
     public function __construct(
         private readonly ConfiguracionReparacionesRepository $configuracion,
-        private readonly FilesystemFactory $filesystem
+        private readonly ArchivoReparacionRepository $archivos
     ) {}
 
     /**
@@ -75,10 +74,11 @@ final class GuardarConfiguracionReparaciones
 
     private function imagenPermitida(mixed $archivo): bool
     {
-        $permitida = $archivo instanceof UploadedFile
-            && $archivo->isValid()
-            && $archivo->getSize() <= 5 * 1024 * 1024
-            && in_array($archivo->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true);
+        $descripcion = $this->archivos->describir($archivo);
+        $permitida = $descripcion !== null
+            && $descripcion['valido']
+            && $descripcion['tamano'] <= 5 * 1024 * 1024
+            && in_array($descripcion['mime'], ['image/jpeg', 'image/png', 'image/webp'], true);
 
         return $permitida;
     }
@@ -87,8 +87,8 @@ final class GuardarConfiguracionReparaciones
     {
         $ruta = $imagenActual;
 
-        if ($archivo instanceof UploadedFile && $this->imagenPermitida($archivo)) {
-            $nuevaRuta = $this->filesystem->disk('local')->putFile('reparaciones/configuracion', $archivo);
+        if ($this->imagenPermitida($archivo)) {
+            $nuevaRuta = $this->archivos->guardar('reparaciones/configuracion', $archivo);
 
             if (is_string($nuevaRuta) && $nuevaRuta !== '') {
                 $this->eliminarArchivo($imagenActual);
@@ -105,7 +105,7 @@ final class GuardarConfiguracionReparaciones
     private function eliminarArchivo(string $ruta): void
     {
         if ($ruta !== '') {
-            $this->filesystem->disk('local')->delete($ruta);
+            $this->archivos->eliminar($ruta);
         }
     }
 }

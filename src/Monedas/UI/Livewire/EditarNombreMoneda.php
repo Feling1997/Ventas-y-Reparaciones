@@ -7,7 +7,7 @@ namespace Ventas\Monedas\UI\Livewire;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Core\UI\Livewire\ConAvisos;
 use Ventas\Monedas\Application\ActualizarMoneda;
 use Ventas\Monedas\Application\ListarMonedas;

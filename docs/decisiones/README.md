@@ -32,6 +32,7 @@ Pregunta abierta: agrupar Productos, Stock, ListasPrecios y UnidadesMedida como 
 | [DEC-2026-12-01-02](DEC-2026-12-01-02.md) | Sistema lo más liviano posible: respuestas comprimidas, tope de peso por pantalla, sin consultas de estructura en cada carga y OPcache | confirmada |
 | [DEC-2026-12-01-03](DEC-2026-12-01-03.md) | Modo oscuro con botón luna/sol guardado por usuario; único x-effect para la clase dark | confirmada |
 | [DEC-2026-12-02-01](DEC-2026-12-02-01.md) | Producción en una computadora; Productos, Stock, ListasPrecios y UnidadesMedida forman el contexto «Catálogo»; Backblaze e impresoras siguen | confirmada |
+| [DEC-2026-12-02-02](DEC-2026-12-02-02.md) | «Catálogo» sin mover carpetas; los contextos escriben datos ajenos solo por contratos del dueño, en la misma transacción | confirmada |
 
 ## Historial del kit
 

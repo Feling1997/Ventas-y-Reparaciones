@@ -13,7 +13,7 @@ use Ventas\Clientes\UI\Livewire\GestionClientes;
 use Ventas\Contactos\Domain\Entidades\Contacto;
 use Ventas\Contactos\Domain\Repositorios\ContactoRepository;
 use Ventas\Contactos\UI\Livewire\GestionContactos;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 
 /**
  * UI-010: Clientes y Contactos en Livewire, livianos (listado paginado o búsqueda limitada) y sin recargar la página.

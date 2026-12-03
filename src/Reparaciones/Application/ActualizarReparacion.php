@@ -4,28 +4,30 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Illuminate\Support\Facades\Cache;
-use Ventas\Reparaciones\Infrastructure\Models\EstadoReparacionModel;
-use Ventas\Reparaciones\Infrastructure\Models\ReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\EstadoReparacionRepository;
+use Ventas\Reparaciones\Domain\Repositorios\ReparacionRepository;
 
 final class ActualizarReparacion
 {
+    public function __construct(
+        private readonly ReparacionRepository $reparaciones,
+        private readonly EstadoReparacionRepository $estados
+    ) {}
+
     /**
      * @param  array<string, mixed>  $datos
      * @return array<string, mixed>
      */
     public function ejecutar(int $id, array $datos): array
     {
-        $modelo = ReparacionModel::query()->where('id', $id)->first();
+        $tieneFechaEntrega = $this->reparaciones->tieneFechaEntrega($id);
         $actualizado = false;
 
-        if ($modelo instanceof ReparacionModel) {
+        if ($tieneFechaEntrega !== null) {
             $datosPermitidos = $this->datosPermitidos($datos);
 
-            if ($this->estadoValido($datosPermitidos, $modelo)) {
-                $modelo->fill($datosPermitidos);
-                $actualizado = (bool) $modelo->save();
-                Cache::forget('reparaciones.resumen');
+            if ($this->estadoValido($datosPermitidos, $tieneFechaEntrega)) {
+                $actualizado = $this->reparaciones->actualizar($id, $datosPermitidos);
             }
         }
 
@@ -72,16 +74,16 @@ final class ActualizarReparacion
     /**
      * @param  array<string, mixed>  $datos
      */
-    private function estadoValido(array $datos, ReparacionModel $modelo): bool
+    private function estadoValido(array $datos, bool $tieneFechaEntrega): bool
     {
         $valido = true;
 
         if (array_key_exists('estado_id', $datos)) {
-            $estado = EstadoReparacionModel::query()->where('id', (int) $datos['estado_id'])->first();
-            $entregaValida = $estado instanceof EstadoReparacionModel
-                && ($estado->nombre !== 'ENTREGADO' || ! empty($datos['fecha_entrega']) || $modelo->fecha_entrega !== null);
-            $valido = $estado instanceof EstadoReparacionModel
-                && in_array($estado->nombre, ['EN_REPARACION', 'ENTREGADO', 'SIN_SOLUCION'], true)
+            $estado = $this->estados->buscar((int) $datos['estado_id']);
+            $entregaValida = $estado !== null
+                && ($estado['nombre'] !== 'ENTREGADO' || ! empty($datos['fecha_entrega']) || $tieneFechaEntrega);
+            $valido = $estado !== null
+                && in_array($estado['nombre'], ['EN_REPARACION', 'ENTREGADO', 'SIN_SOLUCION'], true)
                 && $entregaValida;
         }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Presupuestos\UI\Livewire;
 
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 use Ventas\Presupuestos\Application\BuscarPresupuestoPorId;

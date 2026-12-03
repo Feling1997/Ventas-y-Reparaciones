@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\Inicio\Infrastructure;
 
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Estadisticas\Domain\Repositorios\EstadisticasRepository;
 use Ventas\Estadisticas\Domain\Valores\PeriodoEstadisticas;
 use Ventas\Inicio\Domain\Repositorios\ResumenInicioRepository;

@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\TestCase;
-use Ventas\Configuracion\Infrastructure\RegistroConfiguracion;
-use Ventas\Core\Infrastructure\Container\Container;
-use Ventas\ListasPrecios\Infrastructure\RegistroListasPrecios;
-use Ventas\Monedas\Infrastructure\RegistroMonedas;
-use Ventas\Productos\Infrastructure\RegistroProductos;
+use App\Providers\ConfiguracionServiceProvider;
+use Illuminate\Contracts\Container\Container;
+use App\Providers\ListasPreciosServiceProvider;
+use App\Providers\MonedasServiceProvider;
+use App\Providers\ProductosServiceProvider;
 use Ventas\Productos\UI\Livewire\Productos;
-use Ventas\Stock\Infrastructure\RegistroStock;
+use App\Providers\StockServiceProvider;
 use Ventas\Stock\UI\Livewire\Stock;
 use Ventas\Usuarios\Application\InicializarRbacSistema;
 use Ventas\Usuarios\Infrastructure\Models\UsuarioCoreModel;
@@ -249,10 +249,10 @@ final class ProductosStockLivewireTest extends TestCase
         /** @var Container $container */
         $container = app(Container::class);
         $container->instance(\PDO::class, DB::connection()->getPdo());
-        RegistroConfiguracion::registrar($container);
-        RegistroMonedas::registrar($container);
-        RegistroStock::registrar($container);
-        RegistroListasPrecios::registrar($container);
-        RegistroProductos::registrar($container);
+        $this->app->register(ConfiguracionServiceProvider::class, true);
+        $this->app->register(MonedasServiceProvider::class, true);
+        $this->app->register(StockServiceProvider::class, true);
+        $this->app->register(ListasPreciosServiceProvider::class, true);
+        $this->app->register(ProductosServiceProvider::class, true);
     }
 }

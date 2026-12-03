@@ -6,7 +6,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Ventas\Backups\Application\ProgramarBackupDiario;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Sistema\UI\Consola\CargarDatosEjemplo;
 use Ventas\Usuarios\Application\DesignarProgramador;
 use Ventas\Usuarios\Application\InicializarRbacSistema;

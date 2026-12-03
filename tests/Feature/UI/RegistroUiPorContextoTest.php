@@ -11,7 +11,7 @@ use Livewire\Livewire;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Tests\TestCase;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Monedas\Domain\Entidades\Moneda;
 use Ventas\Monedas\Domain\Repositorios\MonedaRepository;
 use Ventas\Monedas\UI\Livewire\EditarNombreMoneda;

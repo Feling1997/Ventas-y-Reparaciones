@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ventas\CuentasCorrientes\UI;
 
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Monedas\Application\FormateadorMoneda;
 use Ventas\Monedas\Domain\Valores\ContextoMonetario;
 

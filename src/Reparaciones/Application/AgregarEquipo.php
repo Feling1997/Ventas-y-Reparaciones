@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace Ventas\Reparaciones\Application;
 
-use Ventas\Reparaciones\Infrastructure\Models\EquipoReparacionModel;
+use Ventas\Reparaciones\Domain\Repositorios\EquipoRepository;
 
 final class AgregarEquipo
 {
+    public function __construct(private readonly EquipoRepository $equipos) {}
+
     /**
      * @param array<string, mixed> $datos
      * @return array<string, mixed>
      */
     public function ejecutar(array $datos): array
     {
-        $equipo = EquipoReparacionModel::query()->create([
+        $id = $this->equipos->crear([
             'contacto_id' => (int) ($datos['contacto_id'] ?? 0),
             'tipo' => trim((string) ($datos['tipo'] ?? 'Telefono')),
             'marca' => $this->nullable($datos['marca'] ?? null),
@@ -24,7 +26,7 @@ final class AgregarEquipo
         ]);
         $resultado = [
             'ok' => true,
-            'id' => $equipo->id,
+            'id' => $id,
         ];
 
         return $resultado;

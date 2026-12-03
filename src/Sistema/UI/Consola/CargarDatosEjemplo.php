@@ -9,7 +9,7 @@ use PDO;
 use Throwable;
 use Ventas\Clientes\Application\CrearCliente;
 use Ventas\Clientes\Domain\Entidades\Cliente;
-use Ventas\Core\Infrastructure\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Ventas\Productos\UI\ProductosPantalla;
 use Ventas\Stock\Application\SumarCantidadStock;
 use Ventas\Ventas\UI\NuevaVentaPantalla;
